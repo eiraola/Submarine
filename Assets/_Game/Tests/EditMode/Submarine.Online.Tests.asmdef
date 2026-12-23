@@ -1,0 +1,22 @@
+{
+    "name": "Submarine.Online.Tests",
+    "rootNamespace": "Submarine.Online.Tests",
+    "references": [
+        "Submarine.Online",
+        "Unity.Services.Core",
+        "Unity.Services.Multiplayer",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

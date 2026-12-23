@@ -1,0 +1,11 @@
+{
+    "name": "Submarine.Player",
+    "rootNamespace": "Submarine.Player",
+    "references": [
+        "Submarine.Online",
+        "Unity.Netcode.Runtime",
+        "Unity.Collections",
+        "Unity.InputSystem"
+    ],
+    "autoReferenced": false
+}

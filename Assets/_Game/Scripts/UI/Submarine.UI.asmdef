@@ -1,0 +1,11 @@
+{
+    "name": "Submarine.UI",
+    "rootNamespace": "Submarine.UI",
+    "references": [
+        "Submarine.Online",
+        "Unity.InputSystem",
+        "Unity.Services.Multiplayer",
+        "UniTask"
+    ],
+    "autoReferenced": false
+}

@@ -1,0 +1,277 @@
+/* Tamaños en la escala de 1920x1080. El prefijo .screen da prioridad sobre el tema por defecto. */
+:root {
+    --color-background: #0B1A24;
+    --color-panel: #12293A;
+    --color-hud: rgba(11, 26, 36, 0.85);
+    --color-input: #0B1A24;
+    --color-border: #5F8296;
+    --color-text: #EAF4F8;
+    --color-text-secondary: #A9C1CE;
+    --color-focus: #FFD166;
+    --color-button: #1E3E54;
+    --color-button-hover: #285069;
+    --color-button-active: #16303F;
+    --color-primary: #1F7A8C;
+    --color-primary-hover: #186271;
+    --color-primary-active: #114A56;
+
+    --font-small: 24px;
+    --font-normal: 28px;
+    --font-heading: 40px;
+    --font-title: 80px;
+
+    --space: 16px;
+    --space-large: 32px;
+    --control-height: 64px;
+}
+
+/* Estructura */
+.root {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-background);
+}
+
+/* En la sala: deja ver el 3D y muestra el HUD. */
+.root--room {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.hud {
+    display: none;
+    position: absolute;
+    top: var(--space-large);
+    left: var(--space-large);
+    padding: var(--space);
+    border-radius: 6px;
+    background-color: var(--color-hud);
+}
+
+.root--room .hud {
+    display: flex;
+}
+
+.hud .unity-label {
+    margin: 0;
+    padding: 0;
+    font-size: var(--font-small);
+    color: var(--color-text);
+}
+
+.screen {
+    width: 800px;
+    max-width: 90%;
+    max-height: 90%;
+    padding: 48px;
+    border-radius: 12px;
+    background-color: var(--color-panel);
+}
+
+.screen--tall {
+    height: 860px;
+}
+
+.root .hidden {
+    display: none;
+}
+
+.row {
+    flex-direction: row;
+    align-items: flex-end;
+    flex-shrink: 0;
+    margin-bottom: var(--space);
+}
+
+.screen .grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+}
+
+/* Textos */
+.screen .unity-label {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    font-size: var(--font-normal);
+    color: var(--color-text);
+    white-space: normal;
+}
+
+.screen .title {
+    margin-bottom: var(--space-large);
+    font-size: var(--font-title);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+.screen .heading {
+    margin-bottom: var(--space-large);
+    font-size: var(--font-heading);
+    -unity-font-style: bold;
+}
+
+.screen .message {
+    margin-bottom: var(--space);
+}
+
+.screen .row > .unity-label {
+    align-self: center;
+}
+
+.screen .secondary-text {
+    margin-bottom: var(--space);
+    font-size: var(--font-small);
+    color: var(--color-text-secondary);
+}
+
+.screen .room-code {
+    font-size: var(--font-heading);
+    -unity-font-style: bold;
+}
+
+/* Campos de texto */
+.screen .field {
+    flex-direction: column;
+    align-items: stretch;
+    flex-shrink: 0;
+    margin: 0 0 16px 0;
+    padding: 0;
+}
+
+.screen .row .field {
+    margin-bottom: 0;
+}
+
+.screen .field .unity-base-field__label,
+.screen .field:focus:enabled .unity-base-field__label {
+    min-width: 0;
+    margin-bottom: 8px;
+    font-size: var(--font-small);
+    color: var(--color-text-secondary);
+}
+
+.screen .field .unity-base-text-field__input,
+.screen .field:hover:enabled .unity-base-text-field__input,
+.screen .field:focus:enabled .unity-base-text-field__input {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
+    height: var(--control-height);
+    margin: 0;
+    padding: 0 16px;
+    font-size: var(--font-normal);
+    color: var(--color-text);
+    background-color: var(--color-input);
+    border-width: 3px;
+    border-radius: 6px;
+    border-color: var(--color-border);
+    -unity-text-align: middle-left;
+    --unity-cursor-color: #EAF4F8;
+    --unity-selection-color: #2F6F9F;
+}
+
+.screen .field:focus:enabled .unity-base-text-field__input {
+    border-color: var(--color-focus);
+}
+
+/* Botones */
+.screen .button,
+.screen .button:hover:enabled,
+.screen .button:active:enabled,
+.screen .button:focus:enabled {
+    flex-shrink: 0;
+    min-height: var(--control-height);
+    margin: 16px 0 0 0;
+    padding: 8px 24px;
+    font-size: var(--font-normal);
+    color: var(--color-text);
+    background-color: var(--color-button);
+    border-width: 3px;
+    border-radius: 6px;
+    border-color: rgba(0, 0, 0, 0);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.screen .button:hover:enabled {
+    background-color: var(--color-button-hover);
+}
+
+.screen .button:active:enabled {
+    background-color: var(--color-button-active);
+}
+
+.screen .button--primary,
+.screen .button--primary:focus:enabled {
+    background-color: var(--color-primary);
+    -unity-font-style: bold;
+}
+
+.screen .button--primary:hover:enabled {
+    background-color: var(--color-primary-hover);
+}
+
+.screen .button--primary:active:enabled {
+    background-color: var(--color-primary-active);
+}
+
+.screen .button:focus:enabled {
+    border-color: var(--color-focus);
+}
+
+.screen .button:disabled {
+    opacity: 0.5;
+}
+
+.screen .row .button,
+.screen .row .button:hover:enabled,
+.screen .row .button:active:enabled,
+.screen .row .button:focus:enabled {
+    min-width: 200px;
+    margin: 0 0 0 16px;
+}
+
+/* Lista de partidas */
+.list-area {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+}
+
+.session-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+}
+
+.screen .unity-scroller__low-button,
+.screen .unity-scroller__high-button {
+    display: none;
+}
+
+.screen .unity-scroller--vertical,
+.screen .unity-scroller--vertical .unity-base-slider__tracker {
+    border-width: 0;
+    background-color: var(--color-input);
+}
+
+.screen .unity-scroller--vertical .unity-scroller__slider {
+    margin: 0;
+}
+
+.screen .unity-scroller--vertical .unity-base-slider__dragger,
+.screen .unity-scroller--vertical .unity-base-slider__dragger:hover {
+    border-width: 0;
+    background-color: var(--color-border);
+}
+
+/* Se añade por código a cada fila, junto a la clase button. */
+.screen .session-row,
+.screen .session-row:hover:enabled,
+.screen .session-row:active:enabled,
+.screen .session-row:focus:enabled {
+    margin: 0 8px 8px 0;
+    -unity-text-align: middle-left;
+}

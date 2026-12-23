@@ -1,0 +1,9 @@
+{
+    "name": "Submarine.UI.Editor",
+    "rootNamespace": "Submarine.UI.Editor",
+    "references": [],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}

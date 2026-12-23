@@ -1,0 +1,63 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Main.uss" />
+    <ui:VisualElement name="root" class="root">
+
+        <ui:VisualElement name="menuScreen" class="screen">
+            <ui:Label text="Submarine" class="title" />
+            <ui:TextField name="nameField" label="Tu nombre" max-length="16" class="field" />
+            <ui:Label name="nameHint" text="Escribe un nombre para jugar." class="secondary-text hidden" />
+            <ui:Button name="createButton" text="Crear partida" class="button button--primary" />
+            <ui:Button name="joinButton" text="Unirse" class="button" />
+            <ui:Button name="quitButton" text="Salir" class="button" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="joinScreen" class="screen screen--tall hidden">
+            <ui:Label text="Unirse a una partida" class="heading" />
+            <ui:VisualElement class="row">
+                <ui:TextField name="codeField" label="Código de la partida" max-length="16" class="field grow" />
+                <ui:Button name="enterButton" text="Entrar" class="button button--primary" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row">
+                <ui:Label text="Partidas disponibles" class="grow" />
+                <ui:Button name="refreshButton" text="Actualizar" class="button" />
+            </ui:VisualElement>
+            <ui:VisualElement class="list-area">
+                <ui:Label name="listStatus" text="Buscando partidas…" class="secondary-text" />
+                <ui:ScrollView name="sessionList" horizontal-scroller-visibility="Hidden" class="session-list hidden" />
+            </ui:VisualElement>
+            <ui:Button name="joinBackButton" text="Volver" class="button" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="connectingScreen" class="screen hidden">
+            <ui:Label name="connectingText" text="Conectando…" class="heading" />
+            <ui:Button name="cancelButton" text="Cancelar" class="button" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="errorScreen" class="screen hidden">
+            <ui:Label text="Algo ha fallado" class="heading" />
+            <ui:Label name="errorText" class="message" />
+            <ui:Button name="retryButton" text="Reintentar" class="button button--primary" />
+            <ui:Button name="errorBackButton" text="Volver" class="button" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="hud" picking-mode="Ignore" class="hud">
+            <ui:Label name="hudCode" text="Código: ------" picking-mode="Ignore" />
+            <ui:Label name="hudPlayers" text="Jugadores: 1/4" picking-mode="Ignore" />
+            <ui:Label text="Esc: pausa" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="roomScreen" class="screen hidden">
+            <ui:Label name="roomName" enable-rich-text="false" class="heading" />
+            <ui:Label text="La partida no se detiene mientras estás aquí." class="secondary-text" />
+            <ui:Label text="Comparte este código con tu tripulación:" class="secondary-text" />
+            <ui:VisualElement class="row">
+                <ui:Label name="roomCode" class="room-code grow" />
+                <ui:Button name="copyButton" text="Copiar código" class="button" />
+            </ui:VisualElement>
+            <ui:Label name="playerCount" text="Jugadores: 1/4" class="message" />
+            <ui:Button name="resumeButton" text="Continuar" class="button button--primary" />
+            <ui:Button name="leaveButton" text="Salir de la partida" class="button" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>
