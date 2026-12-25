@@ -14,9 +14,12 @@
     --color-primary: #1F7A8C;
     --color-primary-hover: #186271;
     --color-primary-active: #114A56;
+    --color-danger: #8E1B1B;
+    --color-portal: #4B2A7B;
 
     --font-small: 24px;
     --font-normal: 28px;
+    --font-legend: 32px;
     --font-heading: 40px;
     --font-title: 80px;
 
@@ -31,6 +34,8 @@
     align-items: center;
     justify-content: center;
     background-color: var(--color-background);
+    /* El generador avanzado de Unity 6000.7 deforma a veces las letras, sobre todo en el editor. */
+    -unity-text-generator: standard;
 }
 
 /* En la sala: deja ver el 3D y muestra el HUD. */
@@ -59,6 +64,294 @@
     color: var(--color-text);
 }
 
+/* Avisos y datos de la inmersión. La capa ocupa la pantalla y cada elemento se muestra por código. */
+.hud-layer {
+    display: none;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+}
+
+.root--room .hud-layer {
+    display: flex;
+}
+
+.hud-center {
+    position: absolute;
+    left: 0;
+    right: 0;
+    align-items: center;
+}
+
+.hud-top {
+    top: var(--space-large);
+}
+
+/* Con el margen inferior de .hud-box suma --space-large. */
+.hud-bottom {
+    bottom: var(--space);
+}
+
+.hud-voice {
+    position: absolute;
+    top: var(--space-large);
+    right: var(--space-large);
+    max-width: 480px;
+    align-items: flex-end;
+}
+
+.hud-layer .unity-label {
+    margin: 0;
+    padding: 0;
+    font-size: var(--font-small);
+    color: var(--color-text);
+    white-space: normal;
+}
+
+.hud-center .unity-label {
+    -unity-text-align: middle-center;
+}
+
+.hud-layer .hud-box {
+    margin-bottom: var(--space);
+    padding: var(--space);
+    border-radius: 6px;
+    background-color: var(--color-hud);
+}
+
+.hud-top .hud-box {
+    max-width: 700px;
+}
+
+.hud-layer .hud-value {
+    font-size: var(--font-normal);
+    -unity-font-style: bold;
+}
+
+.hud-layer .secondary-text {
+    color: var(--color-text-secondary);
+}
+
+/* Se añade por código a voiceStatus mientras se transmite. */
+.hud-layer .voice--talking {
+    background-color: var(--color-primary);
+    -unity-font-style: bold;
+}
+
+.pilot-row {
+    flex-direction: row;
+    margin-bottom: var(--space);
+}
+
+/* Ancho fijo: el panel no se mueve al cambiar los valores. */
+.pilot-column {
+    width: 320px;
+}
+
+/* Línea de energía del piloto. */
+.hud-layer .hud-energy {
+    align-self: flex-start;
+    padding: 0 8px;
+    border-radius: 6px;
+}
+
+/* Se añade por código durante 2 s. */
+.hud-layer .hud-energy.energy--changed {
+    background-color: var(--color-focus);
+    color: var(--color-background);
+}
+
+/* Vida del casco, en pilotPanel. Ancho fijo: la barra no se mueve al llegar a crítico. */
+.hull-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.hud-layer .hull-text {
+    width: 350px;
+    margin-right: var(--space);
+    border-width: 3px;
+    border-radius: 6px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.hull-row .hud-energy {
+    align-self: center;
+    margin-left: var(--space);
+}
+
+/* Expedición. En 16:10 caben los dos paneles laterales (352 cada uno) y el centro (992). */
+.hud-bottom .hud-box {
+    max-width: 992px;
+}
+
+.hud-side {
+    position: absolute;
+    bottom: var(--space);
+    width: 320px;
+}
+
+.hud-side--left {
+    left: var(--space-large);
+}
+
+/* «Oxígeno crítico: 10 %» cabe en una línea. */
+.hud-side--left .hud-value {
+    font-size: var(--font-small);
+    white-space: nowrap;
+}
+
+.hud-side--right {
+    right: var(--space-large);
+}
+
+/* El código cambia el ancho de .bar-fill, de 0 a 100 %. */
+.bar {
+    height: 24px;
+    margin: 8px 0;
+    border-width: 2px;
+    border-color: var(--color-text);
+    background-color: var(--color-input);
+}
+
+.hud-center .bar {
+    width: 320px;
+}
+
+.bar-fill {
+    width: 100%;
+    height: 100%;
+    background-color: var(--color-text);
+}
+
+/* Se añaden por código a oxygenPanel y oxygenWarning. */
+.hud-layer .warning--low,
+.hud-layer .warning--critical {
+    border-width: 3px;
+    border-color: var(--color-focus);
+}
+
+.hud-layer .warning--critical {
+    background-color: var(--color-danger);
+}
+
+.hud-top .warning--critical,
+.death-screen .unity-label {
+    font-size: var(--font-heading);
+    -unity-font-style: bold;
+}
+
+/* «¡Sin apenas oxígeno! 5 s» no se parte. */
+.hud-layer .hud-top .warning--critical {
+    white-space: nowrap;
+}
+
+.death-screen {
+    align-items: center;
+    justify-content: center;
+    background-color: #000000;
+}
+
+/* Después de .death-screen, para que gane su color de fondo. */
+.portal-screen {
+    background-color: var(--color-portal);
+}
+
+/* Avisos con nombre: columna entre .hud y oxygenPanel. En 16:10 acaba en 432 y las pantallas de 800 empiezan en 464. */
+.hud-notices {
+    top: 168px;
+    right: auto;
+    bottom: auto;
+    left: var(--space-large);
+    width: 400px;
+}
+
+/* Las añade el código a cada plazo: una sola línea. Se recorta el nombre, nunca el tiempo. */
+.hud-layer .rescue-line {
+    flex-direction: row;
+    /* Separa el texto del borde de warning--low. */
+    padding: 0 8px;
+}
+
+.hud-layer .rescue-name {
+    flex-shrink: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.hud-layer .rescue-status {
+    flex-shrink: 0;
+    margin-left: 8px;
+    white-space: nowrap;
+}
+
+/* En los asientos, el HUD deja libre la pantalla del radar: 1012 px desde el borde en 16:10. */
+.root--pilot .hud-side--right,
+.root--radar .hud-side--right {
+    display: none;
+}
+
+.root--pilot .hud-top {
+    left: 448px;
+    right: auto;
+    width: 548px;
+}
+
+.root--radar .hud-top {
+    left: auto;
+    right: 448px;
+    width: 548px;
+}
+
+.root--pilot .hud-top .hud-box,
+.root--radar .hud-top .hud-box {
+    max-width: 548px;
+}
+
+/* En los 548 px del asiento, con 16 px de margen interior no cabe en una línea. */
+.root--pilot .hud-layer .hud-top .warning--critical,
+.root--radar .hud-layer .hud-top .warning--critical {
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.root--pilot .hud-bottom {
+    left: var(--space-large);
+    right: auto;
+    width: 962px;
+}
+
+.root--pilot .pilot-column {
+    width: 310px;
+}
+
+.root--radar .hud-bottom {
+    left: auto;
+    right: 368px;
+    width: 628px;
+}
+
+/* Encima de pilotPanel y a la derecha de interactPrompt. */
+.root--pilot .hud-side--left {
+    left: 656px;
+    bottom: 304px;
+}
+
+/* En el sitio del inventario. */
+.root--radar .hud-side--left {
+    left: auto;
+    right: var(--space-large);
+}
+
+.root--radar .hud-notices {
+    left: auto;
+    right: var(--space-large);
+}
+
 .screen {
     width: 800px;
     max-width: 90%;
@@ -70,6 +363,13 @@
 
 .screen--tall {
     height: 860px;
+}
+
+/* Alto fijo: los botones no se mueven al salir un mensaje. Queda bajo diveNotice. */
+.screen--store {
+    height: 720px;
+    padding-top: 28px;
+    padding-bottom: 28px;
 }
 
 .root .hidden {
@@ -114,6 +414,16 @@
 
 .screen .message {
     margin-bottom: var(--space);
+}
+
+.screen .store-upgrade {
+    margin-top: var(--space-large);
+}
+
+.screen .store-message {
+    margin-top: var(--space);
+    margin-bottom: 0;
+    -unity-font-style: bold;
 }
 
 .screen .row > .unity-label {
@@ -169,7 +479,7 @@
     border-color: var(--color-border);
     -unity-text-align: middle-left;
     --unity-cursor-color: #EAF4F8;
-    --unity-selection-color: #2F6F9F;
+    --unity-selection-color: rgba(47, 111, 159, 0.5);
 }
 
 .screen .field:focus:enabled .unity-base-text-field__input {

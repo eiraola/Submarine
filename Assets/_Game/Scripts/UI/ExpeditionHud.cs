@@ -1,0 +1,706 @@
+using System.Collections.Generic;
+using Submarine.Loot;
+using Submarine.Piloting;
+using Submarine.Player;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Submarine.UI
+{
+    /// <summary>
+    /// Oxígeno, inventario, barra de recogida, mensajes, plazos de los cuerpos, avisos comunes, muerte, destrucción, cruce y espera del jugador de este equipo.
+    /// Sin reglas propias.
+    /// </summary>
+    public sealed class ExpeditionHud : MonoBehaviour
+    {
+        const string HiddenClass = "hidden";
+        const string EmptyClass = "secondary-text";
+        const string LowClass = "warning--low";
+        const string CriticalClass = "warning--critical";
+        const string RescueLineClass = "rescue-line";
+        const string RescueNameClass = "rescue-name";
+        const string RescueStatusClass = "rescue-status";
+        const long RefreshMs = 100;
+
+        // Segundos en pantalla.
+        const float LowWarningTime = 5f;
+        const float NoticeTime = 3f;
+        const float CargoDroppedTime = 5f;
+
+        // Desde aquí se resalta un plazo.
+        const int LastRescueSeconds = 60;
+
+        const int MaxCrewNotices = 4;
+
+        // En un asiento, con el cuarto la columna pisaría los avisos de abajo.
+        const int MaxSeatedCrewNotices = 3;
+        const long CrewNoticeMs = 5000;
+
+        // Partes de la destrucción: entre las dos se va a negro. Después, su texto.
+        const float BlackoutStart = 0.25f;
+        const float BlackoutEnd = 0.75f;
+
+        // Tono de aviso.
+        const int SampleRate = 44100;
+        const float BeepTime = 0.15f;
+        const float BeepVolume = 0.3f;
+
+        // Dos toques secos y graves.
+        const float RejectedBeepTime = 0.07f;
+        const float RejectedBeepGap = 0.05f;
+
+        // Ningún valor real: obliga a escribir el primer texto.
+        const int NotShown = int.MinValue;
+
+        [SerializeField] UIDocument document;
+        [SerializeField] NetworkManager networkManager;
+        [SerializeField] AudioSource warningSound;
+        [SerializeField] DiverSettings diver;
+
+        [Header("Avisos de oxígeno")]
+        [Tooltip("Segundos de reserva.")]
+        [SerializeField, Min(0f)] float lowOxygen = 100f;
+        [SerializeField, Min(0f)] float criticalOxygen = 30f;
+
+        readonly Label[] slots = new Label[Inventory.SlotCount];
+        VisualElement oxygenPanel, oxygenFill, inventoryPanel, holdBar, holdFill, spectatePanel, deathScreen, portalScreen, rescueList,
+            crewNotices, roomScreen, endScreen;
+        Label oxygenText, oxygenWarning, inventoryBody, inventoryTool, inventoryWeight, actionNotice, spectateTitle, spectateHint, spectateKeys,
+            deathText;
+        IVisualElementScheduledItem refresh;
+        AudioClip lowBeeps, criticalBeeps, rejectedBeeps;
+
+        NetworkObject player;
+        PlayerAvatar avatar;
+        PlayerInteraction interaction;
+        Crew crew;
+        CrewNotices notices;
+
+        float lowWarningEnd, noticeEnd, portalScreenEnd;
+
+        // De 0 a 1. Lo negra que está la pantalla en una destrucción.
+        float blackout;
+
+        // Lo que hay escrito, para no crear otro texto si no cambia.
+        OxygenLevel shownLevel;
+        int shownPercent, shownWarningSeconds;
+        Inventory shownItems;
+        ushort shownBody;
+        Tool? shownTool;
+        int shownWeight;
+        (PlayerAvatar observed, LifeState life, bool isDiveActive, int secondsLeft, BodyEntry body, int rescueSeconds)
+            shownSpectate;
+
+        // Una por línea de rescueList.
+        readonly List<(ushort body, int seconds)> shownRescues = new List<(ushort body, int seconds)>();
+
+        /// <summary>La partida en la que está el jugador, o null sin avatar.</summary>
+        public MatchController Match => crew == null ? null : crew.Match;
+
+        void OnEnable()
+        {
+            FindElements(document.rootVisualElement);
+            lowBeeps = CreateBeeps("Oxígeno bajo", 2, 660f, BeepTime, BeepTime);
+            criticalBeeps = CreateBeeps("Oxígeno crítico", 5, 990f, BeepTime, BeepTime);
+
+            // 360 Hz a la mitad, para altavoces pequeños.
+            rejectedBeeps = CreateBeeps("Cambio de energía rechazado", 2, 180f, RejectedBeepTime, RejectedBeepGap, 0.5f);
+            shownItems = default;
+            shownBody = 0;
+            shownTool = null;
+            shownWeight = NotShown;
+            ClearRescues();
+            shownSpectate = default;
+            HideAll();
+            refresh = oxygenPanel.schedule.Execute(Refresh).Every(RefreshMs);
+        }
+
+        void OnDisable()
+        {
+            refresh.Pause();
+            SetPlayer(null);
+            Destroy(lowBeeps);
+            Destroy(criticalBeeps);
+            Destroy(rejectedBeeps);
+        }
+
+        void FindElements(VisualElement root)
+        {
+            oxygenPanel = root.Q("oxygenPanel");
+            oxygenText = root.Q<Label>("oxygenText");
+            oxygenFill = root.Q("oxygenFill");
+            oxygenWarning = root.Q<Label>("oxygenWarning");
+            inventoryPanel = root.Q("inventoryPanel");
+            inventoryBody = root.Q<Label>("inventoryBody");
+            inventoryTool = root.Q<Label>("inventoryTool");
+            inventoryWeight = root.Q<Label>("inventoryWeight");
+            for (var i = 0; i < slots.Length; i++)
+            {
+                slots[i] = root.Q<Label>($"inventorySlot{i + 1}");
+            }
+
+            actionNotice = root.Q<Label>("actionNotice");
+            holdBar = root.Q("holdBar");
+            holdFill = root.Q("holdFill");
+            spectatePanel = root.Q("spectatePanel");
+            spectateTitle = root.Q<Label>("spectateTitle");
+            spectateHint = root.Q<Label>("spectateHint");
+            spectateKeys = root.Q<Label>("spectateKeys");
+            deathScreen = root.Q("deathScreen");
+            deathText = root.Q<Label>("deathText");
+            portalScreen = root.Q("portalScreen");
+            rescueList = root.Q("rescueList");
+            crewNotices = root.Q("crewNotices");
+            roomScreen = root.Q("roomScreen");
+            endScreen = root.Q("endScreen");
+        }
+
+        // Cada fotograma: la barra dura medio segundo y el negro y el violeta tapan el cambio de cámara. Lo demás va en Refresh.
+        void Update()
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            if (crew.Match.Info.Phase == MatchPhase.Ended)
+            {
+                if (IsShowingDestruction)
+                {
+                    ShowDestruction();
+                }
+
+                return;
+            }
+
+            SetVisible(deathScreen, avatar.Vitals.IsDying);
+            SetVisible(portalScreen, IsCrossing);
+
+            // La de una avería se ve también a cero, y aunque repare otro. El baúl no usa barra: no tiene progreso.
+            var site = crew.Repairs.Aimed;
+            var isFaultAimed = site != Repairs.NoSite;
+            var progress = isFaultAimed ? crew.Hull.FaultAt(site).Progress : interaction.HoldProgress;
+            var isShown = isFaultAimed || progress > 0f;
+            SetVisible(holdBar, isShown);
+            if (isShown)
+            {
+                holdFill.style.width = Length.Percent(progress * 100f);
+            }
+        }
+
+        void Refresh()
+        {
+            var current = networkManager.IsConnectedClient ? networkManager.LocalClient.PlayerObject : null;
+            if (current != player)
+            {
+                SetPlayer(current);
+            }
+
+            // Un avatar destruido cuenta como ninguno.
+            if (player == null)
+            {
+                HideAll();
+                return;
+            }
+
+            if (crew.Match.Info.Phase == MatchPhase.Ended)
+            {
+                HideEnded();
+                return;
+            }
+
+            // La partida nueva puede llegar a un cliente antes de que saque endScreen.
+            if (blackout > 0f)
+            {
+                ResetDeathScreen();
+            }
+
+            if (avatar.IsAlive)
+            {
+                ShowOxygen(avatar.Vitals.Oxygen);
+                ShowInventory(avatar.Inventory.Items);
+                ShowBodyWeight();
+                ShowTool();
+                ShowRescues();
+                SetVisible(spectatePanel, false);
+            }
+            else
+            {
+                HideAlive();
+                ShowSpectate();
+            }
+
+            TrimCrewNotices(MaxVisibleCrewNotices);
+
+            // Al cerrar la pausa no vuelve un mensaje viejo.
+            var isPaused = !roomScreen.ClassListContains(HiddenClass);
+            if (isPaused)
+            {
+                noticeEnd = 0f;
+            }
+
+            SetVisible(actionNotice, Time.unscaledTime < noticeEnd);
+        }
+
+        void SetPlayer(NetworkObject newPlayer)
+        {
+            // Aunque el avatar ya se haya destruido, la suscripción se quita igual.
+            if (interaction is not null)
+            {
+                interaction.ActionNoticeRaised -= ShowNotice;
+                avatar.Inventory.CargoDropped -= ShowCargoDropped;
+                notices.Received -= ShowCrewNotice;
+                crew.Dive.NoticeReceived -= OnDiveNotice;
+                crew.EnergyPanel.Rejected -= ShowEnergyRejected;
+                crew.Repairs.TimedOut -= ShowToolTimedOut;
+            }
+
+            player = newPlayer;
+            avatar = null;
+            interaction = null;
+            crew = null;
+            notices = null;
+            shownBody = 0;
+            ClearRescues();
+            HideAll();
+            crewNotices.Clear();
+            if (player != null)
+            {
+                avatar = player.GetComponent<PlayerAvatar>();
+                interaction = player.GetComponent<PlayerInteraction>();
+                crew = avatar.Crew;
+                notices = crew.Notices;
+                interaction.ActionNoticeRaised += ShowNotice;
+                avatar.Inventory.CargoDropped += ShowCargoDropped;
+                notices.Received += ShowCrewNotice;
+                crew.Dive.NoticeReceived += OnDiveNotice;
+                crew.EnergyPanel.Rejected += ShowEnergyRejected;
+                crew.Repairs.TimedOut += ShowToolTimedOut;
+            }
+        }
+
+        void HideAll()
+        {
+            HideHud();
+            ResetDeathScreen();
+        }
+
+        void HideEnded()
+        {
+            HideHud();
+            if (crew.Match.Info.IsDestroyed)
+            {
+                crewNotices.Clear();
+            }
+
+            if (!IsShowingDestruction)
+            {
+                ResetDeathScreen();
+            }
+        }
+
+        // Todo menos deathScreen, que tapa la destrucción.
+        void HideHud()
+        {
+            HideAlive();
+            SetVisible(spectatePanel, false);
+            SetVisible(portalScreen, false);
+            portalScreenEnd = 0f;
+        }
+
+        // Oculta y como se ve al morir.
+        void ResetDeathScreen()
+        {
+            SetVisible(deathScreen, false);
+            deathScreen.style.opacity = StyleKeyword.Null;
+            deathText.text = ExpeditionHudText.OutOfOxygen;
+            blackout = 0f;
+        }
+
+        // Lo que solo ve un vivo. Al volver se escribe todo de nuevo.
+        void HideAlive()
+        {
+            SetVisible(oxygenPanel, false);
+            SetVisible(oxygenWarning, false);
+            SetVisible(inventoryPanel, false);
+            SetVisible(rescueList, false);
+            SetVisible(holdBar, false);
+            SetVisible(actionNotice, false);
+            warningSound.Stop();
+            SetLevel(OxygenLevel.Normal);
+            shownPercent = NotShown;
+            lowWarningEnd = noticeEnd = 0f;
+        }
+
+        // Oxígeno
+
+        void ShowOxygen(float seconds)
+        {
+            var level = ExpeditionHudText.Level(seconds, lowOxygen, criticalOxygen);
+            var isWorse = level > shownLevel;
+            var percent = ExpeditionHudText.RoundUp(seconds / diver.OxygenTime * 100f);
+            if (level != shownLevel || percent != shownPercent)
+            {
+                SetLevel(level);
+                shownPercent = percent;
+                oxygenText.text = ExpeditionHudText.Oxygen(level, percent);
+                oxygenFill.style.width = Length.Percent(percent);
+            }
+
+            SetVisible(oxygenPanel, true);
+            if (isWorse)
+            {
+                StartWarning(level, seconds);
+            }
+
+            if (level == OxygenLevel.Critical)
+            {
+                WriteWarning(level, ExpeditionHudText.RoundUp(seconds));
+            }
+
+            var isLowWarning = level == OxygenLevel.Low && Time.unscaledTime < lowWarningEnd;
+            SetVisible(oxygenWarning, isLowWarning || level == OxygenLevel.Critical);
+        }
+
+        void SetLevel(OxygenLevel level)
+        {
+            // Al reponer, el aviso de la bajada anterior ya no cuenta.
+            if (level < shownLevel)
+            {
+                lowWarningEnd = 0f;
+                warningSound.Stop();
+            }
+
+            shownLevel = level;
+            oxygenPanel.EnableInClassList(LowClass, level == OxygenLevel.Low);
+            oxygenPanel.EnableInClassList(CriticalClass, level == OxygenLevel.Critical);
+            oxygenWarning.EnableInClassList(LowClass, level == OxygenLevel.Low);
+            oxygenWarning.EnableInClassList(CriticalClass, level == OxygenLevel.Critical);
+        }
+
+        void StartWarning(OxygenLevel level, float seconds)
+        {
+            lowWarningEnd = Time.unscaledTime + LowWarningTime;
+            shownWarningSeconds = NotShown;
+            WriteWarning(level, ExpeditionHudText.RoundUp(seconds));
+            warningSound.clip = level == OxygenLevel.Critical ? criticalBeeps : lowBeeps;
+            warningSound.Play();
+        }
+
+        void WriteWarning(OxygenLevel level, int seconds)
+        {
+            if (seconds != shownWarningSeconds)
+            {
+                shownWarningSeconds = seconds;
+                oxygenWarning.text = ExpeditionHudText.OxygenWarning(level, seconds);
+            }
+        }
+
+        /// <param name="gapTime">Segundos de silencio después de cada pitido.</param>
+        /// <param name="overtone">De 0 a 1. Volumen de la octava superior.</param>
+        static AudioClip CreateBeeps(string clipName, int count, float frequency, float beepTime, float gapTime,
+            float overtone = 0f)
+        {
+            var beepSamples = (int)(SampleRate * beepTime);
+            var stepSamples = beepSamples + (int)(SampleRate * gapTime);
+            var samples = new float[stepSamples * count];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var position = i % stepSamples;
+                if (position < beepSamples)
+                {
+                    // Sube y baja de volumen para que no chasquee.
+                    var envelope = Mathf.Sin(Mathf.PI * position / beepSamples);
+                    var angle = 2f * Mathf.PI * frequency * position / SampleRate;
+                    samples[i] = BeepVolume * envelope * (Mathf.Sin(angle) + overtone * Mathf.Sin(2f * angle));
+                }
+            }
+
+            var clip = AudioClip.Create(clipName, samples.Length, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        // Inventario
+
+        void ShowInventory(Inventory items)
+        {
+            var settings = avatar.Inventory.Settings;
+
+            // El primer texto del UXML ya es el de un inventario vacío.
+            if (!items.Equals(shownItems))
+            {
+                shownItems = items;
+                for (var i = 0; i < slots.Length; i++)
+                {
+                    var stack = items[i];
+                    var item = stack.IsEmpty
+                        ? string.Empty
+                        : ExpeditionHudText.Item(settings.Items[stack.Item].Name, stack.Count);
+                    slots[i].text = ExpeditionHudText.Slot(i + 1, item);
+                    slots[i].EnableInClassList(EmptyClass, stack.IsEmpty);
+                }
+            }
+
+            SetVisible(inventoryPanel, true);
+        }
+
+        // Aparte de los objetos: cambia también al coger y dejar un cuerpo.
+        void ShowBodyWeight()
+        {
+            var inventory = avatar.Inventory;
+            var isCarrying = crew.Bodies.TryFindCarried(avatar.OwnerClientId, out var body);
+            if (isCarrying && body.Id != shownBody)
+            {
+                shownBody = body.Id;
+                inventoryBody.text = ExpeditionHudText.BodyWeight(body.Name.ToString(), inventory.BodyWeight);
+            }
+
+            SetVisible(inventoryBody, isCarrying);
+            var weight = inventory.TotalWeight;
+            if (weight != shownWeight)
+            {
+                shownWeight = weight;
+                inventoryWeight.text = ExpeditionHudText.Weight(weight, inventory.Settings.MaxWeight);
+            }
+        }
+
+        void ShowTool()
+        {
+            var isHolding = crew.Repairs.TryFindHeld(avatar.OwnerClientId, out var tool);
+            if (isHolding && tool != shownTool)
+            {
+                shownTool = tool;
+                inventoryTool.text = RepairText.InHand(tool);
+            }
+
+            SetVisible(inventoryTool, isHolding);
+        }
+
+        // Plazos
+
+        // Quien muere sin inmersión en curso no tiene plazo.
+        void ShowRescues()
+        {
+            var bodies = crew.Bodies;
+            var count = crew.Dive.IsDiveActive && !IsCrossing ? bodies.Count : 0;
+            while (rescueList.childCount > count)
+            {
+                rescueList.RemoveAt(rescueList.childCount - 1);
+                shownRescues.RemoveAt(shownRescues.Count - 1);
+            }
+
+            while (rescueList.childCount < count)
+            {
+                rescueList.Add(CreateRescueLine());
+                shownRescues.Add(default);
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                ShowRescue(i, bodies[i]);
+            }
+
+            SetVisible(rescueList, count > 0);
+        }
+
+        // El nombre y su tiempo, aparte: así se recorta solo el nombre.
+        static VisualElement CreateRescueLine()
+        {
+            var line = new VisualElement { pickingMode = PickingMode.Ignore };
+            line.AddToClassList(RescueLineClass);
+            foreach (var textClass in new[] { RescueNameClass, RescueStatusClass })
+            {
+                var label = new Label { enableRichText = false, pickingMode = PickingMode.Ignore };
+                label.AddToClassList(textClass);
+                line.Add(label);
+            }
+
+            return line;
+        }
+
+        // El reloj de un cliente va un poco por detrás: sin el tope empezaría en 10:01.
+        int RescueSeconds(BodyEntry body)
+        {
+            return ExpeditionHudText.RoundUp(Mathf.Min(crew.Bodies.SecondsLeft(body), diver.BodyTime));
+        }
+
+        void ShowRescue(int line, BodyEntry body)
+        {
+            var seconds = body.IsRescued ? NotShown : RescueSeconds(body);
+            if (shownRescues[line] == (body.Id, seconds))
+            {
+                return;
+            }
+
+            shownRescues[line] = (body.Id, seconds);
+            var row = rescueList[line];
+            var rescueName = (Label)row[0];
+            var status = (Label)row[1];
+            rescueName.text = ExpeditionHudText.RescueName(body.Name.ToString(), body.IsRescued);
+            status.text = body.IsRescued ? ExpeditionHudText.Aboard : ExpeditionHudText.RescueTime(seconds);
+            rescueName.EnableInClassList(EmptyClass, body.IsRescued);
+            status.EnableInClassList(EmptyClass, body.IsRescued);
+            row.EnableInClassList(LowClass, !body.IsRescued && seconds <= LastRescueSeconds);
+        }
+
+        void ClearRescues()
+        {
+            rescueList.Clear();
+            shownRescues.Clear();
+        }
+
+        // Mensajes
+
+        void ShowNotice(ActionNotice notice)
+        {
+            var inventory = avatar.Inventory;
+            ShowActionNotice(ExpeditionHudText.Notice(notice, inventory.TotalWeight, inventory.Settings.MaxWeight));
+        }
+
+        void ShowCargoDropped(Inventory dropped)
+        {
+            ShowActionNotice(ExpeditionHudText.CargoDropped(dropped), CargoDroppedTime);
+        }
+
+        // Solo llega a quien hizo clic.
+        void ShowEnergyRejected(EnergySystem system, EnergyResult result)
+        {
+            var systemName = crew.Vessel.Settings.EnergySystems[(int)system].Name;
+            ShowActionNotice(EnergyText.Rejected(system, systemName, result));
+            warningSound.PlayOneShot(rejectedBeeps);
+        }
+
+        // Solo llega a quien la llevaba.
+        void ShowToolTimedOut(Tool tool) => ShowActionNotice(RepairText.ToolTimedOut(tool));
+
+        /// <summary>Mensaje breve para quien actúa. Sustituye al anterior.</summary>
+        /// <param name="time">Segundos en pantalla.</param>
+        public void ShowActionNotice(string text, float time = NoticeTime)
+        {
+            actionNotice.text = text;
+            noticeEnd = Time.unscaledTime + time;
+            SetVisible(actionNotice, true);
+        }
+
+        // Avisos comunes
+
+        // Llegan pocos por partida: no compensa reutilizar las etiquetas.
+        void ShowCrewNotice(CrewNotice notice)
+        {
+            // Quien nada no se entera de las averías, ni después al entrar.
+            if (crew.Match.Info.IsDestroyed || (notice.Kind == CrewNoticeKind.Fault && !crew.IsViewAboard))
+            {
+                return;
+            }
+
+            TrimCrewNotices(MaxVisibleCrewNotices - 1);
+            var label = new Label(StoreText.Notice(notice)) { enableRichText = false, pickingMode = PickingMode.Ignore };
+            label.AddToClassList("hud-box");
+            label.EnableInClassList(LowClass, notice.Kind == CrewNoticeKind.SaveFailed || notice.Kind == CrewNoticeKind.Fault);
+            crewNotices.Add(label);
+            label.schedule.Execute(label.RemoveFromHierarchy).ExecuteLater(CrewNoticeMs);
+        }
+
+        int MaxVisibleCrewNotices => crew.Vessel.FindSeat(avatar.OwnerClientId) == null ? MaxCrewNotices : MaxSeatedCrewNotices;
+
+        // Quita los más antiguos.
+        void TrimCrewNotices(int max)
+        {
+            while (crewNotices.childCount > max)
+            {
+                crewNotices.RemoveAt(0);
+            }
+        }
+
+        // Cruce del portal
+
+        bool IsCrossing => Time.unscaledTime < portalScreenEnd;
+
+        void OnDiveNotice(DiveNotice notice)
+        {
+            if (notice == DiveNotice.PortalCrossed)
+            {
+                portalScreenEnd = Time.unscaledTime + diver.CrossTime;
+
+                // Los plazos se leen por encima del violeta: se quitan ya, sin esperar a Refresh.
+                ShowRescues();
+            }
+        }
+
+        // Destrucción
+
+        // Hasta que endScreen la tapa: si no, entre medias se vería la escena.
+        bool IsShowingDestruction => crew.Match.Info.IsDestroyed && endScreen.ClassListContains(HiddenClass);
+
+        void ShowDestruction()
+        {
+            // Quien acababa de morir ya estaba en negro, y sigue. Nunca se aclara.
+            var progress = crew.Match.DestructionProgress;
+            var fade = avatar.Vitals.IsDying ? 1f : Mathf.InverseLerp(BlackoutStart, BlackoutEnd, progress);
+            blackout = Mathf.Max(blackout, fade);
+            deathScreen.style.opacity = blackout;
+            deathText.text = progress < BlackoutEnd ? string.Empty : ExpeditionHudText.VesselDestroyed;
+            SetVisible(deathScreen, true);
+        }
+
+        // Muerte y espera
+
+        void ShowSpectate()
+        {
+            var info = crew.Match.Info;
+            var isAwaiting = info.Phase == MatchPhase.Waiting;
+            var observed = crew.Observed;
+
+            // El reloj de un cliente va un poco por detrás: sin el tope empezaría en 61.
+            var secondsLeft = isAwaiting
+                ? ExpeditionHudText.RoundUp(Mathf.Min(crew.Match.SecondsLeft, diver.AbsenceTime))
+                : NotShown;
+            var isDiveActive = crew.Dive.IsDiveActive;
+            var hasBody = crew.Bodies.TryFindOwned(avatar.OwnerClientId, out var body) && isDiveActive;
+            var rescueSeconds = hasBody && !body.IsRescued ? RescueSeconds(body) : NotShown;
+            var spectate = (observed, avatar.Vitals.Life, isDiveActive, secondsLeft, body, rescueSeconds);
+            if (!spectate.Equals(shownSpectate))
+            {
+                shownSpectate = spectate;
+                if (isAwaiting)
+                {
+                    var names = info.Names.ToString();
+                    spectateTitle.text = ExpeditionHudText.Awaiting(names, secondsLeft);
+                    spectateHint.text = ExpeditionHudText.AwaitingHint(names);
+                }
+                else if (observed != null)
+                {
+                    spectateTitle.text = ExpeditionHudText.Watching(observed.PlayerName);
+                    spectateHint.text = hasBody
+                        ? WriteRescueHint(body, rescueSeconds)
+                        : ExpeditionHudText.WatchingHint(avatar.Vitals.Life, isDiveActive);
+                }
+
+                var isLastMinute = !isAwaiting && rescueSeconds != NotShown && rescueSeconds <= LastRescueSeconds;
+                spectatePanel.EnableInClassList(LowClass, isLastMinute);
+            }
+
+            SetVisible(spectateKeys, !isAwaiting && crew.CountAlive() > 1);
+            SetVisible(spectatePanel, !avatar.Vitals.IsDying && (isAwaiting || observed != null));
+        }
+
+        string WriteRescueHint(BodyEntry body, int seconds)
+        {
+            if (body.IsRescued)
+            {
+                return ExpeditionHudText.RescuedHint;
+            }
+
+            // Quien acaba de entrar puede recibir el cuerpo antes que a su portador.
+            var carrier = body.IsCarried ? crew.FindAvatar(body.CarrierId) : null;
+            return ExpeditionHudText.RescueHint(carrier == null ? string.Empty : carrier.PlayerName, seconds);
+        }
+
+        static void SetVisible(VisualElement element, bool isVisible)
+        {
+            element.EnableInClassList(HiddenClass, !isVisible);
+        }
+    }
+}

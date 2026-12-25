@@ -2,8 +2,12 @@
     "name": "Submarine.UI",
     "rootNamespace": "Submarine.UI",
     "references": [
+        "Submarine.Loot",
         "Submarine.Online",
+        "Submarine.Piloting",
+        "Submarine.Player",
         "Unity.InputSystem",
+        "Unity.Netcode.Runtime",
         "Unity.Services.Multiplayer",
         "UniTask"
     ],

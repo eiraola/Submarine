@@ -1,0 +1,209 @@
+using System.Text;
+using Submarine.Loot;
+using Submarine.Player;
+using UnityEngine;
+
+namespace Submarine.UI
+{
+    public enum OxygenLevel
+    {
+        Normal,
+        Low,
+        Critical
+    }
+
+    /// <summary>Textos y redondeos de la expedición, según Docs/UI.md.</summary>
+    public static class ExpeditionHudText
+    {
+        // Evita que 80,00001 se lea como 81.
+        const float RoundingTolerance = 0.001f;
+
+        // Oxígeno
+
+        /// <param name="low">Segundos del primer aviso.</param>
+        /// <param name="critical">Segundos del segundo.</param>
+        public static OxygenLevel Level(float seconds, float low, float critical)
+        {
+            return seconds <= critical ? OxygenLevel.Critical
+                : seconds <= low ? OxygenLevel.Low
+                : OxygenLevel.Normal;
+        }
+
+        /// <summary>Hacia arriba: mientras quede algo no se lee 0.</summary>
+        public static int RoundUp(float value) => Mathf.Max(0, Mathf.CeilToInt(value - RoundingTolerance));
+
+        public static string Oxygen(OxygenLevel level, int percent)
+        {
+            switch (level)
+            {
+                case OxygenLevel.Low: return $"Oxígeno bajo: {percent} %";
+                case OxygenLevel.Critical: return $"Oxígeno crítico: {percent} %";
+                default: return $"Oxígeno: {percent} %";
+            }
+        }
+
+        public static string OxygenWarning(OxygenLevel level, int seconds)
+        {
+            return level == OxygenLevel.Critical
+                ? $"¡Sin apenas oxígeno! {seconds} s"
+                : $"Oxígeno bajo: {seconds} s. Vuelve o usa una bombona.";
+        }
+
+        // Objetos
+
+        /// <summary>«Rueda dentada ×10», o solo el nombre si hay uno.</summary>
+        public static string Item(string name, int count) => count > 1 ? $"{name} ×{count}" : name;
+
+        /// <param name="number">Del 1 al 6.</param>
+        /// <param name="item">Vacío si no hay nada.</param>
+        public static string Slot(int number, string item)
+        {
+            return $"{number} · {(string.IsNullOrEmpty(item) ? "Vacío" : item)}";
+        }
+
+        public static string Weight(int weight, int maxWeight) => $"Peso: {weight} de {maxWeight}";
+
+        public static string PickUp(string item, bool isHolding)
+        {
+            return isHolding ? $"Recogiendo {item}" : $"Mantén E: recoger {item}";
+        }
+
+        /// <summary>«Se te han caído: 8 ruedas, 1 bombona grande».</summary>
+        public static string CargoDropped(Inventory dropped)
+        {
+            // Los números son los índices de LootSettings.Items.
+            var list = new StringBuilder();
+            var total = AppendCount(list, dropped.CountOf(LootSettings.Cog), "rueda", "ruedas")
+                + AppendCount(list, dropped.CountOf(3), "bombona grande", "bombonas grandes")
+                + AppendCount(list, dropped.CountOf(2), "bombona mediana", "bombonas medianas")
+                + AppendCount(list, dropped.CountOf(1), "bombona pequeña", "bombonas pequeñas");
+            return $"{(total == 1 ? "Se te ha caído" : "Se te han caído")}: {list}";
+        }
+
+        static int AppendCount(StringBuilder list, int count, string one, string many)
+        {
+            if (count > 0)
+            {
+                list.Append(list.Length == 0 ? string.Empty : ", ").Append(count).Append(' ').Append(count == 1 ? one : many);
+            }
+
+            return count;
+        }
+
+        // Cuerpos
+
+        /// <param name="willDrop">No le cabe todo con el cuerpo encima.</param>
+        public static string CarryBody(string name, bool willDrop, bool isHolding)
+        {
+            return isHolding ? $"Recogiendo a {name}"
+                : willDrop ? $"Mantén E: llevar a {name}. Se te caerá parte de la carga"
+                : $"Mantén E: llevar a {name}";
+        }
+
+        public static string AlreadyCarrying(string name) => $"Ya llevas a {name}";
+
+        public static string PutDownBody(string name, bool isHolding)
+        {
+            return isHolding ? $"Dejando a {name}" : $"Mantén E: dejar a {name}";
+        }
+
+        public static string BodyWeight(string name, int weight) => $"Llevas a {name}: {weight}";
+
+        public static string Revive(string name, bool isHolding)
+        {
+            return isHolding ? $"Reanimando a {name}" : $"Mantén E: reanimar a {name}";
+        }
+
+        public static string BodyOffline(string name) => $"{name} está sin conexión";
+
+        /// <summary>Lo primero de su línea. Lo sigue <see cref="RescueTime"/> o <see cref="Aboard"/>.</summary>
+        public static string RescueName(string name, bool isRescued) => isRescued ? $"{name}:" : name;
+
+        /// <summary>«7:32».</summary>
+        public static string RescueTime(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
+
+        public const string Aboard = "a bordo";
+
+        // Baúl y mensajes
+
+        public static string Trunk(int cogs, int capacity) => $"Baúl: {cogs} de {capacity}";
+
+        public static string Deposit(int cogs, int capacity, bool isHolding)
+        {
+            return $"{(isHolding ? "Guardando ruedas" : "Mantén E: guardar ruedas")} · {Trunk(cogs, capacity)}";
+        }
+
+        public static string Notice(ActionNotice notice, int weight, int maxWeight)
+        {
+            switch (notice)
+            {
+                case ActionNotice.NoSlots: return "No te quedan espacios";
+                case ActionNotice.TooHeavy: return $"Pesa demasiado: llevas {weight} de {maxWeight}";
+                case ActionNotice.AlreadyTaken: return "Ya lo han recogido";
+                case ActionNotice.OxygenFull: return "Oxígeno lleno";
+                case ActionNotice.TrunkFull: return "Baúl lleno";
+                case ActionNotice.OnlyCargo: return "Aquí solo se guarda botín";
+                case ActionNotice.ExitBlocked: return "Salida bloqueada";
+                default: return string.Empty;
+            }
+        }
+
+        // Muerte y espera
+
+        public const string OutOfOxygen = "Te has quedado sin oxígeno";
+
+        public static string Watching(string name) => $"Mirando a {name}";
+
+        public static string WatchingHint(LifeState life, bool isDiveActive)
+        {
+            if (life == LifeState.Waiting)
+            {
+                return "Entrarás cuando el submarino llegue al muelle";
+            }
+
+            return isDiveActive
+                ? "Volverás cuando el submarino llegue al muelle"
+                : "Volverás al muelle en unos segundos";
+        }
+
+        /// <summary>Su cuerpo está fuera.</summary>
+        /// <param name="carrier">Quien lo lleva, o vacío.</param>
+        public static string RescueHint(string carrier, int seconds)
+        {
+            return string.IsNullOrEmpty(carrier)
+                ? $"Tiempo para rescatarte: {RescueTime(seconds)}"
+                : $"Te lleva {carrier} · {RescueTime(seconds)}";
+        }
+
+        public const string RescuedHint = "Estás a bordo";
+
+        public static string Awaiting(string names, int seconds) => $"Esperando a {names}: {seconds} s";
+
+        /// <param name="names">Uno, o varios unidos por <see cref="MatchRules.JoinNames"/>.</param>
+        public static string AwaitingHint(string names)
+        {
+            return names.Contains(" y ")
+                ? "Si nadie vuelve, la partida termina"
+                : "Si no vuelve, la partida termina";
+        }
+
+        // Fin
+
+        public static string LastDeath(string name, float depth)
+        {
+            return $"Último en morir: {name}, a {DiveHudText.RoundDepth(depth)} m de profundidad";
+        }
+
+        public const string VesselDestroyed = "El submarino ha sido destruido";
+
+        /// <param name="pilot">Vacío si no pilotaba nadie.</param>
+        public static string Destroyed(string pilot, float depth)
+        {
+            var meters = DiveHudText.RoundDepth(depth);
+            var place = meters == 0 ? "en la superficie" : $"a {meters} m";
+            return $"{VesselDestroyed} {place}. {(pilot.Length == 0 ? "No pilotaba nadie" : $"Pilotaba {pilot}")}";
+        }
+
+        public static string FinalCogs(int cogs) => $"Ruedas en el baúl: {cogs}";
+    }
+}

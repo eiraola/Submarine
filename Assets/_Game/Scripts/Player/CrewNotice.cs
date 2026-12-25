@@ -1,0 +1,51 @@
+using Unity.Collections;
+using Unity.Netcode;
+
+namespace Submarine.Player
+{
+    public enum CrewNoticeKind : byte
+    {
+        Sold,
+        Bought,
+
+        /// <summary>Ruedas de un ausente, guardadas en el baúl.</summary>
+        CogsInTrunk,
+
+        /// <summary>Ruedas de un ausente, sueltas en el agua.</summary>
+        CogsInWater,
+        SaveFailed,
+        Died,
+
+        /// <summary>El plazo de un cuerpo se ha agotado.</summary>
+        BodyLost,
+
+        /// <summary>Alguien ha reanimado a otro.</summary>
+        Revived,
+
+        /// <summary>Una avería nueva, o la misma agravada. Solo para quien está a bordo.</summary>
+        Fault
+    }
+
+    /// <summary>Aviso para toda la tripulación. Cada tipo usa solo los campos que necesita.</summary>
+    public struct CrewNotice : INetworkSerializeByMemcpy
+    {
+        public CrewNoticeKind Kind;
+        public FixedString64Bytes PlayerName;
+
+        /// <summary>El reanimado.</summary>
+        public FixedString64Bytes OtherName;
+        public int Cogs;
+
+        /// <summary>Dinero cobrado o pagado, o energía que quita la avería.</summary>
+        public int Amount;
+
+        /// <summary>El comprado.</summary>
+        public int SpeedLevel;
+
+        /// <summary>De 1 a 3.</summary>
+        public int FaultLevel;
+
+        /// <summary>Metros a los que ha muerto.</summary>
+        public float Depth;
+    }
+}

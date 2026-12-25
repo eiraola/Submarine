@@ -1,0 +1,26 @@
+{
+    "name": "Submarine.Piloting.Tests",
+    "rootNamespace": "Submarine.Piloting.Tests",
+    "references": [
+        "Submarine.Loot",
+        "Submarine.Piloting",
+        "Submarine.Player",
+        "Submarine.UI",
+        "Unity.Collections",
+        "Unity.InputSystem",
+        "Unity.Netcode.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

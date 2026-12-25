@@ -1,0 +1,19 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Main.uss aporta las variables y las clases root, hidden, bar y bar-fill. -->
+    <ui:Style src="/Assets/_Game/UI/Main.uss" />
+    <ui:Style src="/Assets/_Game/UI/EnergyScreen.uss" />
+    <ui:VisualElement name="energyRoot" picking-mode="Ignore" class="root energy-root">
+        <ui:VisualElement picking-mode="Ignore" class="energy-hull">
+            <ui:Label name="hullText" picking-mode="Ignore" class="energy-hull-text" />
+            <ui:Label name="hullLost" picking-mode="Ignore" class="energy-value energy--changed hidden" />
+        </ui:VisualElement>
+        <!-- Oculta hasta que hay datos: vacía parecería un casco a cero. -->
+        <ui:VisualElement name="hullBar" picking-mode="Ignore" class="bar energy-hull-bar hidden">
+            <ui:VisualElement name="hullFill" picking-mode="Ignore" class="bar-fill" />
+        </ui:VisualElement>
+        <ui:Label name="energyFree" picking-mode="Ignore" class="energy-free" />
+        <ui:Label name="energyFaults" picking-mode="Ignore" class="energy-faults" />
+        <!-- El código añade una fila por sistema. -->
+        <ui:VisualElement name="energyRows" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

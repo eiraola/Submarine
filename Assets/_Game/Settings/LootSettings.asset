@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8bf3d5a1efb97843a5a29bf435e4620, type: 3}
+  m_Name: LootSettings
+  m_EditorClassIdentifier: Submarine.Loot::Submarine.Loot.LootSettings
+  items:
+  - name: Rueda dentada
+    weight: 1
+    stackSize: 10
+    oxygenShare: 0
+    value: 100
+    view: {fileID: 9131090478838807460, guid: b8baf679f0cfd8046948295284c785bb, type: 3}
+  - name: "Bombona peque\xF1a"
+    weight: 5
+    stackSize: 1
+    oxygenShare: 0.25
+    value: 0
+    view: {fileID: 2276287424823884049, guid: aa7cc8d145340c04882ae06b4e2db623, type: 3}
+  - name: Bombona mediana
+    weight: 10
+    stackSize: 1
+    oxygenShare: 0.5
+    value: 0
+    view: {fileID: 5508990944578784299, guid: 7aa0cc17f9738b6499a659118a781b79, type: 3}
+  - name: Bombona grande
+    weight: 20
+    stackSize: 1
+    oxygenShare: 1
+    value: 0
+    view: {fileID: 8688055735018625036, guid: d62911b5cd1a90d45b6762ec64d52535, type: 3}
+  maxWeight: 50
+  reach: 2.5
+  holdReach: 3
+  pickUpTime: 0.5
+  depositInterval: 0.25
+  trunkCapacity: 20

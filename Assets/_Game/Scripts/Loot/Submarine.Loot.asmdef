@@ -1,0 +1,9 @@
+{
+    "name": "Submarine.Loot",
+    "rootNamespace": "Submarine.Loot",
+    "references": [
+        "Unity.Netcode.Runtime",
+        "Unity.Collections"
+    ],
+    "autoReferenced": false
+}

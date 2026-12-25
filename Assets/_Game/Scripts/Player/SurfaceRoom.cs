@@ -1,4 +1,7 @@
+using System.IO;
+using Submarine.Loot;
 using Submarine.Online;
+using Submarine.Piloting;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,14 +12,33 @@ namespace Submarine.Player
     public sealed class SurfaceRoom : MonoBehaviour
     {
         const string SurfaceScene = "Surface";
-        const string SpawnPointsObject = "SpawnPoints";
-        const float SpawnClearance = 1f;
 
         [SerializeField] NetworkManager networkManager;
         [SerializeField] ConnectionGate gate;
         [SerializeField] PlayerAvatar avatarPrefab;
 
-        Transform spawnPoints;
+        [Header("Para comprobar la partida guardada")]
+        [SerializeField] LootSettings lootSettings;
+        [SerializeField] VesselSettings vesselSettings;
+
+        MatchController match;
+        SaveFile save;
+
+        /// <summary>La partida guardada en este equipo. Se crea al pedirla: el menú puede ir antes que Awake.</summary>
+        public SaveFile Save
+        {
+            get => save ??= new SaveFile(Path.Combine(Application.persistentDataPath, SaveName));
+            set => save = value;
+        }
+
+        /// <summary>Con qué empieza la partida que se cree. Null si es nueva.</summary>
+        public SaveData ToContinue { get; set; }
+
+        // El editor y la build comparten carpeta: probar en el editor no toca la partida real.
+        static string SaveName => Application.isEditor ? "partida-editor.json" : "partida.json";
+
+        /// <returns>Falso si no hay nada guardado o no se puede continuar con ello.</returns>
+        public bool TryReadSave(out SaveData data) => Save.TryRead(out data) && data.IsValid(lootSettings, vesselSettings);
 
         void OnEnable()
         {
@@ -66,7 +88,10 @@ namespace Submarine.Player
 
             if (networkManager.IsServer)
             {
-                spawnPoints = GameObject.Find(SpawnPointsObject).transform;
+                match = FindAnyObjectByType<MatchController>();
+
+                // Antes que el avatar: el anfitrión aparece ya con su estado guardado.
+                match.Load(Save, ToContinue);
                 SpawnAvatar(networkManager.LocalClientId);
             }
         }
@@ -93,38 +118,12 @@ namespace Submarine.Player
 
         void SpawnAvatar(ulong clientId)
         {
-            var point = ChooseSpawnPoint(clientId);
-            var avatar = Instantiate(avatarPrefab, point.position, point.rotation);
-            gate.TryGetName(clientId, out var playerName);
-            avatar.InitialName = playerName;
+            gate.TryGetPlayer(clientId, out var identity);
+            var state = match.TakeStart(clientId, identity.Id);
+            var avatar = Instantiate(avatarPrefab, state.Position, state.Rotation);
+            avatar.Identity = identity;
+            avatar.InitialState = state;
             avatar.NetworkObject.SpawnAsPlayerObject(clientId);
-        }
-
-        Transform ChooseSpawnPoint(ulong clientId)
-        {
-            foreach (Transform point in spawnPoints)
-            {
-                if (!IsOccupied(point.position))
-                {
-                    return point;
-                }
-            }
-
-            return spawnPoints.GetChild((int)(clientId % (ulong)spawnPoints.childCount));
-        }
-
-        bool IsOccupied(Vector3 position)
-        {
-            foreach (var client in networkManager.ConnectedClientsList)
-            {
-                if (client.PlayerObject != null
-                    && Vector3.Distance(client.PlayerObject.transform.position, position) < SpawnClearance)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }

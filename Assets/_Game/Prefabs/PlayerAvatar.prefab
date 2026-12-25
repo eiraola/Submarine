@@ -1,5 +1,36 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &333681237931722479
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8216184091687298651}
+  m_Layer: 0
+  m_Name: Hand
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8216184091687298651
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 333681237931722479}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0.35, y: 1.1, z: 0.35}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1196070528313518952}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2038944626313416352
 GameObject:
   m_ObjectHideFlags: 0
@@ -227,7 +258,40 @@ Transform:
   - {fileID: 3113485729270847331}
   - {fileID: 846516390702535329}
   - {fileID: 1994213492581516607}
+  - {fileID: 4428837776707529689}
+  - {fileID: 8216184091687298651}
   m_Father: {fileID: 6697302993757318806}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4817349681582750109
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4428837776707529689}
+  m_Layer: 0
+  m_Name: Back
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4428837776707529689
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4817349681582750109}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0, y: 1, z: 0.25}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1196070528313518952}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5539316699570621714
 GameObject:
@@ -438,6 +502,9 @@ GameObject:
   - component: {fileID: 4668908606679300405}
   - component: {fileID: 8438904265378985790}
   - component: {fileID: 5619806376366322436}
+  - component: {fileID: 876842132890805621}
+  - component: {fileID: 951565776650732374}
+  - component: {fileID: 6907737435468828786}
   m_Layer: 0
   m_Name: PlayerAvatar
   m_TagString: Untagged
@@ -578,13 +645,67 @@ MonoBehaviour:
   m_EditorClassIdentifier: Submarine.Player::Submarine.Player.PlayerAvatar
   ShowTopMostFoldoutHeaderGroup: 1
   body: {fileID: 8438904265378985790}
+  vitals: {fileID: 6907737435468828786}
+  inventory: {fileID: 951565776650732374}
   networkTransform: {fileID: 4668908606679300405}
   head: {fileID: 5539316699570621714}
   visuals: {fileID: 4628399868507625012}
+  back: {fileID: 4428837776707529689}
+  hand: {fileID: 8216184091687298651}
   nameText: {fileID: 899114429741191746}
   nameShadow: {fileID: 5408018646829347973}
+  diver: {fileID: 11400000, guid: a63378ebeb0009247939fce786faafd0, type: 2}
   moveSpeed: 4
   lookSensitivity: 0.1
+--- !u!114 &876842132890805621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103720821765093465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66fe9c66aaca3704aad40b294d2623d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.Player::Submarine.Player.PlayerInteraction
+  ShowTopMostFoldoutHeaderGroup: 1
+  avatar: {fileID: 5619806376366322436}
+  inventory: {fileID: 951565776650732374}
+  settings: {fileID: 11400000, guid: a63378ebeb0009247939fce786faafd0, type: 2}
+  obstacles:
+    serializedVersion: 2
+    m_Bits: 64
+--- !u!114 &951565776650732374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103720821765093465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca2cb756918bcf6478cfedbbe27330e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.Player::Submarine.Player.PlayerInventory
+  ShowTopMostFoldoutHeaderGroup: 1
+  avatar: {fileID: 5619806376366322436}
+  settings: {fileID: 11400000, guid: cbcd65a06ef4d4d43a529ab97c6ca083, type: 2}
+--- !u!114 &6907737435468828786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103720821765093465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 435b60d529d023a41bd5e8b96f0550ae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.Player::Submarine.Player.PlayerVitals
+  ShowTopMostFoldoutHeaderGroup: 1
+  avatar: {fileID: 5619806376366322436}
+  settings: {fileID: 11400000, guid: a63378ebeb0009247939fce786faafd0, type: 2}
 --- !u!1 &7915611463419998230
 GameObject:
   m_ObjectHideFlags: 0

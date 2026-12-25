@@ -9,6 +9,7 @@ namespace Submarine.Online
     public static class OnlineErrorMapper
     {
         public const string FullReason = "SUBMARINE_FULL";
+        public const string AlreadyConnectedReason = "SUBMARINE_ALREADY_CONNECTED";
 
         // Texto que envía Netcode a los clientes cuando el anfitrión cierra la red.
         const string NetcodeHostShutdown = "host shutting down";
@@ -55,6 +56,10 @@ namespace Submarine.Online
             if (Contains(reason, FullReason))
             {
                 error = OnlineError.SessionFull;
+            }
+            else if (Contains(reason, AlreadyConnectedReason))
+            {
+                error = OnlineError.PreviousConnectionOpen;
             }
             else if (Contains(reason, NetcodeHostShutdown))
             {

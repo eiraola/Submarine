@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: OnlineSettings
   m_EditorClassIdentifier: Submarine.Online::Submarine.Online.OnlineSettings
   maxPlayers: 4
-  version: 1
+  version: 10

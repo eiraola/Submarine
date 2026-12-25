@@ -8,7 +8,7 @@ namespace Submarine.UI.Editor
     /// <summary>Genera la build del juego sin tocar los ajustes del proyecto.</summary>
     static class MainMenuBuild
     {
-        const string BuildPath = "../Builds/F01/sala/Windows-x64/Submarine.exe";
+        const string BuildPath = "../Builds/F02/v01/Windows-x64/Submarine.exe";
 
         [MenuItem("Submarine/Menú principal/Generar la build de Windows")]
         static void Build()

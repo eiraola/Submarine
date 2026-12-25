@@ -1,0 +1,136 @@
+/* Panel de energía, 1600 x 1128 px: 1,6 x 1,128 m. Colores: variables de Main.uss.
+   Letra grande, para leerse a 2,5 m. Una fila mide 196 px, y 281 con nota. */
+.energy-root {
+    --font-note: 64px;
+
+    flex-grow: 0;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 1600px;
+    height: 1128px;
+    padding: 28px 48px 0 48px;
+    background-color: var(--color-panel);
+}
+
+.energy-root .unity-label {
+    margin: 0;
+    padding: 0;
+    font-size: var(--font-title);
+    color: var(--color-text);
+    white-space: nowrap;
+    -unity-text-align: middle-left;
+}
+
+/* Casco. Los 28 px de los lados alinean la cabecera con el texto de las filas. */
+.energy-hull {
+    flex-direction: row;
+    flex-shrink: 0;
+    justify-content: space-between;
+    height: 96px;
+    padding-right: 28px;
+}
+
+/* El borde ocupa sitio siempre, para que nada se mueva al llegar a crítico. */
+.energy-root .energy-hull-text {
+    padding: 0 20px;
+    border-width: 8px;
+    border-radius: 12px;
+    border-color: rgba(0, 0, 0, 0);
+    -unity-font-style: bold;
+}
+
+/* Se añade por código con 25 de vida o menos. */
+.energy-root .energy-hull-text.warning--critical {
+    border-color: var(--color-focus);
+    background-color: var(--color-danger);
+}
+
+.energy-root .energy-hull-bar {
+    flex-shrink: 0;
+    height: 40px;
+    margin: 8px 28px 24px 28px;
+}
+
+.energy-root .energy-free {
+    flex-shrink: 0;
+    align-self: flex-start;
+    height: 96px;
+    padding: 0 28px;
+    border-radius: 6px;
+    -unity-font-style: bold;
+}
+
+/* Se añade por código durante 2 s, si cambia la energía disponible. */
+.energy-root .energy-free.energy--changed {
+    background-color: var(--color-focus);
+    color: var(--color-background);
+}
+
+/* Alto fijo: las filas no se mueven al abrirse o repararse una avería. */
+.energy-root .energy-faults {
+    flex-shrink: 0;
+    height: 77px;
+    margin-bottom: 20px;
+    padding: 0 28px;
+    font-size: var(--font-note);
+}
+
+/* El borde ocupa sitio siempre, para que nada se mueva al mirar la fila. */
+.energy-row {
+    flex-shrink: 0;
+    margin-bottom: 12px;
+    padding: 10px 20px;
+    border-width: 8px;
+    border-radius: 12px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+/* Se añade por código a la fila que mira este jugador. */
+.energy-row--aimed {
+    border-color: var(--color-focus);
+    background-color: var(--color-button);
+}
+
+.energy-line {
+    flex-direction: row;
+    justify-content: space-between;
+    height: 96px;
+}
+
+.energy-root .energy-value {
+    padding: 0 16px;
+    border-radius: 6px;
+}
+
+/* Se añade por código durante 2 s. hullLost la lleva siempre. */
+.energy-root .energy-value.energy--changed {
+    background-color: var(--color-focus);
+    color: var(--color-background);
+}
+
+/* Todas las unidades miden igual. Caben 10. */
+.energy-bar {
+    flex-direction: row;
+    height: 56px;
+    margin-top: 8px;
+}
+
+.energy-segment {
+    width: 136px;
+    margin-right: 8px;
+    border-width: 4px;
+    border-color: var(--color-border);
+    background-color: var(--color-input);
+}
+
+.energy-segment--on {
+    border-color: var(--color-text);
+    background-color: var(--color-text);
+}
+
+.energy-root .energy-note {
+    height: 77px;
+    margin-top: 8px;
+    font-size: var(--font-note);
+    color: var(--color-text-secondary);
+}

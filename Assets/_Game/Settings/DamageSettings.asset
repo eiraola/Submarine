@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1433760b62efc0469a1f4ea76dce4c5, type: 3}
+  m_Name: DamageSettings
+  m_EditorClassIdentifier: Submarine.Piloting::Submarine.Piloting.DamageSettings
+  maxHull: 100
+  safeSpeed: 2
+  damagePerSpeed: 3.5
+  shieldReduction: 0.5
+  hitWindow: 1
+  criticalHull: 25
+  faultShare: 0.1
+  faultOdds:
+  - minShare: 0.1
+    level1: 75
+    level2: 25
+  - minShare: 0.2
+    level1: 40
+    level2: 45
+  - minShare: 0.35
+    level1: 15
+    level2: 45
+  - minShare: 0.5
+    level1: 0
+    level2: 30
+  faultEnergy: 020000000400000006000000i
+  minEnergy: 3
+  stepTime: 2
+  hammerBlows: 5
+  blowInterval: 0.5
+  toolTimeout: 30
+  range: 2.5

@@ -1,0 +1,9 @@
+{
+    "name": "Submarine.Piloting.Editor",
+    "rootNamespace": "Submarine.Piloting.Editor",
+    "references": [],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}

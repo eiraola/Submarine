@@ -1,0 +1,9 @@
+{
+    "name": "Submarine.Piloting",
+    "rootNamespace": "Submarine.Piloting",
+    "references": [
+        "Unity.Collections",
+        "Unity.Netcode.Runtime"
+    ],
+    "autoReferenced": false
+}

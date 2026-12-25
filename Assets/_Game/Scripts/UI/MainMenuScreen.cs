@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Submarine.Online;
+using Submarine.Player;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,20 +16,27 @@ namespace Submarine.UI
     public sealed class MainMenuScreen : MonoBehaviour
     {
         const string HiddenClass = "hidden";
+        const string PrimaryClass = "button--primary";
         const string InRoomClass = "root--room";
         const long RoomRefreshMs = 500;
+        const long MatchRefreshMs = 100;
         const long CopiedMessageMs = 2000;
 
         [SerializeField] UIDocument document;
         [SerializeField] SessionService service;
+        [SerializeField] ExpeditionHud expedition;
+        [SerializeField] SurfaceRoom surfaceRoom;
+        [SerializeField] StorePanel store;
 
-        VisualElement background, menuScreen, joinScreen, connectingScreen, errorScreen, roomScreen;
+        VisualElement background, menuScreen, confirmScreen, joinScreen, connectingScreen, errorScreen, roomScreen, storeScreen, endScreen;
         VisualElement currentScreen, originScreen;
         TextField nameField, codeField;
-        Label nameHint, listStatus, connectingText, errorText, roomName, roomCode, playerCount, hudCode, hudPlayers;
-        Button createButton, joinButton, enterButton, cancelButton, retryButton, errorBackButton, copyButton, resumeButton, leaveButton;
+        Label nameHint, saveInfo, listStatus, connectingText, errorText, roomName, roomCode, playerCount, hudCode, hudPlayers;
+        Label endReason, endLastDeath, endWheels, endWaiting;
+        Button continueButton, confirmBackButton;
+        Button createButton, joinButton, enterButton, cancelButton, retryButton, errorBackButton, copyButton, resumeButton, leaveButton, newGameButton, endLeaveButton;
         ScrollView sessionList;
-        IVisualElementScheduledItem roomRefresh, copyTextReset;
+        IVisualElementScheduledItem roomRefresh, matchRefresh, copyTextReset;
 
         CancellationTokenSource lifetime;
         CancellationTokenSource connection;
@@ -36,14 +44,17 @@ namespace Submarine.UI
         Action lastAttempt;
         OnlineError? roomEndedError;
 
+        // Con la que seguiría continueButton. Null si no hay o no se puede leer.
+        SaveData savedGame;
+
         void OnEnable()
         {
             lifetime = new CancellationTokenSource();
             FindElements(document.rootVisualElement);
             ConnectElements(document.rootVisualElement);
             service.Ended += OnRoomEnded;
+            store.Toggled += OnStoreToggled;
 
-            ValidateName();
             ValidateCode();
             ShowMenu();
         }
@@ -51,6 +62,7 @@ namespace Submarine.UI
         void OnDisable()
         {
             service.Ended -= OnRoomEnded;
+            store.Toggled -= OnStoreToggled;
             lifetime.Cancel();
             lifetime.Dispose();
             connection = null;
@@ -66,8 +78,13 @@ namespace Submarine.UI
             menuScreen = root.Q("menuScreen");
             nameField = root.Q<TextField>("nameField");
             nameHint = root.Q<Label>("nameHint");
+            saveInfo = root.Q<Label>("saveInfo");
+            continueButton = root.Q<Button>("continueButton");
             createButton = root.Q<Button>("createButton");
             joinButton = root.Q<Button>("joinButton");
+
+            confirmScreen = root.Q("confirmScreen");
+            confirmBackButton = root.Q<Button>("confirmBackButton");
 
             joinScreen = root.Q("joinScreen");
             codeField = root.Q<TextField>("codeField");
@@ -91,13 +108,25 @@ namespace Submarine.UI
             copyButton = root.Q<Button>("copyButton");
             resumeButton = root.Q<Button>("resumeButton");
             leaveButton = root.Q<Button>("leaveButton");
+
+            storeScreen = root.Q("storeScreen");
+
+            endScreen = root.Q("endScreen");
+            endReason = root.Q<Label>("endReason");
+            endLastDeath = root.Q<Label>("endLastDeath");
+            endWheels = root.Q<Label>("endWheels");
+            endWaiting = root.Q<Label>("endWaiting");
+            newGameButton = root.Q<Button>("newGameButton");
+            endLeaveButton = root.Q<Button>("endLeaveButton");
         }
 
         void ConnectElements(VisualElement root)
         {
             nameField.RegisterValueChangedCallback(_ => ValidateName());
-            createButton.clicked += () => Connect(menuScreen, "Creando partida…",
-                token => service.CreateAsync(nameField.value, token));
+            continueButton.clicked += ContinueGame;
+            createButton.clicked += AskToCreate;
+            root.Q<Button>("confirmCreateButton").clicked += CreateGame;
+            confirmBackButton.clicked += ShowMenu;
             joinButton.clicked += ShowJoin;
             root.Q<Button>("quitButton").clicked += Quit;
 
@@ -114,10 +143,13 @@ namespace Submarine.UI
             copyButton.clicked += CopyCode;
             resumeButton.clicked += Play;
             leaveButton.clicked += () => LeaveAsync().Forget();
+            endLeaveButton.clicked += () => LeaveAsync().Forget();
+            newGameButton.clicked += StartNewGame;
             copyTextReset = copyButton.schedule.Execute(() => copyButton.text = "Copiar código");
 
             // SessionService no avisa de los cambios de jugadores, código ni estado.
             roomRefresh = roomScreen.schedule.Execute(RefreshRoom).Every(RoomRefreshMs);
+            matchRefresh = endScreen.schedule.Execute(RefreshMatch).Every(MatchRefreshMs);
 
             // Al pulsar en una zona vacía el foco pasa a la raíz, y así Esc sigue funcionando.
             background.focusable = true;
@@ -133,15 +165,18 @@ namespace Submarine.UI
         {
             currentScreen = screen;
             var isPlaying = screen == null;
-            var isInRoom = isPlaying || screen == roomScreen;
+            var isInRoom = isPlaying || screen == roomScreen || screen == storeScreen || screen == endScreen;
             background.EnableInClassList(InRoomClass, isInRoom);
             SetPlayerControl(isPlaying);
 
             menuScreen.EnableInClassList(HiddenClass, screen != menuScreen);
+            confirmScreen.EnableInClassList(HiddenClass, screen != confirmScreen);
             joinScreen.EnableInClassList(HiddenClass, screen != joinScreen);
             connectingScreen.EnableInClassList(HiddenClass, screen != connectingScreen);
             errorScreen.EnableInClassList(HiddenClass, screen != errorScreen);
             roomScreen.EnableInClassList(HiddenClass, screen != roomScreen);
+            storeScreen.EnableInClassList(HiddenClass, screen != storeScreen);
+            endScreen.EnableInClassList(HiddenClass, screen != endScreen);
 
             if (screen != joinScreen)
             {
@@ -151,10 +186,12 @@ namespace Submarine.UI
             if (isInRoom)
             {
                 roomRefresh.Resume();
+                matchRefresh.Resume();
             }
             else
             {
                 roomRefresh.Pause();
+                matchRefresh.Pause();
             }
 
             // Un elemento recién mostrado no acepta el foco hasta la siguiente actualización.
@@ -178,7 +215,11 @@ namespace Submarine.UI
             }
         }
 
-        void ShowMenu() => Show(menuScreen, nameField);
+        void ShowMenu()
+        {
+            ReadSave();
+            Show(menuScreen, nameField);
+        }
 
         void ShowJoin()
         {
@@ -214,7 +255,13 @@ namespace Submarine.UI
 
             // Evita que el campo de texto deshaga lo escrito.
             keyEvent.StopPropagation();
-            if (currentScreen == joinScreen)
+            // Mantenido, Esc se repite: cerraría la tienda y acto seguido abriría la pausa.
+            if (Keyboard.current != null && !Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                return;
+            }
+
+            if (currentScreen == joinScreen || currentScreen == confirmScreen)
             {
                 ShowMenu();
             }
@@ -234,6 +281,10 @@ namespace Submarine.UI
             {
                 Play();
             }
+            else if (currentScreen == storeScreen)
+            {
+                store.Close();
+            }
         }
 
         // Al jugar, Tab quitaría el foco a la raíz y Esc dejaría de abrir la pausa.
@@ -248,10 +299,51 @@ namespace Submarine.UI
 
         // Menú y unirse
 
+        // En cada vuelta al menú: jugar la cambia o la borra.
+        void ReadSave()
+        {
+            var exists = surfaceRoom.Save.Exists;
+            var canContinue = surfaceRoom.TryReadSave(out var data);
+            savedGame = canContinue ? data : null;
+            saveInfo.text = canContinue
+                ? StoreText.Saved(new DateTime(data.SavedAtUtc, DateTimeKind.Utc).ToLocalTime(), data.Money, data.SpeedLevel)
+                : "No se puede leer la partida guardada";
+
+            saveInfo.EnableInClassList(HiddenClass, !exists);
+            continueButton.EnableInClassList(HiddenClass, !exists);
+            createButton.EnableInClassList(PrimaryClass, !canContinue);
+            ValidateName();
+        }
+
+        void ContinueGame()
+        {
+            Connect(menuScreen, "Continuando la partida…",
+                token => service.CreateAsync(nameField.value, token), savedGame);
+        }
+
+        void AskToCreate()
+        {
+            if (surfaceRoom.Save.Exists)
+            {
+                // El foco en Volver: pulsar Enter dos veces no borra nada.
+                Show(confirmScreen, confirmBackButton);
+            }
+            else
+            {
+                CreateGame();
+            }
+        }
+
+        void CreateGame()
+        {
+            Connect(menuScreen, "Creando partida…", token => service.CreateAsync(nameField.value, token));
+        }
+
         void ValidateName()
         {
             var isValid = PlayerName.TryClean(nameField.value, out _);
             nameHint.EnableInClassList(HiddenClass, isValid);
+            continueButton.SetEnabled(isValid && savedGame != null);
             createButton.SetEnabled(isValid);
             joinButton.SetEnabled(isValid);
         }
@@ -368,10 +460,15 @@ namespace Submarine.UI
 
         // Conexión
 
-        void Connect(VisualElement origin, string text, Func<CancellationToken, UniTask> attempt)
+        /// <param name="toContinue">La partida guardada con la que se crea. Null al unirse o si es nueva.</param>
+        void Connect(VisualElement origin, string text, Func<CancellationToken, UniTask> attempt, SaveData toContinue = null)
         {
             originScreen = origin;
-            lastAttempt = () => ConnectAsync(text, attempt).Forget();
+            lastAttempt = () =>
+            {
+                surfaceRoom.ToContinue = toContinue;
+                ConnectAsync(text, attempt).Forget();
+            };
             lastAttempt();
         }
 
@@ -397,6 +494,7 @@ namespace Submarine.UI
             {
                 // Tras crear la sala puede fallar su apertura, o llegar tarde la cancelación.
                 await LeaveRoomAsync();
+                RecoverSave();
             }
 
             if (disabled.IsCancellationRequested)
@@ -407,6 +505,12 @@ namespace Submarine.UI
             connection = null;
             if (isConnected)
             {
+                // La partida nueva ya está abierta: la anterior se pierde ahora y no antes.
+                if (service.IsHost && surfaceRoom.ToContinue == null)
+                {
+                    surfaceRoom.Save.Delete();
+                }
+
                 ShowRoom();
             }
             else if (source.IsCancellationRequested)
@@ -422,6 +526,15 @@ namespace Submarine.UI
                 // Repetir el mismo intento no arregla un código erróneo ni una versión distinta.
                 var canRetry = error != OnlineError.SessionNotFound && error != OnlineError.VersionMismatch;
                 ShowError(error ?? OnlineError.Unknown, canRetry);
+            }
+        }
+
+        // Mientras se conectaba, la partida continuada pudo terminar y borrarse. Si no se llegó a entrar, no cuenta.
+        void RecoverSave()
+        {
+            if (surfaceRoom.ToContinue != null && !surfaceRoom.Save.Exists)
+            {
+                surfaceRoom.Save.TryWrite(surfaceRoom.ToContinue);
             }
         }
 
@@ -482,13 +595,33 @@ namespace Submarine.UI
 
         void Pause() => Show(roomScreen, resumeButton);
 
+        // La tienda se cierra sola en varios casos: solo se vuelve a jugar si aún era la pantalla visible.
+        void OnStoreToggled(bool isOpen)
+        {
+            if (!isOpen)
+            {
+                if (currentScreen == storeScreen)
+                {
+                    Play();
+                }
+            }
+            else if (currentScreen == null)
+            {
+                Show(storeScreen, store.FirstButton);
+            }
+            else
+            {
+                store.Close();
+            }
+        }
+
         void RefreshRoom()
         {
             // Si la sala se cae, el código y el nombre desaparecen antes de que llegue Ended.
             if (service.Stage != ConnectionStage.InRoom)
             {
-                // Jugando, se quedaría en negro y con el cursor bloqueado hasta que llegue Ended.
-                if (currentScreen == null)
+                // Jugando o en la tienda, se quedaría en negro hasta que llegue Ended.
+                if (currentScreen == null || currentScreen == storeScreen)
                 {
                     Pause();
                 }
@@ -508,7 +641,19 @@ namespace Submarine.UI
             resumeButton.SetEnabled(!isLeaving);
             copyButton.SetEnabled(!isLeaving);
             leaveButton.SetEnabled(!isLeaving);
-            leaveButton.text = isLeaving ? "Saliendo…" : "Salir de la partida";
+            newGameButton.SetEnabled(!isLeaving);
+            endLeaveButton.SetEnabled(!isLeaving);
+
+            if (isLeaving)
+            {
+                leaveButton.text = "Saliendo…";
+            }
+            else
+            {
+                leaveButton.text = service.IsHost ? "Cerrar la partida para todos" : "Salir de la partida";
+            }
+
+            endLeaveButton.text = leaveButton.text;
         }
 
         void CopyCode()
@@ -525,10 +670,71 @@ namespace Submarine.UI
             await LeaveRoomAsync();
 
             // Si la sala se cayó a la vez, OnRoomEnded ya ha mostrado el motivo.
-            if (!disabled.IsCancellationRequested && currentScreen == roomScreen)
+            if (!disabled.IsCancellationRequested && (currentScreen == roomScreen || currentScreen == endScreen))
             {
                 ShowMenu();
             }
+        }
+
+        // Fin de la partida
+
+        // Según el estado y no con un aviso: quien entra con la partida terminada también lo ve.
+        void RefreshMatch()
+        {
+            var match = expedition.Match;
+            var isLeaving = service.Stage != ConnectionStage.InRoom || !leaveButton.enabledSelf;
+            if (match == null || isLeaving || match.IsDestructing)
+            {
+                return;
+            }
+
+            var isEnded = match.Info.Phase == MatchPhase.Ended;
+            if (isEnded && currentScreen != endScreen)
+            {
+                ShowEnd(match);
+            }
+            else if (!isEnded && currentScreen == endScreen)
+            {
+                Play();
+            }
+        }
+
+        void ShowEnd(MatchController match)
+        {
+            var info = match.Info;
+            var playerName = info.Names.ToString();
+            endLastDeath.text = info.IsDestroyed
+                ? ExpeditionHudText.Destroyed(playerName, info.DeathDepth)
+                : ExpeditionHudText.LastDeath(playerName, info.DeathDepth);
+            endWheels.text = ExpeditionHudText.FinalCogs(info.Cogs);
+
+            // «No queda nadie con vida»: tras una destrucción puede haberlos.
+            endReason.EnableInClassList(HiddenClass, info.IsDestroyed);
+
+            // Puede no haber muerto nadie: los vivos se fueron y no volvieron.
+            endLastDeath.EnableInClassList(HiddenClass, !info.IsDestroyed && playerName.Length == 0);
+            newGameButton.EnableInClassList(HiddenClass, !match.IsServer);
+            endWaiting.EnableInClassList(HiddenClass, match.IsServer);
+            Show(endScreen, match.IsServer ? newGameButton : endLeaveButton);
+        }
+
+        void StartNewGame()
+        {
+            SetPreparing(true);
+
+            // En la siguiente actualización, con el texto ya puesto. Si falla, la pantalla sigue y se puede repetir.
+            endScreen.schedule.Execute(() =>
+            {
+                SetPreparing(false);
+                expedition.Match.StartNewGame();
+            });
+        }
+
+        void SetPreparing(bool isPreparing)
+        {
+            newGameButton.text = isPreparing ? "Preparando…" : "Nueva partida";
+            newGameButton.SetEnabled(!isPreparing);
+            endLeaveButton.SetEnabled(!isPreparing);
         }
 
         // LeaveAsync vuelve al instante si la sala ya se estaba cerrando: hay que esperar a que termine.

@@ -54,6 +54,34 @@ namespace Submarine.Online.Tests
         }
     }
 
+    public sealed class PlayerIdentityTests
+    {
+        [Test]
+        public void PayloadKeepsIdAndName()
+        {
+            Assert.IsTrue(PlayerIdentity.TryReadPayload(PlayerIdentity.ToPayload("local-1", "Íñigo"), out var identity));
+            Assert.AreEqual("local-1", identity.Id);
+            Assert.AreEqual("Íñigo", identity.Name);
+        }
+
+        [TestCase("", "Ana")]
+        [TestCase("local-1", "")]
+        [TestCase("local-1", "12345678901234567")]
+        public void RejectsIncompletePayloads(string id, string name)
+        {
+            Assert.IsFalse(PlayerIdentity.TryReadPayload(PlayerIdentity.ToPayload(id, name), out _));
+        }
+
+        [Test]
+        public void RejectsBrokenPayloads()
+        {
+            Assert.IsFalse(PlayerIdentity.TryReadPayload(null, out _));
+            Assert.IsFalse(PlayerIdentity.TryReadPayload(new byte[0], out _));
+            Assert.IsFalse(PlayerIdentity.TryReadPayload(new byte[200], out _));
+            Assert.IsFalse(PlayerIdentity.TryReadPayload(PlayerName.ToPayload("Ana"), out _));
+        }
+    }
+
     public sealed class OnlineErrorMapperTests
     {
         [TestCase(SessionError.SessionNotFound, "", OnlineError.SessionNotFound)]
@@ -73,6 +101,7 @@ namespace Submarine.Online.Tests
         }
 
         [TestCase(OnlineErrorMapper.FullReason, OnlineError.SessionFull)]
+        [TestCase(OnlineErrorMapper.AlreadyConnectedReason, OnlineError.PreviousConnectionOpen)]
         [TestCase("Disconnected due to host shutting down.", OnlineError.HostLeft)]
         [TestCase("Client-2 disconnected by server.", OnlineError.VersionMismatch)]
         public void HostReasonWinsOverTheException(string reason, OnlineError expected)

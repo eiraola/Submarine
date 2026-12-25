@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Unity.Netcode;
+using Unity.Services.Authentication;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 
@@ -186,7 +187,8 @@ namespace Submarine.Online
             {
                 await services.EnsureReadyAsync(cancellationToken);
                 networkManager.NetworkConfig.ProtocolVersion = settings.Version;
-                networkManager.NetworkConfig.ConnectionData = PlayerName.ToPayload(cleanName);
+                networkManager.NetworkConfig.ConnectionData =
+                    PlayerIdentity.ToPayload(AuthenticationService.Instance.PlayerId, cleanName);
 
                 session = await enter(cleanName, cancellationToken);
                 Subscribe(session);

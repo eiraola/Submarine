@@ -6,9 +6,18 @@
             <ui:Label text="Submarine" class="title" />
             <ui:TextField name="nameField" label="Tu nombre" max-length="16" class="field" />
             <ui:Label name="nameHint" text="Escribe un nombre para jugar." class="secondary-text hidden" />
+            <ui:Label name="saveInfo" text="Guardada: 23/12/2026, 18:40 · Dinero: 500 · Velocidad: nivel 2" class="secondary-text hidden" />
+            <ui:Button name="continueButton" text="Continuar" class="button button--primary hidden" />
             <ui:Button name="createButton" text="Crear partida" class="button button--primary" />
             <ui:Button name="joinButton" text="Unirse" class="button" />
             <ui:Button name="quitButton" text="Salir" class="button" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="confirmScreen" class="screen hidden">
+            <ui:Label text="¿Crear otra partida?" class="heading" />
+            <ui:Label text="Se borrará la partida guardada." class="message" />
+            <ui:Button name="confirmCreateButton" text="Crear partida" class="button button--primary" />
+            <ui:Button name="confirmBackButton" text="Volver" class="button" />
         </ui:VisualElement>
 
         <ui:VisualElement name="joinScreen" class="screen screen--tall hidden">
@@ -44,6 +53,127 @@
             <ui:Label name="hudCode" text="Código: ------" picking-mode="Ignore" />
             <ui:Label name="hudPlayers" text="Jugadores: 1/4" picking-mode="Ignore" />
             <ui:Label text="Esc: pausa" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="diveHud" picking-mode="Ignore" class="hud-layer">
+            <ui:VisualElement picking-mode="Ignore" class="hud-center hud-top">
+                <ui:Label name="hudDepth" text="Profundidad del submarino: 0 m" picking-mode="Ignore" class="hud-box hud-value hidden" />
+                <!-- Arriba: abajo taparía la pantalla del radar al mirar a alguien sentado. -->
+                <ui:VisualElement name="spectatePanel" picking-mode="Ignore" class="hud-box hidden">
+                    <ui:Label name="spectateTitle" enable-rich-text="false" picking-mode="Ignore" class="hud-value" />
+                    <ui:Label name="spectateHint" text="Volverás cuando el submarino llegue al muelle" enable-rich-text="false" picking-mode="Ignore" />
+                    <ui:Label name="spectateKeys" text="Clic izquierdo: siguiente · Clic derecho: anterior" picking-mode="Ignore" class="secondary-text hidden" />
+                </ui:VisualElement>
+                <ui:Label name="oxygenWarning" text="Oxígeno bajo: 100 s. Vuelve o usa una bombona." picking-mode="Ignore" class="hud-box hud-value hidden" />
+                <ui:Label name="diveNotice" text="Empieza la inmersión." picking-mode="Ignore" class="hud-box hud-value hidden" />
+            </ui:VisualElement>
+            <ui:VisualElement picking-mode="Ignore" class="hud-voice">
+                <ui:Label name="voiceStatus" text="Conectando la voz…" picking-mode="Ignore" class="hud-box hidden" />
+                <ui:Label name="voiceSpeakers" enable-rich-text="false" picking-mode="Ignore" class="hud-box hidden" />
+            </ui:VisualElement>
+            <ui:VisualElement name="oxygenPanel" picking-mode="Ignore" class="hud-box hud-side hud-side--left hidden">
+                <ui:Label name="oxygenText" text="Oxígeno: 100 %" picking-mode="Ignore" class="hud-value" />
+                <ui:VisualElement picking-mode="Ignore" class="bar">
+                    <ui:VisualElement name="oxygenFill" picking-mode="Ignore" class="bar-fill" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="inventoryPanel" picking-mode="Ignore" class="hud-box hud-side hud-side--right hidden">
+                <ui:Label name="inventorySlot1" text="1 · Vacío" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventorySlot2" text="2 · Vacío" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventorySlot3" text="3 · Vacío" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventorySlot4" text="4 · Vacío" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventorySlot5" text="5 · Vacío" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventorySlot6" text="6 · Vacío" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventoryBody" text="Llevas a Ana: 38" enable-rich-text="false" picking-mode="Ignore" class="hidden" />
+                <ui:Label name="inventoryTool" text="En la mano: soldador" picking-mode="Ignore" class="hidden" />
+                <ui:Label name="inventoryWeight" text="Peso: 0 de 50" picking-mode="Ignore" class="hud-value" />
+                <ui:Label text="Teclas 1 a 6: usar" picking-mode="Ignore" class="secondary-text" />
+            </ui:VisualElement>
+            <ui:VisualElement picking-mode="Ignore" class="hud-center hud-bottom">
+                <ui:Label name="actionNotice" picking-mode="Ignore" class="hud-box hud-value hidden" />
+                <ui:Label name="energyHint" text="Clic izquierdo: +1 · Clic derecho: −1" picking-mode="Ignore" class="hud-box hud-value hidden" />
+                <ui:VisualElement name="holdBar" picking-mode="Ignore" class="bar hidden">
+                    <ui:VisualElement name="holdFill" picking-mode="Ignore" class="bar-fill" />
+                </ui:VisualElement>
+                <ui:Label name="interactPrompt" text="E: embarcar" enable-rich-text="false" picking-mode="Ignore" class="hud-box hud-value hidden" />
+                <ui:VisualElement name="pilotPanel" picking-mode="Ignore" class="hud-box hidden">
+                    <ui:VisualElement picking-mode="Ignore" class="hull-row">
+                        <ui:Label name="pilotHullText" text="Casco 100/100" picking-mode="Ignore" class="hud-value hull-text" />
+                        <ui:VisualElement picking-mode="Ignore" class="bar">
+                            <ui:VisualElement name="pilotHullFill" picking-mode="Ignore" class="bar-fill" />
+                        </ui:VisualElement>
+                        <ui:Label name="pilotHullLost" picking-mode="Ignore" class="hud-energy energy--changed hidden" />
+                    </ui:VisualElement>
+                    <ui:VisualElement picking-mode="Ignore" class="pilot-row">
+                        <ui:VisualElement picking-mode="Ignore" class="pilot-column">
+                            <ui:Label text="Avance" picking-mode="Ignore" class="secondary-text" />
+                            <ui:Label name="pilotSpeed" text="Parado" picking-mode="Ignore" class="hud-value" />
+                            <ui:Label text="W adelante · S atrás" picking-mode="Ignore" class="secondary-text" />
+                        </ui:VisualElement>
+                        <ui:VisualElement picking-mode="Ignore" class="pilot-column">
+                            <ui:Label text="Giro" picking-mode="Ignore" class="secondary-text" />
+                            <ui:Label name="pilotTurn" text="Recto" picking-mode="Ignore" class="hud-value" />
+                            <ui:Label text="A izquierda · D derecha" picking-mode="Ignore" class="secondary-text" />
+                        </ui:VisualElement>
+                        <ui:VisualElement picking-mode="Ignore" class="pilot-column">
+                            <ui:Label text="Vertical" picking-mode="Ignore" class="secondary-text" />
+                            <ui:Label name="pilotVertical" text="Estable" picking-mode="Ignore" class="hud-value" />
+                            <ui:Label text="Mayús subir · Ctrl bajar" picking-mode="Ignore" class="secondary-text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label name="pilotEngine" text="Motor: nivel 1 · Energía 6/8 · Máximo 38 km/h" picking-mode="Ignore" class="hud-energy" />
+                    <ui:Label text="Avance y giro se mantienen al soltar. Frena con la tecla contraria." picking-mode="Ignore" class="secondary-text" />
+                </ui:VisualElement>
+                <ui:VisualElement name="radarPanel" picking-mode="Ignore" class="hud-box hidden">
+                    <ui:VisualElement picking-mode="Ignore" class="pilot-column">
+                        <ui:Label text="F: barrer" picking-mode="Ignore" class="hud-value" />
+                        <ui:Label text="A izquierda · D derecha" picking-mode="Ignore" />
+                        <ui:Label name="radarHeightLegend" picking-mode="Ignore" class="secondary-text" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="deathScreen" picking-mode="Ignore" class="hud-layer death-screen hidden">
+            <ui:Label name="deathText" text="Te has quedado sin oxígeno" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Después de deathScreen, para cubrirlo. -->
+        <ui:VisualElement name="portalScreen" picking-mode="Ignore" class="hud-layer death-screen portal-screen hidden">
+            <ui:Label text="Volvéis al muelle" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Vacíos hasta que el código añade líneas. Van después de portalScreen para que se lean encima. -->
+        <ui:VisualElement picking-mode="Ignore" class="hud-layer hud-notices">
+            <ui:VisualElement name="rescueList" picking-mode="Ignore" class="hud-box hidden" />
+            <ui:VisualElement name="crewNotices" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="storeScreen" class="screen screen--store hidden">
+            <ui:VisualElement class="row">
+                <ui:Label text="Tienda" class="heading grow" />
+                <ui:Label name="storeMoney" text="Dinero: 0" class="heading" />
+            </ui:VisualElement>
+            <ui:Label name="storeCargo" text="Baúl: vacío" class="message" />
+            <ui:Label name="storeCarried" text="Llevas 10 ruedas: déjalas en el baúl para venderlas" class="message hidden" />
+            <ui:Button name="sellButton" text="Vender todo" class="button button--primary" />
+            <ui:Label name="storeUpgrade" text="Velocidad: nivel 2 · 50 → 70 km/h al 100 % de energía · Precio: 1000" class="message store-upgrade" />
+            <ui:Label name="storeMissing" text="Faltan 1000" class="secondary-text hidden" />
+            <ui:Button name="buyButton" text="Comprar" class="button" />
+            <ui:VisualElement class="grow">
+                <ui:Label name="storeMessage" text="El baúl está vacío" class="message store-message hidden" />
+            </ui:VisualElement>
+            <ui:Button name="storeCloseButton" text="Cerrar (E o Esc)" class="button" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="endScreen" class="screen hidden">
+            <ui:Label text="Fin de la partida" class="heading" />
+            <ui:Label name="endReason" text="No queda nadie con vida" class="message" />
+            <ui:Label name="endLastDeath" enable-rich-text="false" class="message" />
+            <ui:Label name="endWheels" text="Ruedas en el baúl: 0" class="message" />
+            <ui:Label name="endWaiting" text="Esperando al anfitrión" class="secondary-text hidden" />
+            <ui:Button name="newGameButton" text="Nueva partida" class="button button--primary hidden" />
+            <ui:Button name="endLeaveButton" text="Salir de la partida" class="button" />
         </ui:VisualElement>
 
         <ui:VisualElement name="roomScreen" class="screen hidden">

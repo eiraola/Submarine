@@ -288,6 +288,8 @@ MonoBehaviour:
   networkManager: {fileID: 1437423309}
   gate: {fileID: 1383214551}
   avatarPrefab: {fileID: 5619806376366322436, guid: d00088175ce1a5648a16e96bf40a4082, type: 3}
+  lootSettings: {fileID: 11400000, guid: cbcd65a06ef4d4d43a529ab97c6ca083, type: 2}
+  vesselSettings: {fileID: 11400000, guid: 32b89b085820fc94eacdaf0842051f71, type: 2}
 --- !u!1 &1437423308
 GameObject:
   m_ObjectHideFlags: 0
@@ -406,6 +408,10 @@ GameObject:
   - component: {fileID: 1566422953}
   - component: {fileID: 1566422952}
   - component: {fileID: 1566422951}
+  - component: {fileID: 1566422954}
+  - component: {fileID: 1566422956}
+  - component: {fileID: 1566422955}
+  - component: {fileID: 1566422957}
   m_Layer: 0
   m_Name: MainMenu
   m_TagString: Untagged
@@ -427,6 +433,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Submarine.UI::Submarine.UI.MainMenuScreen
   document: {fileID: 1566422952}
   service: {fileID: 1383214550}
+  expedition: {fileID: 1566422956}
+  surfaceRoom: {fileID: 1383214553}
+  store: {fileID: 1566422957}
 --- !u!114 &1566422952
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -466,6 +475,150 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1566422954
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566422950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0163b99b0b120b547b5ccd4dd9f43f26, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.UI::Submarine.UI.DiveHud
+  document: {fileID: 1566422952}
+  networkManager: {fileID: 1437423309}
+--- !u!82 &1566422955
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566422950}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &1566422956
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566422950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5189baf35d9eef7468f6460cf9b86916, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.UI::Submarine.UI.ExpeditionHud
+  document: {fileID: 1566422952}
+  networkManager: {fileID: 1437423309}
+  warningSound: {fileID: 1566422955}
+  diver: {fileID: 11400000, guid: a63378ebeb0009247939fce786faafd0, type: 2}
+  lowOxygen: 100
+  criticalOxygen: 30
+--- !u!114 &1566422957
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566422950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bce31302f60f45649b6eaa8da75bdf88, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.UI::Submarine.UI.StorePanel
+  document: {fileID: 1566422952}
+  networkManager: {fileID: 1437423309}
+  expedition: {fileID: 1566422956}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

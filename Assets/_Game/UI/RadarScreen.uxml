@@ -1,0 +1,38 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Main.uss aporta las variables y las clases root y hidden. -->
+    <ui:Style src="/Assets/_Game/UI/Main.uss" />
+    <ui:Style src="/Assets/_Game/UI/RadarScreen.uss" />
+    <ui:VisualElement name="radarRoot" picking-mode="Ignore" class="root radar-root">
+
+        <ui:VisualElement picking-mode="Ignore" class="radar-top">
+            <ui:Label name="radarStatus" text="Sin operador" picking-mode="Ignore" class="radar-status" />
+            <ui:Label name="radarEnergy" picking-mode="Ignore" class="radar-energy" />
+        </ui:VisualElement>
+
+        <!-- El orden es el de dibujo: lo último queda encima. -->
+        <ui:VisualElement name="radarMap" picking-mode="Ignore" class="radar-map">
+            <ui:VisualElement name="radarCone" picking-mode="Ignore" class="radar-fill radar-cone" />
+            <ui:VisualElement name="radarRanges" picking-mode="Ignore" class="radar-fill radar-ranges" />
+            <ui:Label text="Proa" picking-mode="Ignore" class="radar-note" />
+            <ui:VisualElement picking-mode="Ignore" class="radar-vessel" />
+            <ui:VisualElement name="radarBeaconHere" picking-mode="Ignore" class="radar-beacon-here hidden">
+                <ui:Label text="Baliza aquí" picking-mode="Ignore" class="radar-beacon-text" />
+            </ui:VisualElement>
+            <ui:VisualElement name="radarContacts" picking-mode="Ignore" class="radar-fill" />
+            <ui:VisualElement name="radarBeaconArrow" picking-mode="Ignore" class="radar-fill hidden">
+                <ui:VisualElement picking-mode="Ignore" class="radar-beacon-tip" />
+                <ui:VisualElement picking-mode="Ignore" class="radar-beacon-stem" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement picking-mode="Ignore" class="radar-legend radar-legend--left">
+            <ui:Label text="+ encima" picking-mode="Ignore" />
+            <ui:Label text="- debajo" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement picking-mode="Ignore" class="radar-legend radar-legend--right">
+            <ui:Label text="Flecha: baliza" picking-mode="Ignore" />
+            <ui:Label name="radarRangeLegend" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

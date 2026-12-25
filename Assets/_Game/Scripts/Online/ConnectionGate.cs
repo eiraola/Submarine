@@ -4,15 +4,15 @@ using UnityEngine;
 
 namespace Submarine.Online
 {
-    /// <summary>En el anfitrión, decide quién entra y recuerda el nombre de cada conexión.</summary>
+    /// <summary>En el anfitrión, decide quién entra y recuerda la identidad de cada conexión.</summary>
     public sealed class ConnectionGate : MonoBehaviour
     {
         [SerializeField] NetworkManager networkManager;
         [SerializeField] OnlineSettings settings;
 
-        readonly Dictionary<ulong, string> names = new Dictionary<ulong, string>();
+        readonly Dictionary<ulong, PlayerIdentity> players = new Dictionary<ulong, PlayerIdentity>();
 
-        public bool TryGetName(ulong clientId, out string playerName) => names.TryGetValue(clientId, out playerName);
+        public bool TryGetPlayer(ulong clientId, out PlayerIdentity player) => players.TryGetValue(clientId, out player);
 
         void OnEnable()
         {
@@ -35,6 +35,20 @@ namespace Submarine.Online
         {
             response.CreatePlayerObject = false;
 
+            if (!PlayerIdentity.TryReadPayload(request.Payload, out var player))
+            {
+                response.Approved = false;
+                return;
+            }
+
+            // Antes que la sala llena: quien vuelve tras un corte aún ocupa su plaza.
+            if (IsConnected(player.Id))
+            {
+                response.Approved = false;
+                response.Reason = OnlineErrorMapper.AlreadyConnectedReason;
+                return;
+            }
+
             if (networkManager.ConnectedClientsIds.Count >= settings.MaxPlayers)
             {
                 response.Approved = false;
@@ -42,16 +56,24 @@ namespace Submarine.Online
                 return;
             }
 
-            if (!PlayerName.TryReadPayload(request.Payload, out var playerName))
-            {
-                response.Approved = false;
-                return;
-            }
-
-            names[request.ClientNetworkId] = playerName;
+            players[request.ClientNetworkId] = player;
             response.Approved = true;
         }
 
-        void OnServerStopped(bool wasHost) => names.Clear();
+        // No basta con buscar en todas las identidades: también están las de quienes se fueron.
+        bool IsConnected(string playerId)
+        {
+            foreach (var clientId in networkManager.ConnectedClientsIds)
+            {
+                if (players.TryGetValue(clientId, out var player) && player.Id == playerId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        void OnServerStopped(bool wasHost) => players.Clear();
     }
 }

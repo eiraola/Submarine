@@ -2,10 +2,13 @@
     "name": "Submarine.Player",
     "rootNamespace": "Submarine.Player",
     "references": [
+        "Submarine.Loot",
         "Submarine.Online",
+        "Submarine.Piloting",
         "Unity.Netcode.Runtime",
         "Unity.Collections",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "UniTask"
     ],
     "autoReferenced": false
 }
