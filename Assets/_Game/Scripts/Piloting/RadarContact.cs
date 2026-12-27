@@ -22,7 +22,7 @@ namespace Submarine.Piloting
     /// <summary>Algo detectado, tal como viaja por la red. Fijo en el mundo hasta que caduca.</summary>
     public struct RadarContact : INetworkSerializeByMemcpy, IEquatable<RadarContact>
     {
-        /// <summary>El orden de su <see cref="RadarTarget"/>.</summary>
+        /// <summary>El orden de su <see cref="RadarTarget"/> en <see cref="Radar.Targets"/>.</summary>
         public byte Id;
         public RadarShape Shape;
         public Vector3 Position;

@@ -10,7 +10,6 @@ namespace Submarine.Piloting.Tests
     public sealed class ScrapTests
     {
         const string PrefabPath = "Assets/_Game/Prefabs/Scrap.prefab";
-        const string SettingsPath = "Assets/_Game/Settings/VesselSettings.asset";
         const int CogCount = 10;
 
         // Media rueda, más o menos.
@@ -43,18 +42,6 @@ namespace Submarine.Piloting.Tests
                     LayerMask.GetMask("World"), QueryTriggerInteraction.Ignore);
                 Assert.AreEqual(0, count, point.name);
             }
-        }
-
-        [Test]
-        public void IsASmallDotOnlyInTheSecondLayer()
-        {
-            var target = scrap.GetComponent<RadarTarget>();
-            var limit = AssetDatabase.LoadAssetAtPath<VesselSettings>(SettingsPath).SecondLayerDepth;
-            const float depth = 700f;
-
-            Assert.AreEqual(RadarSize.Small, RadarRules.SizeOf(target.Width));
-            Assert.IsTrue(RadarRules.IsSameLayer(target.Shape, limit + 1f, depth, limit));
-            Assert.IsFalse(RadarRules.IsSameLayer(target.Shape, limit - 1f, depth, limit));
         }
     }
 }

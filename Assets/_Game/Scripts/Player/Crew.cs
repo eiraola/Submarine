@@ -20,6 +20,7 @@ namespace Submarine.Player
         [SerializeField] Store store;
         [SerializeField] CrewNotices notices;
         [SerializeField] WaterView waterView;
+        [SerializeField] HullView hullView;
         [SerializeField] Bodies bodies;
         [SerializeField] Defibrillator defibrillator;
         [SerializeField] Portals portals;
@@ -166,9 +167,15 @@ namespace Submarine.Player
                     viewer.transform.rotation *= hullEffects.Shake();
                 }
             }
+            else if (IsViewAboard)
+            {
+                // Sin nadie a quien mirar, la cámara se queda quieta y el casco puede irse sin ella.
+                IsViewAboard = new Bounds(Vector3.zero, Vessel.Settings.HullSize).Contains(Vessel.ToLocal(viewer.transform.position));
+            }
 
             hullEffects.ShowLights();
 
+            hullView.Show(IsViewAboard);
             waterView.Show(viewer, IsViewAboard);
             foreach (var avatar in avatars)
             {

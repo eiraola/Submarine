@@ -152,7 +152,7 @@ namespace Submarine.UI
         {
             var money = store.Money;
             var cogs = crew.Trunk.Cogs;
-            var carried = avatar.Inventory.Items.CountOf(LootSettings.Cog);
+            var carried = avatar.Inventory.Items.CountCogs(avatar.Inventory.Settings);
             var speedLevel = crew.Vessel.SpeedLevel;
             var data = (money, cogs, carried, speedLevel);
             if (shown == data)

@@ -1,0 +1,11 @@
+{
+    "name": "Submarine.Fauna.Editor",
+    "rootNamespace": "Submarine.Fauna.Editor",
+    "references": [
+        "Submarine.Fauna"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}

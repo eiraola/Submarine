@@ -17,6 +17,9 @@ namespace Submarine.Player
         [Tooltip("Metros. Distancia máxima desde los ojos para usarlas.")]
         [SerializeField, Min(0f)] float passageRange = 3f;
 
+        [Tooltip("Segundos sin poder recibir golpes al salir de una base: el fundido tapa parte del aviso del tiburón.")]
+        [SerializeField, Min(0f)] float baseExitProtection = 2f;
+
         [Header("Oxígeno")]
         [Tooltip("Segundos con la reserva llena.")]
         [SerializeField, Min(1f)] float oxygenTime = 300f;
@@ -57,6 +60,7 @@ namespace Submarine.Player
         public float SwimSpeed => swimSpeed;
         public float SwimAcceleration => swimAcceleration;
         public float PassageRange => passageRange;
+        public float BaseExitProtection => baseExitProtection;
         public float OxygenTime => oxygenTime;
         public float RespawnDelay => respawnDelay;
         public float AbsenceTime => absenceTime;

@@ -55,6 +55,9 @@
             <ui:Label text="Esc: pausa" picking-mode="Ignore" />
         </ui:VisualElement>
 
+        <!-- Antes de diveHud: al cruzar la puerta de una base se tapa la vista, no los avisos. -->
+        <ui:VisualElement name="baseScreen" picking-mode="Ignore" class="hud-layer death-screen hidden" />
+
         <ui:VisualElement name="diveHud" picking-mode="Ignore" class="hud-layer">
             <ui:VisualElement picking-mode="Ignore" class="hud-center hud-top">
                 <ui:Label name="hudDepth" text="Profundidad del submarino: 0 m" picking-mode="Ignore" class="hud-box hud-value hidden" />

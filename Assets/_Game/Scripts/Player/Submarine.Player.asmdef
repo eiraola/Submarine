@@ -5,9 +5,11 @@
         "Submarine.Loot",
         "Submarine.Online",
         "Submarine.Piloting",
+        "Submarine.World",
         "Unity.Netcode.Runtime",
         "Unity.Collections",
         "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
         "UniTask"
     ],
     "autoReferenced": false

@@ -1,0 +1,12 @@
+{
+    "name": "Submarine.World",
+    "rootNamespace": "Submarine.World",
+    "references": [
+        "Submarine.Piloting",
+        "Submarine.Loot",
+        "Submarine.Online",
+        "Unity.Netcode.Runtime",
+        "Unity.Collections"
+    ],
+    "autoReferenced": false
+}

@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 329ba1ca0a9ba6543bf7ea93ecc702ed, type: 3}
+  m_Name: FaunaSettings
+  m_EditorClassIdentifier: Submarine.Fauna::Submarine.Fauna.FaunaSettings
+  spawnClearance: 3
+  shoalInterval: 1
+  maxShoals: 40
+  maxSharks: 8
+  hitMargin: 3
+  fleeAnimationSpeed: 2.5
+  warningAnimationSpeed: 3
+  drawDepth: 63
+  drawDistance: 97
+  drawMargin: 5
+  turnTime: 0.3
+  layers:
+  - startDepth: 0
+    zoneRadius: 109
+    minSpawnDistance: 94
+    maxSpawnDistance: 105
+    minDepth: 10
+    maxDepth: 500
+    shoalPoints:
+    - {x: 10, y: 4}
+    - {x: 100, y: 10}
+    - {x: 300, y: 10}
+    - {x: 520, y: 6}
+    sharkTiers:
+    - fromDepth: 0
+      max: 0
+      wait: 0
+    - fromDepth: 100
+      max: 1
+      wait: 90
+    - fromDepth: 300
+      max: 1
+      wait: 60
+    - fromDepth: 420
+      max: 2
+      wait: 45
+  - startDepth: 520
+    zoneRadius: 65
+    minSpawnDistance: 55
+    maxSpawnDistance: 62
+    minDepth: 520
+    maxDepth: 700
+    shoalPoints:
+    - {x: 520, y: 4}
+    - {x: 700, y: 2}
+    sharkTiers:
+    - fromDepth: 520
+      max: 1
+      wait: 60
+    - fromDepth: 580
+      max: 2
+      wait: 45
+    - fromDepth: 640
+      max: 3
+      wait: 30

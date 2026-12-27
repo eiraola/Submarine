@@ -115,11 +115,16 @@ namespace Submarine.Piloting.Tests
         }
 
         [Test]
-        public void AShrunkHullIgnoresASideScrape([ValueSource(nameof(Shapes))] PrimitiveType shape)
+        public void AShrunkHullIgnoresASideScrape([ValueSource(nameof(Shapes))] PrimitiveType shape,
+            [Values(0f, 45f, 90f, 180f, 270f)] float heading, [Values(1f, -1f)] float side)
         {
             // El costado, metido 2 cm.
-            AddSurface(shape, Start + Vector3.right * (hullSize.x / 2f - 0.02f), Vector3.left);
-            Assert.IsFalse(Cast(ShrunkSize, Vector3.forward, 0.3f + 2f * ContactMargin, 0f, out _));
+            var rotation = Quaternion.Euler(0f, heading, 0f);
+            var normal = rotation * Vector3.left * side;
+            AddSurface(shape, Start - normal * (hullSize.x / 2f - 0.02f), normal);
+            Physics.SyncTransforms();
+            Assert.IsFalse(Vessel.TryFindOverlap(physics, Start, hullSize, heading, rotation * Vector3.forward, 0.3f,
+                Physics.AllLayers, out _));
         }
 
         Vector3 ShrunkSize => hullSize - Vector3.one * (2f * ContactMargin);

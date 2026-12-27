@@ -8,8 +8,11 @@ namespace Submarine.Loot
     [CreateAssetMenu(menuName = "Submarine/Loot Settings", fileName = "LootSettings")]
     public sealed class LootSettings : ScriptableObject
     {
-        /// <summary>Índice de la rueda dentada, el único botín.</summary>
+        /// <summary>Índice de la rueda dentada.</summary>
         public const int Cog = 0;
+
+        /// <summary>Índice del tesoro. Al guardarlo se convierte en ruedas.</summary>
+        public const int Treasure = 4;
 
         [Tooltip("La primera es la rueda dentada. Los puntos de la escena siguen este mismo orden.")]
         [SerializeField] LootItem[] items;
@@ -27,7 +30,7 @@ namespace Submarine.Loot
         [Tooltip("Segundos.")]
         [SerializeField, Min(0f)] float pickUpTime = 0.5f;
 
-        [Tooltip("Segundos entre una rueda y la siguiente.")]
+        [Tooltip("Segundos entre un objeto y el siguiente.")]
         [SerializeField, Min(0.05f)] float depositInterval = 0.25f;
 
         [Header("Baúl")]
@@ -57,6 +60,9 @@ namespace Submarine.Loot
 
         [Tooltip("Lo que paga la tienda por cada uno. 0 si no se vende.")]
         [SerializeField, Min(0)] int value;
+
+        [Tooltip("Las ruedas que suma al baúl. 0 si no se guarda en él.")]
+        [SerializeField, Min(0)] int cogs;
         [SerializeField] LootView view;
 
         public string Name => name;
@@ -64,6 +70,7 @@ namespace Submarine.Loot
         public int StackSize => stackSize;
         public float OxygenShare => oxygenShare;
         public int Value => value;
+        public int Cogs => cogs;
         public LootView View => view;
     }
 }

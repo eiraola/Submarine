@@ -73,7 +73,8 @@ namespace Submarine.UI
         {
             // Los números son los índices de LootSettings.Items.
             var list = new StringBuilder();
-            var total = AppendCount(list, dropped.CountOf(LootSettings.Cog), "rueda", "ruedas")
+            var total = AppendCount(list, dropped.CountOf(LootSettings.Treasure), "tesoro", "tesoros")
+                + AppendCount(list, dropped.CountOf(LootSettings.Cog), "rueda", "ruedas")
                 + AppendCount(list, dropped.CountOf(3), "bombona grande", "bombonas grandes")
                 + AppendCount(list, dropped.CountOf(2), "bombona mediana", "bombonas medianas")
                 + AppendCount(list, dropped.CountOf(1), "bombona pequeña", "bombonas pequeñas");
@@ -130,10 +131,11 @@ namespace Submarine.UI
 
         public static string Deposit(int cogs, int capacity, bool isHolding)
         {
-            return $"{(isHolding ? "Guardando ruedas" : "Mantén E: guardar ruedas")} · {Trunk(cogs, capacity)}";
+            return $"{(isHolding ? "Guardando botín" : "Mantén E: guardar botín")} · {Trunk(cogs, capacity)}";
         }
 
-        public static string Notice(ActionNotice notice, int weight, int maxWeight)
+        /// <param name="treasureCogs">Las ruedas en que se convierte un tesoro.</param>
+        public static string Notice(ActionNotice notice, int weight, int maxWeight, int treasureCogs)
         {
             switch (notice)
             {
@@ -142,6 +144,8 @@ namespace Submarine.UI
                 case ActionNotice.AlreadyTaken: return "Ya lo han recogido";
                 case ActionNotice.OxygenFull: return "Oxígeno lleno";
                 case ActionNotice.TrunkFull: return "Baúl lleno";
+                case ActionNotice.TreasureNeedsRoom: return $"El tesoro necesita {treasureCogs} de espacio en el baúl";
+                case ActionNotice.TreasureStored: return $"Tesoro guardado: +{treasureCogs} ruedas";
                 case ActionNotice.OnlyCargo: return "Aquí solo se guarda botín";
                 case ActionNotice.ExitBlocked: return "Salida bloqueada";
                 default: return string.Empty;
@@ -150,7 +154,10 @@ namespace Submarine.UI
 
         // Muerte y espera
 
-        public const string OutOfOxygen = "Te has quedado sin oxígeno";
+        public static string Death(bool wasKilledByShark)
+        {
+            return wasKilledByShark ? "Un tiburón te ha dejado sin oxígeno" : "Te has quedado sin oxígeno";
+        }
 
         public static string Watching(string name) => $"Mirando a {name}";
 

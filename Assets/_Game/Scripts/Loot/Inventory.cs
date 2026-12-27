@@ -47,6 +47,10 @@ namespace Submarine.Loot
             return count;
         }
 
+        /// <summary>Las ruedas que lleva, con cada tesoro convertido en las suyas.</summary>
+        public readonly int CountCogs(LootSettings settings) =>
+            CountOf(LootSettings.Cog) + CountOf(LootSettings.Treasure) * settings.Items[LootSettings.Treasure].Cogs;
+
         public readonly int Weight(LootSettings settings)
         {
             var weight = 0;

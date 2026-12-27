@@ -46,7 +46,7 @@ namespace Submarine.UI
         int shownDepth, shownSpeed, shownTurn, shownVertical;
         (int level, int units, int demand, int change) shownEngine;
         (Interaction interaction, ulong occupant, ItemStack target, ushort body, bool willDrop, int cogs, bool isHolding,
-            Tool tool, Tool heldTool, ulong toolHolder) shownPrompt;
+            Tool tool, Tool heldTool, ulong toolHolder, bool canDock) shownPrompt;
 
         // Con nivel 0, el del panel de energía: es el que trae el UXML.
         (int level, FaultStep step, Tool? held, bool isUsing, int blows) shownHint;
@@ -176,12 +176,15 @@ namespace Submarine.UI
             var willDrop = interaction == Interaction.CarryBody && playerInteraction.WillDropCargo;
             var tool = playerInteraction.TargetTool;
             crew.Repairs.TryFindHeld(avatar.OwnerClientId, out var heldTool);
+            var canDock = interaction == Interaction.StandUp
+                && crew.Vessel.PilotSeat.OccupantId == avatar.OwnerClientId
+                && crew.Vessel.CanReturnToDock();
             var prompt = (interaction, occupant, playerInteraction.TargetStack, playerInteraction.TargetBody.Id, willDrop,
-                crew.Trunk.Cogs, isHolding, tool, heldTool, crew.Repairs.HolderOf(tool));
+                crew.Trunk.Cogs, isHolding, tool, heldTool, crew.Repairs.HolderOf(tool), canDock);
             if (!prompt.Equals(shownPrompt))
             {
                 shownPrompt = prompt;
-                interactPrompt.text = WritePrompt(interaction, isHolding, heldTool);
+                interactPrompt.text = canDock ? DiveHudText.PilotDock : WritePrompt(interaction, isHolding, heldTool);
             }
 
             var isPaused = !roomScreen.ClassListContains(HiddenClass);

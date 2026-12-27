@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: SeaFloor
+  m_Shader: {fileID: 4800000, guid: 67ca51a12bacfbb479877f8f3e21630a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _RockMap:
+        m_Texture: {fileID: 2800000, guid: faf6397f8c4a77545925b253a0410059, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RockNormal:
+        m_Texture: {fileID: 2800000, guid: afaa5bdcf86445f40a48cbb43d9e8a06, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SandMap:
+        m_Texture: {fileID: 2800000, guid: 2e3756f7c84d75e43857a0f97ec0c5f1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SandNormal:
+        m_Texture: {fileID: 2800000, guid: 1d2e599ac3a76864f9caedf1d77b70e3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _PathSmoothing: 0.4
+    - _RockAngle: 40
+    - _RockSize: 14
+    - _SandAngle: 25
+    - _SandSize: 7
+    m_Colors:
+    - _PathColor: {r: 0.86, g: 0.77, b: 0.58, a: 1}
+    - _RockColor: {r: 0.5, g: 0.47999996, b: 0.45, a: 1}
+    - _SandColor: {r: 0.5, g: 0.43999997, b: 0.33999997, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

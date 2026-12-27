@@ -118,6 +118,8 @@ namespace Submarine.Player
 
         void SpawnAvatar(ulong clientId)
         {
+            // Puede aparecer lejos de todos, donde se fue: necesita ya su suelo.
+            match.Map.Terrain.ShowAllLayers();
             gate.TryGetPlayer(clientId, out var identity);
             var state = match.TakeStart(clientId, identity.Id);
             var avatar = Instantiate(avatarPrefab, state.Position, state.Rotation);

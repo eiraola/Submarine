@@ -7,60 +7,61 @@ using UnityEngine.SceneManagement;
 
 namespace Submarine.Piloting.Tests
 {
-    /// <summary>Reparto, empujón y cruce de los portales, y los seis sitios de la escena.</summary>
+    /// <summary>Reparto, empujón y cruce de los portales, y las esferas de la escena.</summary>
     public sealed class PortalTests
     {
         const string ScenePath = "Assets/_Game/Scenes/Surface.unity";
-        const string MaterialPath = "Assets/_Game/Materials/Portal.mat";
         const string SettingsPath = "Assets/_Game/Settings/VesselSettings.asset";
 
-        // Los cuatro primeros sitios, de seis, en la primera capa.
+        // Otro reparto: cuatro sitios de seis en la primera capa.
         const int SiteCount = 6;
         const int FirstLayer = 0b001111;
-        const int AllSites = 0b111111;
+
+        // Los cinco primeros sitios del mapa generado, de ocho, en la primera capa.
+        const int GeneratedSiteCount = 8;
+        const int GeneratedFirstLayer = 0b00011111;
         const int Deals = 1000;
 
         const float Radius = 10f;
         const float PushDistance = 3f;
-        const float HalfSide = 150f;
 
         static readonly Vector3 Center = new Vector3(110f, -300f, -110f);
 
-        // En planta: X y Z.
-        static readonly Vector2[] Breaches = { new Vector2(-85f, -75f), new Vector2(95f, 60f) };
-        static readonly Vector2 Scrap = new Vector2(-60f, 100f);
-        static readonly Rect Ledge = Rect.MinMaxRect(-30f, 90f, 30f, 150f);
-        const float LedgeHeight = -250f;
-
         // Reparto
 
-        [Test]
-        public void DealsTwoNewSitesWithOneInTheFirstLayer()
+        [TestCase(SiteCount, FirstLayer)]
+        [TestCase(GeneratedSiteCount, GeneratedFirstLayer)]
+        public void DealsTwoNewSitesInTheFirstLayerAndHalfTheTimesOneInTheSecond(int siteCount, int firstLayer)
         {
             var random = new System.Random(1);
             var previous = 0;
+            var inSecondLayer = 0;
             for (var i = 0; i < Deals; i++)
             {
-                var chosen = PortalRules.Choose(SiteCount, previous, 0, FirstLayer, random);
-                Assert.AreEqual(2, CountSites(chosen));
-                Assert.AreNotEqual(0, chosen & FirstLayer, "Ninguno en la primera capa");
+                var chosen = PortalRules.Choose(siteCount, previous, 0, firstLayer, random);
+                Assert.AreEqual(2, CountSites(chosen & firstLayer), "En la primera capa");
+                Assert.LessOrEqual(CountSites(chosen & ~firstLayer), 1, "En la segunda capa");
                 Assert.AreEqual(0, chosen & previous, "Repetido");
-                Assert.AreEqual(0, chosen & ~AllSites, "Sitio que no existe");
+                Assert.AreEqual(0, chosen >> siteCount, "Sitio que no existe");
+                inSecondLayer += CountSites(chosen & ~firstLayer);
                 previous = chosen;
             }
+
+            Assert.That(inSecondLayer, Is.EqualTo(Deals / 2).Within(Deals / 20));
         }
 
-        [Test]
-        public void EverySiteComesOut()
+        [TestCase(SiteCount, FirstLayer)]
+        [TestCase(GeneratedSiteCount, GeneratedFirstLayer)]
+        public void EverySiteComesOut(int siteCount, int firstLayer)
         {
             var random = new System.Random(1);
             var seen = 0;
             for (var i = 0; i < Deals; i++)
             {
-                seen |= PortalRules.Choose(SiteCount, 0, 0, FirstLayer, random);
+                seen |= PortalRules.Choose(siteCount, 0, 0, firstLayer, random);
             }
 
-            Assert.AreEqual(AllSites, seen);
+            Assert.AreEqual((1 << siteCount) - 1, seen);
         }
 
         [TestCase(0, 0b111110, 1, TestName = "Solo queda uno, en la primera capa")]
@@ -139,56 +140,26 @@ namespace Submarine.Piloting.Tests
 
         // Escena
 
+        // Dónde está cada uno lo decide el plano del mapa.
         [Test]
-        public void TheSitesKeepTheirDistances()
+        public void TheSceneHasASphereHiddenForEachSiteOfTheMap()
         {
-            var secondLayer = AssetDatabase.LoadAssetAtPath<VesselSettings>(SettingsPath).SecondLayerDepth;
-            var range = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath).GetFloat("_Range");
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
                 var sites = FindSites(scene);
-                Assert.AreEqual(SiteCount, sites.childCount);
+                Assert.AreEqual(GeneratedSiteCount, sites.childCount);
                 foreach (Transform site in sites)
                 {
-                    CheckSite(site, secondLayer, range);
+                    Assert.AreEqual(Radius * 2f, site.lossyScale.x, 0.001f, site.name);
+                    Assert.AreEqual("Portal", LayerMask.LayerToName(site.gameObject.layer), site.name);
+                    Assert.IsFalse(site.gameObject.activeSelf, $"{site.name}: se vería antes del reparto");
                 }
             }
             finally
             {
                 EditorSceneManager.ClosePreviewScene(scene);
             }
-        }
-
-        static void CheckSite(Transform site, float secondLayer, float range)
-        {
-            var center = site.position;
-            var plan = new Vector2(center.x, center.z);
-            Assert.AreEqual(Radius * 2f, site.lossyScale.x, 0.001f, site.name);
-            Assert.AreEqual("Portal", LayerMask.LayerToName(site.gameObject.layer), site.name);
-            Assert.IsFalse(site.gameObject.activeSelf, $"{site.name}: se vería antes del reparto");
-
-            Assert.GreaterOrEqual(HalfSide - Mathf.Max(Mathf.Abs(plan.x), Mathf.Abs(plan.y)), 35f, $"{site.name}: pared");
-            foreach (var breach in Breaches)
-            {
-                Assert.GreaterOrEqual(Vector2.Distance(plan, breach), 55f, $"{site.name}: brecha");
-            }
-
-            var ledge = new Vector2(Mathf.Clamp(plan.x, Ledge.xMin, Ledge.xMax), Mathf.Clamp(plan.y, Ledge.yMin, Ledge.yMax));
-            Assert.GreaterOrEqual(Vector2.Distance(plan, ledge), 80f, $"{site.name}: repisa");
-            Assert.Greater(Vector3.Distance(center, new Vector3(ledge.x, LedgeHeight, ledge.y)), range,
-                $"{site.name}: se ve desde el naufragio");
-
-            if (-center.y > secondLayer)
-            {
-                Assert.Greater(Vector2.Distance(plan, Scrap), 90f, $"{site.name}: chatarra");
-            }
-
-            // Con sitio alrededor para el casco, con cualquier rumbo.
-            var walls = new Collider[1];
-            var count = site.gameObject.scene.GetPhysicsScene().OverlapSphere(center, 25f, walls, LayerMask.GetMask("World"),
-                QueryTriggerInteraction.Ignore);
-            Assert.AreEqual(0, count, $"{site.name}: toca el mapa");
         }
 
         static Transform FindSites(Scene scene)

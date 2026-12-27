@@ -6,11 +6,20 @@ namespace Submarine.Player
     /// <summary>Lo que se nota en este equipo cuando el casco recibe un golpe o se destruye: sonido, sacudida y luces.</summary>
     public sealed class HullEffects : MonoBehaviour
     {
+        static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+
         [SerializeField] Crew crew;
 
         [Header("Se apagan al destruirse")]
         [SerializeField] Light cabinLight;
         [SerializeField] Renderer doorLight;
+        [SerializeField] Light headlight;
+
+        [Tooltip("Luz tenue alrededor del casco, solo bajo el agua. No ilumina el casco, la cabina ni a los jugadores: van en otras capas de luz.")]
+        [SerializeField] Light glow;
+
+        [Tooltip("Sus ojos de buey y su faro brillan por el material.")]
+        [SerializeField] Renderer exterior;
 
         [Header("Sonido")]
         [Tooltip("2D: a bordo, y el estruendo en todas partes.")]
@@ -115,14 +124,27 @@ namespace Submarine.Player
         public void ShowLights()
         {
             var isDestroyed = crew.Match.Info.IsDestroyed;
+
+            // Desde fuera no: sin sombras, atravesaría el casco.
+            cabinLight.enabled = !isDestroyed && crew.IsViewAboard;
+            glow.enabled = !isDestroyed && crew.Vessel.Depth > 0f;
             if (isDestroyed == isDark)
             {
                 return;
             }
 
             isDark = isDestroyed;
-            cabinLight.enabled = !isDark;
             doorLight.enabled = !isDark;
+            headlight.enabled = !isDark;
+
+            // Vacío, devuelve el brillo del material.
+            var brightness = new MaterialPropertyBlock();
+            if (isDark)
+            {
+                brightness.SetColor(EmissionColor, Color.black);
+            }
+
+            exterior.SetPropertyBlock(brightness);
 
             // Quien entra con la partida terminada no lo oye.
             if (crew.Match.IsDestructing)

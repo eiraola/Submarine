@@ -1,0 +1,319 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 130c2ad324044d429fcff0487e29fb55, type: 3}
+  m_Name: WorldSettings
+  m_EditorClassIdentifier: Submarine.World::Submarine.World.WorldSettings
+  halfSize: 300
+  gridStep: 10
+  passageSize: {x: 8.5, y: 9.8, z: 23}
+  maxAttempts: 50
+  borderMargin: 50
+  minSeparation: 80
+  separationStep: 10
+  eventSeparation: 120
+  dockSeparation: 100
+  dockClearing: 40
+  floatPosition: {x: 0, y: 120}
+  floatRadius: 48
+  floatGroundTop: -290
+  initialWreck: {x: 0, y: -246.5, z: 115}
+  initialWreckWidth: 30
+  breachDiameters: 280000002d00000032000000i
+  firstBreachReach: 150
+  breachSeparation: 160
+  breachRing: 15
+  breachClearing: 30
+  breachHeight: -510
+  hollowCount: 3
+  hollowDiameters: {x: 30, y: 50}
+  hollowSeparation: 90
+  hollowHeight: -512
+  portalBorderMargin: 35
+  portalSeparation: 120
+  portalToSite: 55
+  portalToDock: 90
+  portalToWreck: 150
+  pathRadius: 60
+  pathSlope: 0.176
+  joinSlope: 0.47
+  pathStep: 4
+  narrowestShare: 0.25
+  narrowLength: 60
+  borderWidth: 40
+  borderRoughness: 6
+  canyonWallWidth: 26
+  canyonWallRoughness: 5
+  unevenness:
+    width: 7
+    height: 1
+  mountains:
+    width: 1280
+    height: 440
+  mountainShoulder: 14
+  mountainFade: 60
+  mountainCeiling: -100
+  ledgeSlope: 10
+  layers:
+  - top: 0
+    floor: -500
+    isCanyon: 0
+    plateauLevel: 0.5
+    broadNoise:
+      width: 200
+      height: 25
+    mediumNoise:
+      width: 50
+      height: 6
+    fineNoise:
+      width: 12
+      height: 1.5
+    borderRise: 10
+    pathWidth: 1
+    shortcutWidth: 1
+    pathDepth: 5
+    maxPathDepth: 4
+    places:
+    - name: Base mediana
+      prefab: {fileID: 2547914388526219470, guid: 22db8bd4dcbe276438033121dd0a68ed, type: 3}
+      width: 24
+      flatRadius: 22
+      builtRadius: 14
+      maxRise: 12
+      hasPath: 1
+      loot:
+      - {x: 14, y: 18}
+      - {x: 2, y: 2}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      - {x: 1, y: 1}
+      interior:
+        cubesPerFloor: 20
+        side: 20
+        minDepth: 10
+        floors: {x: 2, y: 2}
+        extraShafts: 0
+        branchChance: 75
+    - name: "Base peque\xF1a"
+      prefab: {fileID: 2519887477177730866, guid: c77932f6b26d54e44ace791b7f3a3a60, type: 3}
+      width: 12
+      flatRadius: 16
+      builtRadius: 12
+      maxRise: 12
+      hasPath: 1
+      loot:
+      - {x: 6, y: 8}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 5
+        side: 5
+        minDepth: 3
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 75
+    - name: Naufragio mediano
+      prefab: {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      width: 30
+      flatRadius: 30
+      builtRadius: 17
+      maxRise: 20
+      hasPath: 0
+      loot:
+      - {x: 4, y: 5}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    - name: "Naufragio peque\xF1o"
+      prefab: {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      width: 15
+      flatRadius: 30
+      builtRadius: 18
+      maxRise: 20
+      hasPath: 0
+      loot:
+      - {x: 2, y: 3}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    - name: "Naufragio peque\xF1o"
+      prefab: {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      width: 15
+      flatRadius: 30
+      builtRadius: 18
+      maxRise: 20
+      hasPath: 0
+      loot:
+      - {x: 2, y: 3}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    portalCount: 5
+    portalHeights: {x: -440, y: -150}
+  - top: -520
+    floor: -700
+    isCanyon: 1
+    plateauLevel: 0.35
+    broadNoise:
+      width: 160
+      height: 55
+    mediumNoise:
+      width: 40
+      height: 6
+    fineNoise:
+      width: 12
+      height: 1.5
+    borderRise: 15
+    pathWidth: 0.8
+    shortcutWidth: 0.625
+    pathDepth: 0
+    maxPathDepth: 0
+    places:
+    - name: Base grande
+      prefab: {fileID: 4056462913122486465, guid: 1a457d65217a98d4a9162692a288e6aa, type: 3}
+      width: 40
+      flatRadius: 30
+      builtRadius: 22
+      maxRise: 0
+      hasPath: 1
+      loot:
+      - {x: 40, y: 50}
+      - {x: 4, y: 4}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 1, y: 1}
+      interior:
+        cubesPerFloor: 50
+        side: 50
+        minDepth: 24
+        floors: {x: 3, y: 4}
+        extraShafts: 1
+        branchChance: 75
+    - name: Base mediana
+      prefab: {fileID: 2547914388526219470, guid: 22db8bd4dcbe276438033121dd0a68ed, type: 3}
+      width: 24
+      flatRadius: 22
+      builtRadius: 14
+      maxRise: 0
+      hasPath: 1
+      loot:
+      - {x: 14, y: 18}
+      - {x: 2, y: 2}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      - {x: 1, y: 1}
+      interior:
+        cubesPerFloor: 20
+        side: 20
+        minDepth: 10
+        floors: {x: 2, y: 2}
+        extraShafts: 0
+        branchChance: 75
+    - name: "Base peque\xF1a"
+      prefab: {fileID: 2519887477177730866, guid: c77932f6b26d54e44ace791b7f3a3a60, type: 3}
+      width: 12
+      flatRadius: 16
+      builtRadius: 12
+      maxRise: 0
+      hasPath: 1
+      loot:
+      - {x: 6, y: 8}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 5
+        side: 5
+        minDepth: 3
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 75
+    - name: Naufragio mediano
+      prefab: {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      width: 30
+      flatRadius: 30
+      builtRadius: 17
+      maxRise: 55
+      hasPath: 0
+      loot:
+      - {x: 4, y: 5}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    - name: "Naufragio peque\xF1o"
+      prefab: {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      width: 15
+      flatRadius: 30
+      builtRadius: 18
+      maxRise: 55
+      hasPath: 0
+      loot:
+      - {x: 2, y: 3}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    - name: Chatarra
+      prefab: {fileID: 7840976947245574085, guid: b28dc081bfe1bef45a3cb5e99773e754, type: 3}
+      width: 6
+      flatRadius: 30
+      builtRadius: 4
+      maxRise: 0
+      hasPath: 0
+      loot:
+      - {x: 10, y: 10}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    portalCount: 3
+    portalHeights: {x: -620, y: -560}

@@ -142,6 +142,31 @@ namespace Submarine.Player
             });
         }
 
+        /// <summary>Gruñido grave que sube hasta la embestida. Dura lo que el aviso.</summary>
+        public static AudioClip CreateSharkWarning()
+        {
+            const float Duration = 1.2f;
+            const float LowFrequency = 45f;
+            const float HighFrequency = 80f;
+            const float GrowlsPerSecond = 14f;
+
+            var phase = 0f;
+            return Create("Aviso del tiburón", Duration, time =>
+            {
+                var progress = time / Duration;
+                phase += Mathf.Lerp(LowFrequency, HighFrequency, progress) / SampleRate;
+
+                // Los armónicos, para que se oiga también en altavoces sin graves.
+                var angle = 2f * Mathf.PI * phase;
+                var tone = Mathf.Sin(angle) + 0.6f * Mathf.Sin(2f * angle) + 0.4f * Mathf.Sin(3f * angle);
+                var growl = 0.7f + 0.3f * Mathf.Sin(2f * Mathf.PI * GrowlsPerSecond * time);
+                return 0.5f * tone * growl * Mathf.Sin(Mathf.PI * Mathf.Sqrt(progress));
+            });
+        }
+
+        /// <summary>Seco y apagado por el agua: el morro contra un cuerpo.</summary>
+        public static AudioClip CreateSharkHit() => CreateThud("Golpe del tiburón", 0.25f, 140f, 60f, 1200f);
+
         // De -1 a 1.
         static float Noise(System.Random random) => (float)random.NextDouble() * 2f - 1f;
 

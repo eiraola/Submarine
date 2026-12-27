@@ -414,11 +414,24 @@ MonoBehaviour:
   m_GameObject: {fileID: 2772083028135766483}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2e27960540edbbe4e877268b65a5b7c4, type: 3}
+  m_Script: {fileID: 11500000, guid: e23b1fb1cf474ca4080c0c84b61c2b83, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Submarine.Piloting::Submarine.Piloting.RadarTarget
-  shape: 0
-  width: 6
+  m_EditorClassIdentifier: Submarine.World::Submarine.World.Place
+  loot:
+  - points:
+    - {fileID: 8223148488796629914}
+    - {fileID: 9060625310251951392}
+    - {fileID: 3825261812861468413}
+    - {fileID: 3363202749605962410}
+    - {fileID: 670050915492739184}
+    - {fileID: 8966375618088885723}
+    - {fileID: 6107165277549136560}
+    - {fileID: 1482712837112467536}
+    - {fileID: 217011895171344779}
+    - {fileID: 8914147482732934052}
+  - points: []
+  - points: []
+  - points: []
 --- !u!1 &3167389278747679182
 GameObject:
   m_ObjectHideFlags: 0

@@ -104,6 +104,7 @@ namespace Submarine.Online.Tests
         [TestCase(OnlineErrorMapper.AlreadyConnectedReason, OnlineError.PreviousConnectionOpen)]
         [TestCase("Disconnected due to host shutting down.", OnlineError.HostLeft)]
         [TestCase("Client-2 disconnected by server.", OnlineError.VersionMismatch)]
+        [TestCase(OnlineErrorMapper.DifferentMapReason, OnlineError.VersionMismatch)]
         public void HostReasonWinsOverTheException(string reason, OnlineError expected)
         {
             var exception = new SessionException("fallo", SessionError.NetworkSetupFailed, null);
@@ -145,6 +146,7 @@ namespace Submarine.Online.Tests
                 "Disconnected due to host shutting down."));
             Assert.AreEqual(OnlineError.ConnectionLost, OnlineErrorMapper.FromDisconnection("timed out"));
             Assert.AreEqual(OnlineError.ConnectionLost, OnlineErrorMapper.FromDisconnection(null));
+            Assert.AreEqual(OnlineError.VersionMismatch, OnlineErrorMapper.FromDisconnection(OnlineErrorMapper.DifferentMapReason));
         }
     }
 }

@@ -335,10 +335,10 @@
     width: 628px;
 }
 
-/* Encima de pilotPanel y a la derecha de interactPrompt. */
+/* Encima de interactPrompt, que se ensancha al poder embarcar, y a la izquierda del radar. */
 .root--pilot .hud-side--left {
     left: 656px;
-    bottom: 304px;
+    bottom: 352px;
 }
 
 /* En el sitio del inventario. */

@@ -11,6 +11,9 @@ namespace Submarine.Online
         public const string FullReason = "SUBMARINE_FULL";
         public const string AlreadyConnectedReason = "SUBMARINE_ALREADY_CONNECTED";
 
+        /// <summary>Con la misma semilla le ha salido otro mapa: no tiene los mismos datos del juego.</summary>
+        public const string DifferentMapReason = "SUBMARINE_DIFFERENT_MAP";
+
         // Texto que envía Netcode a los clientes cuando el anfitrión cierra la red.
         const string NetcodeHostShutdown = "host shutting down";
 
@@ -45,6 +48,11 @@ namespace Submarine.Online
         /// <summary>Causa de una desconexión cuando ya se estaba dentro de la sala.</summary>
         public static OnlineError FromDisconnection(string disconnectReason)
         {
+            if (Contains(disconnectReason, DifferentMapReason))
+            {
+                return OnlineError.VersionMismatch;
+            }
+
             return TryFromReason(disconnectReason, out var error) && error == OnlineError.HostLeft
                 ? OnlineError.HostLeft
                 : OnlineError.ConnectionLost;
@@ -65,7 +73,7 @@ namespace Submarine.Online
             {
                 error = OnlineError.HostLeft;
             }
-            else if (Contains(reason, NetcodeRejection))
+            else if (Contains(reason, NetcodeRejection) || Contains(reason, DifferentMapReason))
             {
                 error = OnlineError.VersionMismatch;
             }

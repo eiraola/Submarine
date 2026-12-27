@@ -23,7 +23,10 @@ namespace Submarine.Player
         Revived,
 
         /// <summary>Una avería nueva, o la misma agravada. Solo para quien está a bordo.</summary>
-        Fault
+        Fault,
+
+        /// <summary>El mapa de la partida guardada ya no es el mismo. Solo en el anfitrión.</summary>
+        MapChanged
     }
 
     /// <summary>Aviso para toda la tripulación. Cada tipo usa solo los campos que necesita.</summary>

@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -14,12 +15,16 @@ namespace Submarine.Player
 
         readonly NetworkVariable<LifeState> life = new NetworkVariable<LifeState>();
         readonly NetworkVariable<float> oxygen = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Owner);
+        readonly NetworkVariable<bool> wasKilledByShark = new NetworkVariable<bool>();
 
         // La cuenta exacta, solo en el anfitrión.
-        float exactOxygen, nextShareTime;
+        float exactOxygen, nextShareTime, protectionEnd;
 
         // En este equipo, en tiempo real.
         float deathScreenEnd;
+
+        /// <summary>Ha recibido un golpe y sigue vivo. Solo en el equipo de su dueño.</summary>
+        public event Action Struck;
 
         public LifeState Life => life.Value;
         public bool IsAlive => life.Value == LifeState.Alive;
@@ -31,6 +36,12 @@ namespace Submarine.Player
         public float Oxygen => IsServer ? exactOxygen : oxygen.Value;
 
         public bool IsFull => Oxygen >= settings.OxygenTime;
+
+        /// <summary>De qué ha muerto. Se borra al revivir.</summary>
+        public bool WasKilledByShark => wasKilledByShark.Value;
+
+        /// <summary>Solo en el anfitrión. Ningún pez puede volver a golpearlo todavía.</summary>
+        public bool IsProtected => Time.fixedTime < protectionEnd;
 
         /// <summary>Solo en el anfitrión, en tiempo de física.</summary>
         public float DeathTime { get; private set; }
@@ -101,7 +112,30 @@ namespace Submarine.Player
             nextShareTime = Time.fixedTime + ShareInterval;
         }
 
+        /// <summary>En el equipo de su dueño, cuando el anfitrión confirma el golpe.</summary>
+        public void ShowHit() => Struck?.Invoke();
+
         // Órdenes, en el anfitrión
+
+        /// <param name="oxygenLoss">Segundos.</param>
+        /// <param name="protectionTime">Segundos sin poder recibir otro.</param>
+        /// <returns>Cierto si lo ha matado.</returns>
+        public bool TakeHit(float oxygenLoss, float protectionTime)
+        {
+            protectionEnd = Time.fixedTime + protectionTime;
+            SetOxygen(Mathf.Max(0f, exactOxygen - oxygenLoss));
+            if (exactOxygen > 0f)
+            {
+                return false;
+            }
+
+            wasKilledByShark.Value = true;
+            avatar.Crew.Match.Kill(avatar);
+            return true;
+        }
+
+        /// <summary>Que ningún pez lo golpee en este tiempo. No acorta la protección que ya tenga.</summary>
+        public void Protect(float seconds) => protectionEnd = Mathf.Max(protectionEnd, Time.fixedTime + seconds);
 
         /// <param name="share">Parte de la reserva. Lo que pasa del total se pierde.</param>
         public void AddOxygen(float share)
@@ -118,6 +152,7 @@ namespace Submarine.Player
         public void Revive()
         {
             life.Value = LifeState.Alive;
+            wasKilledByShark.Value = false;
             SetOxygen(settings.OxygenTime);
         }
     }

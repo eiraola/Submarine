@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Submarine.Loot;
 using Submarine.Piloting;
 using Submarine.Player;
+using Submarine.World;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -9,9 +10,11 @@ using UnityEngine.UIElements;
 namespace Submarine.UI
 {
     /// <summary>
-    /// Oxígeno, inventario, barra de recogida, mensajes, plazos de los cuerpos, avisos comunes, muerte, destrucción, cruce y espera del jugador de este equipo.
+    /// Oxígeno, inventario, barra de recogida, mensajes, plazos de los cuerpos, avisos comunes, muerte, destrucción, cruces y espera del jugador de este equipo.
     /// Sin reglas propias.
     /// </summary>
+    // Después de Crew, que elige a quién se mira.
+    [DefaultExecutionOrder(10)]
     public sealed class ExpeditionHud : MonoBehaviour
     {
         const string HiddenClass = "hidden";
@@ -27,6 +30,7 @@ namespace Submarine.UI
         const float LowWarningTime = 5f;
         const float NoticeTime = 3f;
         const float CargoDroppedTime = 5f;
+        const float HitFlashTime = 0.3f;
 
         // Desde aquí se resalta un plazo.
         const int LastRescueSeconds = 60;
@@ -40,6 +44,10 @@ namespace Submarine.UI
         // Partes de la destrucción: entre las dos se va a negro. Después, su texto.
         const float BlackoutStart = 0.25f;
         const float BlackoutEnd = 0.75f;
+
+        // Segundos en negro al cruzar la puerta de una base, y los que tarda en aclararse.
+        const float BaseBlackTime = 0.1f;
+        const float BaseFadeTime = 0.4f;
 
         // Tono de aviso.
         const int SampleRate = 44100;
@@ -64,7 +72,7 @@ namespace Submarine.UI
         [SerializeField, Min(0f)] float criticalOxygen = 30f;
 
         readonly Label[] slots = new Label[Inventory.SlotCount];
-        VisualElement oxygenPanel, oxygenFill, inventoryPanel, holdBar, holdFill, spectatePanel, deathScreen, portalScreen, rescueList,
+        VisualElement oxygenPanel, oxygenFill, inventoryPanel, holdBar, holdFill, spectatePanel, deathScreen, portalScreen, baseScreen, rescueList,
             crewNotices, roomScreen, endScreen;
         Label oxygenText, oxygenWarning, inventoryBody, inventoryTool, inventoryWeight, actionNotice, spectateTitle, spectateHint, spectateKeys,
             deathText;
@@ -77,7 +85,11 @@ namespace Submarine.UI
         Crew crew;
         CrewNotices notices;
 
-        float lowWarningEnd, noticeEnd, portalScreenEnd;
+        float lowWarningEnd, noticeEnd, portalScreenEnd, hitFlashEnd;
+
+        // Dónde estaba en el fotograma anterior aquel por quien se mira, y cuándo hizo falta el último fundido de las bases.
+        Vector3 watchedPosition;
+        float baseCrossTime;
 
         // De 0 a 1. Lo negra que está la pantalla en una destrucción.
         float blackout;
@@ -150,6 +162,7 @@ namespace Submarine.UI
             deathScreen = root.Q("deathScreen");
             deathText = root.Q<Label>("deathText");
             portalScreen = root.Q("portalScreen");
+            baseScreen = root.Q("baseScreen");
             rescueList = root.Q("rescueList");
             crewNotices = root.Q("crewNotices");
             roomScreen = root.Q("roomScreen");
@@ -175,6 +188,11 @@ namespace Submarine.UI
             }
 
             SetVisible(deathScreen, avatar.Vitals.IsDying);
+            if (avatar.Vitals.IsDying)
+            {
+                deathText.text = ExpeditionHudText.Death(avatar.Vitals.WasKilledByShark);
+            }
+
             SetVisible(portalScreen, IsCrossing);
 
             // La de una avería se ve también a cero, y aunque repare otro. El baúl no usa barra: no tiene progreso.
@@ -188,6 +206,37 @@ namespace Submarine.UI
                 holdFill.style.width = Length.Percent(progress * 100f);
             }
         }
+
+        // Después de cualquier traslado de este fotograma: el negro tapa ya la primera imagen del otro lado.
+        void LateUpdate()
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            var watched = avatar.IsAlive ? avatar : crew.Observed;
+            if (watched != null)
+            {
+                var position = watched.transform.position;
+                if (NeedsBaseFade(watchedPosition, position))
+                {
+                    baseCrossTime = Time.unscaledTime;
+                }
+
+                watchedPosition = position;
+            }
+
+            var opacity = 1f - Mathf.InverseLerp(BaseBlackTime, BaseBlackTime + BaseFadeTime, Time.unscaledTime - baseCrossTime);
+            SetVisible(baseScreen, opacity > 0f);
+            if (opacity > 0f)
+            {
+                baseScreen.style.opacity = opacity;
+            }
+        }
+
+        /// <summary>Entre un fotograma y el siguiente se cruza la puerta de una base.</summary>
+        public static bool NeedsBaseFade(Vector3 from, Vector3 to) => WorldInteriors.IsInside(from) != WorldInteriors.IsInside(to);
 
         void Refresh()
         {
@@ -250,6 +299,7 @@ namespace Submarine.UI
             {
                 interaction.ActionNoticeRaised -= ShowNotice;
                 avatar.Inventory.CargoDropped -= ShowCargoDropped;
+                avatar.Vitals.Struck -= FlashOxygen;
                 notices.Received -= ShowCrewNotice;
                 crew.Dive.NoticeReceived -= OnDiveNotice;
                 crew.EnergyPanel.Rejected -= ShowEnergyRejected;
@@ -270,9 +320,14 @@ namespace Submarine.UI
                 avatar = player.GetComponent<PlayerAvatar>();
                 interaction = player.GetComponent<PlayerInteraction>();
                 crew = avatar.Crew;
+
+                // Quien vuelve a la partida dentro de una base no ha cruzado nada.
+                watchedPosition = avatar.transform.position;
+                baseCrossTime = float.NegativeInfinity;
                 notices = crew.Notices;
                 interaction.ActionNoticeRaised += ShowNotice;
                 avatar.Inventory.CargoDropped += ShowCargoDropped;
+                avatar.Vitals.Struck += FlashOxygen;
                 notices.Received += ShowCrewNotice;
                 crew.Dive.NoticeReceived += OnDiveNotice;
                 crew.EnergyPanel.Rejected += ShowEnergyRejected;
@@ -306,6 +361,7 @@ namespace Submarine.UI
             HideAlive();
             SetVisible(spectatePanel, false);
             SetVisible(portalScreen, false);
+            SetVisible(baseScreen, false);
             portalScreenEnd = 0f;
         }
 
@@ -314,7 +370,6 @@ namespace Submarine.UI
         {
             SetVisible(deathScreen, false);
             deathScreen.style.opacity = StyleKeyword.Null;
-            deathText.text = ExpeditionHudText.OutOfOxygen;
             blackout = 0f;
         }
 
@@ -330,7 +385,7 @@ namespace Submarine.UI
             warningSound.Stop();
             SetLevel(OxygenLevel.Normal);
             shownPercent = NotShown;
-            lowWarningEnd = noticeEnd = 0f;
+            lowWarningEnd = noticeEnd = hitFlashEnd = 0f;
         }
 
         // Oxígeno
@@ -348,6 +403,8 @@ namespace Submarine.UI
                 oxygenFill.style.width = Length.Percent(percent);
             }
 
+            // Después de SetLevel, que deja el del nivel.
+            oxygenPanel.EnableInClassList(CriticalClass, level == OxygenLevel.Critical || Time.unscaledTime < hitFlashEnd);
             SetVisible(oxygenPanel, true);
             if (isWorse)
             {
@@ -361,6 +418,13 @@ namespace Submarine.UI
 
             var isLowWarning = level == OxygenLevel.Low && Time.unscaledTime < lowWarningEnd;
             SetVisible(oxygenWarning, isLowWarning || level == OxygenLevel.Critical);
+        }
+
+        // Lo quita ShowOxygen.
+        void FlashOxygen()
+        {
+            hitFlashEnd = Time.unscaledTime + HitFlashTime;
+            oxygenPanel.AddToClassList(CriticalClass);
         }
 
         void SetLevel(OxygenLevel level)
@@ -556,7 +620,8 @@ namespace Submarine.UI
         void ShowNotice(ActionNotice notice)
         {
             var inventory = avatar.Inventory;
-            ShowActionNotice(ExpeditionHudText.Notice(notice, inventory.TotalWeight, inventory.Settings.MaxWeight));
+            var treasureCogs = inventory.Settings.Items[LootSettings.Treasure].Cogs;
+            ShowActionNotice(ExpeditionHudText.Notice(notice, inventory.TotalWeight, inventory.Settings.MaxWeight, treasureCogs));
         }
 
         void ShowCargoDropped(Inventory dropped)

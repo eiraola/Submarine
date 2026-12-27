@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -18,14 +19,11 @@ namespace Submarine.Piloting
         [SerializeField] RadarSettings settings;
         [SerializeField] Vessel vessel;
 
-        [Tooltip("Raíz de todos los RadarTarget.")]
-        [SerializeField] Transform targetRoot;
-
         readonly NetworkVariable<float> sharedDirection = new NetworkVariable<float>();
         readonly NetworkVariable<RadarSweep> sweep = new NetworkVariable<RadarSweep>(NoSweep);
         NetworkList<RadarContact> contacts;
 
-        RadarTarget[] targets;
+        IReadOnlyList<RadarTarget> targets = Array.Empty<RadarTarget>();
 
         // Solo en el equipo del operador.
         float ownDirection, nextDirectionTime;
@@ -33,8 +31,10 @@ namespace Submarine.Piloting
         public RadarSettings Settings => settings;
         public Seat Seat => vessel.RadarSeat;
 
-        /// <summary>Todo lo detectable, en el orden de <see cref="RadarContact.Id"/>. Desde Start.</summary>
+        /// <summary>Todo lo detectable, en el orden de <see cref="RadarContact.Id"/>. Vacío hasta que hay mapa.</summary>
         public IReadOnlyList<RadarTarget> Targets => targets;
+
+        public event Action TargetsChanged;
 
         /// <summary>Grados respecto a la proa, de 0 a 360. Positivo a la derecha.</summary>
         public float Direction => IsSpawned && Seat.OccupantId == NetworkManager.LocalClientId
@@ -54,10 +54,13 @@ namespace Submarine.Piloting
 
         public RadarContact GetContact(int index) => contacts[index];
 
-        void Awake()
+        void Awake() => contacts = new NetworkList<RadarContact>();
+
+        /// <summary>En cada equipo, con cada mapa. En el mismo orden en todos.</summary>
+        public void SetTargets(IReadOnlyList<RadarTarget> newTargets)
         {
-            contacts = new NetworkList<RadarContact>();
-            targets = targetRoot.GetComponentsInChildren<RadarTarget>();
+            targets = newTargets;
+            TargetsChanged?.Invoke();
         }
 
         // Equipo del operador
@@ -136,10 +139,10 @@ namespace Submarine.Piloting
         void Detect(float direction, float power, double now)
         {
             // El Transform va interpolado: la profundidad buena es la del submarino.
-            for (var i = 0; i < targets.Length; i++)
+            for (var i = 0; i < targets.Count; i++)
             {
                 var target = targets[i];
-                var position = target.transform.position;
+                var position = target.Position;
                 if (RadarRules.IsDetected(vessel.OffsetTo(position), vessel.Depth, -position.y, direction, power, settings)
                     && RadarRules.IsSameLayer(target.Shape, vessel.Depth, -position.y, vessel.Settings.SecondLayerDepth))
                 {

@@ -150,6 +150,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Dock",
+                    "type": "Button",
+                    "id": "5c2e9d14-8a37-4f60-b1c9-6d0e4a7f2b85",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "WatchNext",
                     "type": "Button",
                     "id": "3b9c1d70-52ae-4f6b-8e14-90a7d5c2f811",
@@ -602,6 +611,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Sweep",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a94f1c63-2d8b-47e5-b0a6-3e7d9c15f842",
+                    "path": "<Keyboard>/f",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Dock",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

@@ -1,29 +1,35 @@
 using System.Collections.Generic;
 using Unity.Netcode;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Pool;
 
 namespace Submarine.Loot
 {
     /// <summary>
-    /// Los objetos del mundo. El anfitrión guarda la lista y cada equipo dibuja lo que hay en ella con sus propias vistas.
+    /// Los objetos del mundo. El anfitrión guarda la lista y cada equipo dibuja con sus propias vistas los que tiene cerca.
     /// </summary>
+    // Después de Crew, que coloca la cámara.
+    [DefaultExecutionOrder(10)]
     public sealed class LootField : NetworkBehaviour
     {
         // Metros. Lo que se suelta queda alrededor de su dueño y sin tocar nada.
         const float DropDistance = 1f;
         const float DropClearance = 0.3f;
 
+        static readonly ProfilerMarker Marker = new ProfilerMarker("Loot.Views");
+
         [SerializeField] LootSettings settings;
-
-        [Tooltip("Uno por objeto de la tabla, en su mismo orden. Cada hijo es un punto.")]
-        [SerializeField] Transform[] spawnGroups;
-
-        [Tooltip("Las ruedas de la chatarra de la segunda capa. Cada hijo es un punto. Vacío si no hay chatarra.")]
-        [SerializeField] Transform scrapCogs;
 
         [Tooltip("Capas dentro de las que no se suelta nada.")]
         [SerializeField] LayerMask obstacles;
+
+        [Header("Dibujo")]
+        [Tooltip("Metros de la cámara a los que aparece un objeto.")]
+        [SerializeField, Min(0f)] float showDistance = 97f;
+
+        [Tooltip("Metros a los que se guarda. Más que el anterior, para que no entre y salga en el límite.")]
+        [SerializeField, Min(0f)] float hideDistance = 105f;
 
         readonly Dictionary<ushort, LootView> views = new Dictionary<ushort, LootView>();
         readonly List<ushort> leftovers = new List<ushort>();
@@ -44,21 +50,20 @@ namespace Submarine.Loot
             {
                 var prefab = settings.Items[i].View;
                 pools[i] = new ObjectPool<LootView>(() => Instantiate(prefab, transform),
-                    actionOnRelease: view => view.Hide(), actionOnDestroy: view => Destroy(view.gameObject));
+                    actionOnRelease: view => view.Hide(), actionOnDestroy: DestroyView);
             }
         }
 
-        public override void OnNetworkSpawn()
+        static void DestroyView(LootView view)
         {
-            if (IsServer)
+            // Al cerrar el juego puede haberse destruido antes.
+            if (view != null)
             {
-                Fill();
+                Destroy(view.gameObject);
             }
-
-            // Quien entra tarde recibe la lista completa sin ningún aviso de cambio.
-            entries.OnListChanged += OnListChanged;
-            Refresh();
         }
+
+        public override void OnNetworkSpawn() => entries.OnListChanged += OnListChanged;
 
         public override void OnNetworkDespawn()
         {
@@ -124,31 +129,13 @@ namespace Submarine.Loot
             return isBlocked ? center : point;
         }
 
-        /// <summary>Solo en el anfitrión. Deja el mundo como al empezar, con identificadores nuevos.</summary>
-        public void ResetLoot()
+        /// <summary>Solo en el anfitrión. Cambia todo por esto, con identificadores nuevos.</summary>
+        public void Restore(IReadOnlyList<LootEntry> loot)
         {
             entries.Clear();
-            Fill();
-        }
-
-        /// <summary>Solo en el anfitrión. Cambia todo por lo guardado, con identificadores nuevos.</summary>
-        public void Restore(IReadOnlyList<LootEntry> saved)
-        {
-            entries.Clear();
-            foreach (var entry in saved)
+            foreach (var entry in loot)
             {
                 Add(entry.Stack, entry.Position);
-            }
-        }
-
-        /// <summary>
-        /// Solo en el anfitrión. Aparte del resto, para añadirlas también a una partida guardada antes de que existieran.
-        /// </summary>
-        public void AddScrap()
-        {
-            if (scrapCogs != null)
-            {
-                AddEach(LootSettings.Cog, scrapCogs);
             }
         }
 
@@ -168,24 +155,6 @@ namespace Submarine.Loot
             }
 
             return -1;
-        }
-
-        void Fill()
-        {
-            for (var item = 0; item < spawnGroups.Length; item++)
-            {
-                AddEach(item, spawnGroups[item]);
-            }
-
-            AddScrap();
-        }
-
-        void AddEach(int item, Transform points)
-        {
-            foreach (Transform point in points)
-            {
-                Add(new ItemStack(item, 1), point.position);
-            }
         }
 
         // Dibujo
@@ -211,9 +180,8 @@ namespace Submarine.Loot
             }
         }
 
-        void OnListChanged(NetworkListEvent<LootEntry> change) => Refresh();
-
-        void Refresh()
+        // Solo quita: lo nuevo sale en LateUpdate, si está cerca.
+        void OnListChanged(NetworkListEvent<LootEntry> change)
         {
             leftovers.Clear();
             foreach (var id in views.Keys)
@@ -230,17 +198,53 @@ namespace Submarine.Loot
                 views.Remove(id);
                 pools[view.Item].Release(view);
             }
+        }
 
+        // Cada fotograma: la cámara se mueve siempre y puede saltar por un portal o al cambiar de espectador.
+        void LateUpdate()
+        {
+            using var sample = Marker.Auto();
+            var viewer = Camera.main;
+            if (!IsSpawned || viewer == null)
+            {
+                return;
+            }
+
+            var eye = viewer.transform.position;
+            var nearest = -1;
+            var nearestDistance = showDistance * showDistance;
             for (var i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
-                if (!views.ContainsKey(entry.Id))
+                var distance = (entry.Position - eye).sqrMagnitude;
+                if (views.TryGetValue(entry.Id, out var view))
                 {
-                    var view = pools[entry.Stack.Item].Get();
-                    view.Show(entry);
-                    views.Add(entry.Id, view);
+                    if (distance > hideDistance * hideDistance)
+                    {
+                        views.Remove(entry.Id);
+                        pools[view.Item].Release(view);
+                    }
+                }
+                else if (distance < nearestDistance)
+                {
+                    nearest = i;
+                    nearestDistance = distance;
                 }
             }
+
+            // Una por fotograma, la más cercana: al llegar a un sitio no se crean todas de golpe.
+            if (nearest >= 0)
+            {
+                Show(entries[nearest]);
+            }
+        }
+
+        void Show(LootEntry entry)
+        {
+            var view = pools[entry.Stack.Item].Get();
+            view.Show(entry);
+            view.SetHighlighted(entry.Id == highlightedId);
+            views.Add(entry.Id, view);
         }
     }
 }

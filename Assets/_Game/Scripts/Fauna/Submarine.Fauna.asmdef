@@ -1,0 +1,11 @@
+{
+    "name": "Submarine.Fauna",
+    "rootNamespace": "Submarine.Fauna",
+    "references": [
+        "Submarine.Piloting",
+        "Submarine.Player",
+        "Unity.Netcode.Runtime",
+        "Unity.Collections"
+    ],
+    "autoReferenced": false
+}

@@ -6,6 +6,7 @@
         "Submarine.Online",
         "Submarine.Piloting",
         "Submarine.Player",
+        "Submarine.World",
         "Unity.InputSystem",
         "Unity.Netcode.Runtime",
         "Unity.Services.Multiplayer",

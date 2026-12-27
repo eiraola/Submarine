@@ -47,6 +47,7 @@ namespace Submarine.Piloting.Tests
         [TestCase(CrewNoticeKind.CogsInTrunk, 5, 0, "Las ruedas de Ana están en el baúl")]
         [TestCase(CrewNoticeKind.CogsInWater, 5, 0, "Las ruedas de Ana han quedado en el agua")]
         [TestCase(CrewNoticeKind.SaveFailed, 0, 0, "No se ha podido guardar")]
+        [TestCase(CrewNoticeKind.MapChanged, 0, 0, "El Foso ha cambiado. Conserváis el dinero, la mejora y la carga")]
         public void NoticeNamesThePlayer(CrewNoticeKind kind, int cogs, int amount, string expected)
         {
             var notice = new CrewNotice { Kind = kind, PlayerName = "Ana", Cogs = cogs, Amount = amount, SpeedLevel = 2 };

@@ -1,0 +1,484 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be0ef6d64e5e3c7418f86b0d43ec6bba, type: 3}
+  m_Name: DressingSettings
+  m_EditorClassIdentifier: Submarine.World::Submarine.World.DressingSettings
+  patchSize: {x: 5, y: 9}
+  spacing: 0.7
+  rareShare: 0.25
+  landmarkReach: 60
+  slope: 0.3
+  wallSlope: 0.8
+  wallReach: 10
+  pathMargin: 3
+  portalClearing: 25
+  placeClearing: 25
+  breachClearing: 7
+  maxSink: 0.4
+  lightSpacing: 26
+  lightMargin: 0.8
+  alwaysShownHeight: 6
+  showDistance: 97
+  hideDistance: 105
+  movesPerFrame: 8
+  models:
+  - mesh: {fileID: 7976060676422873355, guid: 35e89a1ce4e00cc42857db14719ac9b3, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.724876
+    footRadius: 0.28412345
+    height: 1.1429362
+    box:
+      m_Center: {x: 0.0002554655, y: 0.5714681, z: 0}
+      m_Extent: {x: 0.67474455, y: 0.5714681, z: 0.31915075}
+  - mesh: {fileID: 6984444037190432756, guid: 36ce0c2a75351e2428bc1010e4a23243, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.48073217
+    footRadius: 0.48073217
+    height: 0.59789467
+    box:
+      m_Center: {x: -0.020831615, y: 0.29894733, z: -0.018500566}
+      m_Extent: {x: 0.37850535, y: 0.29894733, z: 0.3283953}
+  - mesh: {fileID: -8644398534580365546, guid: 968c652c844db2445adf035ba0c2c9d8, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.6234802
+    footRadius: 0.559333
+    height: 1.1560824
+    box:
+      m_Center: {x: 0, y: 0.5780412, z: -0.049438715}
+      m_Extent: {x: 0.62, y: 0.5780412, z: 0.3394233}
+  - mesh: {fileID: 2218679137792752006, guid: 84a315557be762a4499ed71f5f711d0b, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.90572006
+    footRadius: 0.25559786
+    height: 1.3034455
+    box:
+      m_Center: {x: 0.01863265, y: 0.6517228, z: 0.04199197}
+      m_Extent: {x: 0.87636733, y: 0.6517228, z: 0.14367512}
+  - mesh: {fileID: 817728700947712428, guid: f5b6c85ccef1b094dac01026252d0750, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.6214092
+    footRadius: 0.5114625
+    height: 0.8956288
+    box:
+      m_Center: {x: -0.000000059604645, y: 0.4478144, z: -0.000000029802322}
+      m_Extent: {x: 0.5799999, y: 0.4478144, z: 0.47467878}
+  - mesh: {fileID: 2310262714214590021, guid: 4e1169cd40abb7d44b63ec36d9e83216, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.9338094
+    footRadius: 0.42564178
+    height: 2.38
+    box:
+      m_Center: {x: 0, y: 1.19, z: 0}
+      m_Extent: {x: 0.82821095, y: 1.19, z: 0.512461}
+  - mesh: {fileID: 3783677096232073953, guid: d048d5d73213fc0439fe4d10480bde56, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.71542877
+    footRadius: 0.3523181
+    height: 1.2222738
+    box:
+      m_Center: {x: -0.00013977289, y: 0.6111369, z: 0}
+      m_Extent: {x: 0.65986025, y: 0.6111369, z: 0.30948704}
+  - mesh: {fileID: 7371265416307134498, guid: 36254c690645711448e0ef43d3a09271, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 1.3987554
+    footRadius: 1.3789883
+    height: 1.7847406
+    box:
+      m_Center: {x: 0.023879051, y: 0.8923703, z: -0.037586212}
+      m_Extent: {x: 1.1064103, y: 0.8923703, z: 0.82776785}
+  - mesh: {fileID: 4532920540194015248, guid: 8520fb0a19ad22b40a98bfc3698e57f9, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.63592213
+    footRadius: 0.43303415
+    height: 0.686987
+    box:
+      m_Center: {x: 0, y: 0.3434935, z: -0.00000011920929}
+      m_Extent: {x: 0.59, y: 0.3434935, z: 0.55721486}
+  - mesh: {fileID: -8952612510961502454, guid: bd91cc86796ea004393d3e95b340d0d1, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.70856285
+    footRadius: 0.49113753
+    height: 1.55
+    box:
+      m_Center: {x: 0, y: 0.775, z: -0.000000059604645}
+      m_Extent: {x: 0.57435626, y: 0.775, z: 0.53969765}
+  - mesh: {fileID: 7455973031571508575, guid: 60512305d2881de46bb3886f91631c5f, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 2.0948598
+    footRadius: 2.0948598
+    height: 2.319283
+    box:
+      m_Center: {x: 0.046915174, y: 1.1596415, z: 0.092790246}
+      m_Extent: {x: 1.2640241, y: 1.1596415, z: 0.7443285}
+  - mesh: {fileID: 5633641138876564412, guid: 65ea68e03736826408274ef900768308, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 3.23998
+    footRadius: 3.23998
+    height: 1.6807896
+    box:
+      m_Center: {x: -0.10843694, y: 0.8403948, z: 0.18713021}
+      m_Extent: {x: 1.8078673, y: 0.8403948, z: 1.7731926}
+  - mesh: {fileID: 5375173167040639696, guid: 327f7eb61fd66f348ba64a9ce916f887, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 3.352929
+    footRadius: 3.0331173
+    height: 0.7800765
+    box:
+      m_Center: {x: 0, y: 0.39003825, z: 0.00000023841858}
+      m_Extent: {x: 3, y: 0.39003825, z: 2.9034038}
+  - mesh: {fileID: -9223158000531353655, guid: 2ec4242521236de42aebbf02ee2f47e4, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 2.1916144
+    footRadius: 2.1916144
+    height: 1.5768749
+    box:
+      m_Center: {x: -0.02085042, y: 0.7884375, z: 0.11783224}
+      m_Extent: {x: 1.5388069, y: 0.7884375, z: 1.0496752}
+  - mesh: {fileID: -7304372308824818397, guid: bcc5cd3ff6240e34ab965925a3f851dc, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 2.7516851
+    footRadius: 2.7516851
+    height: 2.2773013
+    box:
+      m_Center: {x: -0.081982374, y: 1.1386507, z: 0.042882442}
+      m_Extent: {x: 1.2982936, y: 1.1386507, z: 1.3185687}
+  - mesh: {fileID: 3901678431149273728, guid: 002e32542d230354aa41c6ee07a02f44, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 1.4733235
+    footRadius: 1.3215859
+    height: 1.4733108
+    box:
+      m_Center: {x: 0.08228731, y: 0.7366554, z: 0.025514781}
+      m_Extent: {x: 1.1345496, y: 0.7366554, z: 0.9992231}
+  - mesh: {fileID: -4214822754560739603, guid: 70d5d93939ac23e4cbb37eb673010f02, type: 3}
+    shape: 1
+    maxTilt: 0.14
+    radius: 2.070921
+    footRadius: 2.053498
+    height: 3.191577
+    box:
+      m_Center: {x: 0.051737905, y: 1.5957885, z: 0.06460643}
+      m_Extent: {x: 1.6604671, y: 1.5957885, z: 1.1997265}
+  - mesh: {fileID: -5343856848051916543, guid: 351d69f457ca4d049850cf50912bd993, type: 3}
+    shape: 1
+    maxTilt: 0.14
+    radius: 1.1331382
+    footRadius: 0.9948739
+    height: 2.5
+    box:
+      m_Center: {x: 0.19112605, y: 1.25, z: 0.0052197278}
+      m_Extent: {x: 0.64180934, y: 1.25, z: 0.27506113}
+  - mesh: {fileID: -7087105756561250604, guid: 9ee5178376b489f48923d88a5d99c1c2, type: 3}
+    shape: 2
+    maxTilt: 0.14
+    radius: 2.8549962
+    footRadius: 2.7065768
+    height: 3.4744093
+    box:
+      m_Center: {x: 0.018112421, y: 1.7372047, z: -0.0026054978}
+      m_Extent: {x: 2.6818876, y: 1.7372047, z: 0.7529069}
+  - mesh: {fileID: -7667496548606064593, guid: 0e6b1b719deabcb48b159088799ff7b4, type: 3}
+    shape: 1
+    maxTilt: 0.14
+    radius: 5.045199
+    footRadius: 4.4144187
+    height: 4.195925
+    box:
+      m_Center: {x: -0.9312439, y: 2.0979626, z: 0.9466133}
+      m_Extent: {x: 2.44314, y: 2.0979626, z: 2.0505726}
+  - mesh: {fileID: -8310382100872151157, guid: 2d774090d814db1428cbafd6150872ab, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.79729974
+    footRadius: 0.29896307
+    height: 1.2898991
+    box:
+      m_Center: {x: 0, y: 0.64494956, z: 0}
+      m_Extent: {x: 0.775, y: 0.64494956, z: 0.3560041}
+  - mesh: {fileID: 8568195306514511737, guid: 1fe6bac49385ae147891c38d5c63dfd0, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.9745241
+    footRadius: 0.60883933
+    height: 1.2079824
+    box:
+      m_Center: {x: 0, y: 0.6039912, z: 0.000000059604645}
+      m_Extent: {x: 0.935, y: 0.6039912, z: 0.63611746}
+  - mesh: {fileID: -3959070329070186798, guid: abcb795378ff4b74283a12d536dcaae0, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.7458022
+    footRadius: 0.59326833
+    height: 1.65
+    box:
+      m_Center: {x: 0, y: 0.825, z: -0.07397646}
+      m_Extent: {x: 0.6179555, y: 0.825, z: 0.57502735}
+  - mesh: {fileID: 4264319270613288872, guid: c5d74dd172c55484297f07c19d8f6f70, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.7544673
+    footRadius: 0.51976454
+    height: 0.9550407
+    box:
+      m_Center: {x: 0, y: 0.47752035, z: 0.003210783}
+      m_Extent: {x: 0.715, y: 0.47752035, z: 0.5497442}
+  - mesh: {fileID: 2796995039759166472, guid: ee09aee283e83b44eba51e80f457e876, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.6316055
+    footRadius: 0.5159917
+    height: 1.0615463
+    box:
+      m_Center: {x: 0, y: 0.53077316, z: -0.0045333803}
+      m_Extent: {x: 0.62, y: 0.53077316, z: 0.39488333}
+  - mesh: {fileID: 7573608090881518213, guid: 018e51e8ca6497649a902aa15c5bc5bf, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 1.6170795
+    footRadius: 1.4137071
+    height: 2.2938068
+    box:
+      m_Center: {x: 0.048392057, y: 1.1469035, z: 0}
+      m_Extent: {x: 1.5016079, y: 1.1469035, z: 0.9586574}
+  - mesh: {fileID: -3260226919705777281, guid: ca5a36a9d5e192044bc0a683a8fab3ce, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 1.8493283
+    footRadius: 1.8493283
+    height: 3.012287
+    box:
+      m_Center: {x: -0.019476175, y: 1.5061435, z: -0.0051335692}
+      m_Extent: {x: 1.7574539, y: 1.5061435, z: 0.9339714}
+  - mesh: {fileID: 2883762843238952724, guid: 145a6a4639e0b5a499839963b293211d, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.8404268
+    footRadius: 0.27138692
+    height: 1.1773227
+    box:
+      m_Center: {x: 0, y: 0.58866143, z: 0.0074551105}
+      m_Extent: {x: 0.81, y: 0.58866143, z: 0.38964406}
+  - mesh: {fileID: 6695472324602005289, guid: 2daeb986fdac8aa4eb47fedfc1888924, type: 3}
+    shape: 0
+    maxTilt: 2
+    radius: 1.4803692
+    footRadius: 0.9145866
+    height: 1.1711648
+    box:
+      m_Center: {x: -0.019868374, y: 0.5855824, z: 0.014242649}
+      m_Extent: {x: 0.8601316, y: 0.5855824, z: 0.68036544}
+  - mesh: {fileID: -1090477689393588925, guid: 95f342374692f1440b90f9e1f2f8f2e3, type: 3}
+    shape: 0
+    maxTilt: 0
+    radius: 0.4982844
+    footRadius: 0.27033314
+    height: 1.21
+    box:
+      m_Center: {x: 0.014921993, y: 0.605, z: 0.000000029802322}
+      m_Extent: {x: 0.39135835, y: 0.605, z: 0.40008903}
+  - mesh: {fileID: 2975765526955526498, guid: 8bbdc9b1dc3779143854acabbec91ba5, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 1.7692097
+    footRadius: 1.7692097
+    height: 2.0312693
+    box:
+      m_Center: {x: 0.06496978, y: 1.0156347, z: -0.043186665}
+      m_Extent: {x: 1.0003822, y: 1.0156347, z: 0.5954}
+  - mesh: {fileID: -8980719128489765065, guid: 7663da71c8adcac49ae2fbb75869b2f1, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 3.6104558
+    footRadius: 3.453069
+    height: 1.7256237
+    box:
+      m_Center: {x: 0.017788887, y: 0.8628119, z: 0.05597043}
+      m_Extent: {x: 3.2376049, y: 0.8628119, z: 3.07913}
+  - mesh: {fileID: -4040112704159412064, guid: 689d6675336d31c419e71f61a797eed9, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 2.2460825
+    footRadius: 2.2460825
+    height: 1.6831332
+    box:
+      m_Center: {x: -0.016883612, y: 0.8415666, z: -0.004808426}
+      m_Extent: {x: 1.6712859, y: 0.8415666, z: 1.6077073}
+  - mesh: {fileID: 7716124992527886479, guid: e88a20933b6e00a41a3e6ab68f39d95b, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 3.117737
+    footRadius: 2.7650986
+    height: 0.89334536
+    box:
+      m_Center: {x: 0, y: 0.44667268, z: 0}
+      m_Extent: {x: 1.903259, y: 0.44667268, z: 2.75}
+  - mesh: {fileID: 2445718581503424377, guid: 87813db4a9b21d24581f63219e44cabb, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 2.1361742
+    footRadius: 2.1361742
+    height: 2.2614744
+    box:
+      m_Center: {x: 0.010708809, y: 1.1307372, z: -0.006799817}
+      m_Extent: {x: 1.2138814, y: 1.1307372, z: 0.60589457}
+  - mesh: {fileID: 5862115479511531571, guid: 68513affdc2909547bf5110a0b5ceca8, type: 3}
+    shape: 1
+    maxTilt: 0.466
+    radius: 1.3860525
+    footRadius: 1.2575754
+    height: 1.2187151
+    box:
+      m_Center: {x: 0.0018874407, y: 0.60935754, z: 0.060824096}
+      m_Extent: {x: 1.1632625, y: 0.60935754, z: 0.8217933}
+  - mesh: {fileID: 3394563065261565069, guid: 80dc66a6e7ed50149a7a9d70b2beebd5, type: 3}
+    shape: 1
+    maxTilt: 0.14
+    radius: 2.8318336
+    footRadius: 2.6250494
+    height: 2.9564073
+    box:
+      m_Center: {x: 0.07259297, y: 1.4782038, z: 0.17169341}
+      m_Extent: {x: 2.5008807, y: 1.4782038, z: 0.63884276}
+  - mesh: {fileID: 1035142368761530336, guid: 8c64de2916b7a084bb12eb84445a82c1, type: 3}
+    shape: 1
+    maxTilt: 0.14
+    radius: 2.739591
+    footRadius: 2.695001
+    height: 2.3128674
+    box:
+      m_Center: {x: 0, y: 1.1564337, z: 0.4834035}
+      m_Extent: {x: 1.6263251, y: 1.1564337, z: 1.3269068}
+  - mesh: {fileID: -5425382392009362226, guid: cedcea74d85f0244da70a737abcebdb3, type: 3}
+    shape: 2
+    maxTilt: 0.14
+    radius: 3.426353
+    footRadius: 3.3534179
+    height: 3.0804522
+    box:
+      m_Center: {x: -0.08237934, y: 1.5402261, z: 0.14214712}
+      m_Extent: {x: 3.1247053, y: 1.5402261, z: 0.88501716}
+  - mesh: {fileID: 934650812808731, guid: 0deace985ffff194a99d5de3728dac5f, type: 3}
+    shape: 1
+    maxTilt: 0.14
+    radius: 1.2690902
+    footRadius: 1.2111684
+    height: 3.85
+    box:
+      m_Center: {x: -0.17648631, y: 1.925, z: -0.0068615675}
+      m_Extent: {x: 0.76377726, y: 1.925, z: 0.57371116}
+  layers:
+  - patchesPerNode: 46
+    hasShortcutSigns: 1
+    flat:
+      patchRadius: 7
+      groups:
+      - models: 0100000002000000030000000400000015000000160000001900000006000000080000001a0000001b000000i
+        scales: {x: 0.8, y: 1.6}
+    slope:
+      patchRadius: 13
+      groups:
+      - models: 1000000024000000i
+        scales: {x: 2, y: 5}
+    nearBreach:
+      patchRadius: 12
+      groups:
+      - models: 0b0000000c0000000e0000000f000000i
+        scales: {x: 1, y: 2}
+    nearBase:
+      patchRadius: 12
+      groups:
+      - models: 1200000014000000i
+        scales: {x: 1, y: 2}
+    rare:
+      patchRadius: 0
+      groups:
+      - models: 1300000027000000i
+        scales: {x: 1, y: 1.5}
+    pathLights:
+      patchRadius: 0
+      groups:
+      - models: 05000000i
+        scales: {x: 2.8, y: 3.2}
+    toBreach:
+      patchRadius: 0
+      groups:
+      - models: 0b000000i
+        scales: {x: 1.6, y: 2}
+    toBase:
+      patchRadius: 0
+      groups:
+      - models: 12000000i
+        scales: {x: 1.6, y: 2}
+  - patchesPerNode: 55
+    hasShortcutSigns: 0
+    flat:
+      patchRadius: 7
+      groups:
+      - models: 07000000090000000a0000001c0000001e00000017000000i
+        scales: {x: 0.8, y: 1.6}
+      - models: 0d00000022000000i
+        scales: {x: 1, y: 2}
+    slope:
+      patchRadius: 13
+      groups:
+      - models: 11000000250000001000000024000000i
+        scales: {x: 2, y: 5}
+      - models: 1d0000001d0000001d0000000a0000001e000000i
+        scales: {x: 1.6, y: 3.2}
+    nearBreach:
+      patchRadius: 12
+      groups:
+      - models: 1f0000002100000023000000i
+        scales: {x: 1, y: 2}
+    nearBase:
+      patchRadius: 12
+      groups:
+      - models: 14000000200000002600000028000000i
+        scales: {x: 1, y: 2}
+    rare:
+      patchRadius: 0
+      groups:
+      - models: 18000000i
+        scales: {x: 0.8, y: 1.6}
+      - models: 27000000i
+        scales: {x: 1, y: 1.5}
+    pathLights:
+      patchRadius: 0
+      groups:
+      - models: 0a0000001e000000i
+        scales: {x: 2.8, y: 3.2}
+    toBreach:
+      patchRadius: 0
+      groups:
+      - models: 1f000000i
+        scales: {x: 1.6, y: 2}
+    toBase:
+      patchRadius: 0
+      groups:
+      - models: 12000000i
+        scales: {x: 1.6, y: 2}

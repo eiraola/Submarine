@@ -23,6 +23,13 @@ namespace Submarine.Piloting
         // Hueco que el casco deja siempre con lo que toca.
         const float ContactMargin = 0.05f;
 
+        // Con rumbo 90 o 270 exactos, BoxCast no ve una malla que tiene pegada. Girado, sí; en la proa son 2 cm.
+        const float OverlapTurn = 0.2f;
+
+        // Metros y grados. Más cerca de su sitio que esto, ya está colocado.
+        const float DockedDistance = 0.1f;
+        const float DockedAngle = 1f;
+
         [SerializeField] VesselSettings settings;
         [SerializeField] Rigidbody body;
         [SerializeField] NetworkTransform networkTransform;
@@ -70,6 +77,13 @@ namespace Submarine.Piloting
 
         /// <summary>Solo en el anfitrión. La del último paso de física, sin interpolar.</summary>
         public Vector3 HostPosition => position;
+
+        /// <summary>Solo en el anfitrión. El rumbo del último paso de física.</summary>
+        public Quaternion HostRotation => Quaternion.Euler(0f, heading, 0f);
+
+        /// <summary>Solo en el anfitrión. m/s en el mundo. Cero en el eje que un choque haya parado.</summary>
+        public Vector3 HostVelocity => HostRotation * new Vector3(0f, motion.Vertical, motion.Forward);
+
         public Seat PilotSeat => pilotSeat;
         public Seat RadarSeat => radarSeat;
 
@@ -393,11 +407,30 @@ namespace Submarine.Piloting
         // Encogido, el casco vuelve a ver lo que ya toca por delante. Si no ve nada, es un roce de lado: no golpea.
         void MeasureOverlap(Vector3 direction, float distance)
         {
-            var size = settings.HullSize - Vector3.one * (2f * ContactMargin);
-            if (Physics.BoxCast(position, size / 2f, direction, out var hit, Quaternion.Euler(0f, heading, 0f),
-                distance + 2f * ContactMargin, obstacles, QueryTriggerInteraction.Ignore))
+            if (TryFindOverlap(Physics.defaultPhysicsScene, position, settings.HullSize, heading, direction, distance, obstacles, out var normal))
             {
-                MeasureImpact(hit.normal);
+                MeasureImpact(normal);
+            }
+        }
+
+        /// <summary>Lo que el casco tocaría al avanzar esa distancia, aunque ya lo solape.</summary>
+        /// <param name="normal">Hacia fuera de la superficie.</param>
+        public static bool TryFindOverlap(PhysicsScene physics, Vector3 position, Vector3 hullSize, float heading, Vector3 direction,
+            float distance, LayerMask obstacles, out Vector3 normal)
+        {
+            var halfSize = hullSize / 2f - Vector3.one * ContactMargin;
+
+            // Desde donde está y, si no, desde donde iba a quedar: contra una ladera muy empinada, la primera puede no verla.
+            var isFound = Find(position, out var hit) || Find(position + direction * distance, out hit);
+            normal = hit.normal;
+            return isFound;
+
+            bool Find(Vector3 from, out RaycastHit found) => Cast(from, OverlapTurn, out found) || Cast(from, -OverlapTurn, out found);
+
+            bool Cast(Vector3 from, float turn, out RaycastHit found)
+            {
+                return physics.BoxCast(from, halfSize, Quaternion.Euler(0f, turn, 0f) * direction, out found,
+                    Quaternion.Euler(0f, heading + turn, 0f), distance + 2f * ContactMargin, obstacles, QueryTriggerInteraction.Ignore);
             }
         }
 
@@ -438,6 +471,45 @@ namespace Submarine.Piloting
             body.position = position;
             body.rotation = rotation;
             networkTransform.Teleport(position, rotation, transform.localScale);
+        }
+
+        // Atraque con una tecla. Cada equipo conoce el sitio desde Awake.
+
+        /// <summary>Cerca del muelle y casi en superficie, sin estar ya colocado y parado.</summary>
+        /// <param name="margin">Metros que se perdonan de distancia.</param>
+        public bool CanReturnToDock(float margin = 0f)
+        {
+            var offset = (IsServer ? position : transform.position) - startPosition;
+            var headingOffset = Mathf.DeltaAngle(startHeading, IsServer ? heading : transform.eulerAngles.y);
+            return IsNearDock(offset, Depth, margin, settings)
+                && !IsDocked(offset, headingOffset, IsServer ? motion : State.Motion);
+        }
+
+        /// <summary>Lo pide el piloto.</summary>
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void DockRpc(RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId == pilotSeat.OccupantId && CanReturnToDock(settings.LatencyMargin))
+            {
+                ReturnToDock(settings.DockControlsLock);
+            }
+        }
+
+        /// <param name="offset">Del sitio de atraque al casco. Su altura no cuenta.</param>
+        /// <param name="margin">Metros que se perdonan de distancia, no de profundidad.</param>
+        public static bool IsNearDock(Vector3 offset, float depth, float margin, VesselSettings settings)
+        {
+            offset.y = 0f;
+            return offset.magnitude <= settings.DockAssistRange + margin && depth <= settings.DockAssistDepth;
+        }
+
+        /// <param name="offset">Del sitio de atraque al casco.</param>
+        /// <param name="headingOffset">Grados.</param>
+        public static bool IsDocked(Vector3 offset, float headingOffset, VesselMotion motion)
+        {
+            return offset.magnitude <= DockedDistance
+                && Mathf.Abs(Mathf.DeltaAngle(0f, headingOffset)) <= DockedAngle
+                && motion.Forward == 0f && motion.Turn == 0f && motion.Vertical == 0f;
         }
 
         void ShareState()

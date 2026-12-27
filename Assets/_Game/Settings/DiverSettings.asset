@@ -15,6 +15,7 @@ MonoBehaviour:
   swimSpeed: 2.5
   swimAcceleration: 5
   passageRange: 3
+  baseExitProtection: 2
   oxygenTime: 300
   respawnDelay: 3
   absenceTime: 60

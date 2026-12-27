@@ -9,6 +9,8 @@ namespace Submarine.Player
         NoSpace,
         ExitToWater,
         EnterFromWater,
+        EnterBase,
+        LeaveBase,
         ClimbLadder,
         DescendLadder,
         Sit,
@@ -17,7 +19,7 @@ namespace Submarine.Player
         PickUp,
         Deposit,
 
-        /// <summary>El baúl, sin ruedas que guardar.</summary>
+        /// <summary>El baúl, sin ruedas ni tesoro que guardar.</summary>
         TrunkInfo,
         OpenStore,
 

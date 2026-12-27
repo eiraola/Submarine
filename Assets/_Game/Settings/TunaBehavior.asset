@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9de1443d0a843ac4dad3b7c08308dc5f, type: 3}
+  m_Name: TunaBehavior
+  m_EditorClassIdentifier: Submarine.Fauna::Submarine.Fauna.FishBehavior
+  groupSize: 5
+  spacing: 2.4
+  swayDistance: 0.2
+  swayTime: 6
+  radius: 3.7
+  nose: 1.25
+  minDepth: 10
+  hitDistance: 0
+  oxygenLoss: 0
+  knockDistance: 0
+  knockTime: 0.5
+  protectionTime: 0
+  branches:
+  - name: Apartarse del casco
+    isInterruptible: 1
+    conditions:
+    - rid: 9150040681805774944
+    actions:
+    - rid: 9150040681805774945
+  - name: Huir
+    isInterruptible: 1
+    conditions:
+    - rid: 9150040681805774941
+    actions:
+    - rid: 9150040681805774942
+  - name: Pasear
+    isInterruptible: 1
+    conditions: []
+    actions:
+    - rid: 9150040681805774943
+  references:
+    version: 2
+    RefIds:
+    - rid: 9150040681805774941
+      type: {class: SwimmerNear, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        distance: 6
+    - rid: 9150040681805774942
+      type: {class: SwimAway, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 1
+        speed: 8
+        minTime: 3
+        calmDistance: 12
+        legDistance: 12
+        stopDistance: 0
+    - rid: 9150040681805774944
+      type: {class: HullNear, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        distance: 15
+    - rid: 9150040681805774945
+      type: {class: FleeHull, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 1
+        speed: 8
+        minTime: 3
+        calmDistance: 20
+        legDistance: 12
+    - rid: 9150040681805774943
+      type: {class: Roam, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 0
+        speed: 1.5
+        legDistance: {x: 6, y: 12}
+        maxTurn: 40
+        maxSlope: 10

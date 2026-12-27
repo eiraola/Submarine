@@ -23,11 +23,14 @@ MonoBehaviour:
   maxTurnSpeed: 20
   turnAcceleration: 10
   stopTurnSpeed: 3
-  maxVerticalSpeed: 3
-  verticalAcceleration: 1
+  maxVerticalSpeed: 10
+  verticalAcceleration: 3.3
   hullSize: {x: 4, y: 4, z: 12}
   diveStartDepth: 10
   dockRange: 3
+  dockAssistRange: 15
+  dockAssistDepth: 2
+  dockControlsLock: 1
   secondLayerDepth: 520
   interactRange: 2
   latencyMargin: 0.5

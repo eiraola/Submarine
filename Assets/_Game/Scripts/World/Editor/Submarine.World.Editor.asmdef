@@ -1,0 +1,13 @@
+{
+    "name": "Submarine.World.Editor",
+    "rootNamespace": "Submarine.World.Editor",
+    "references": [
+        "Submarine.World",
+        "Unity.Netcode.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}

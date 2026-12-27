@@ -32,10 +32,10 @@ namespace Submarine.Piloting
 
         [Header("Vertical")]
         [Tooltip("m/s, igual al subir y al bajar.")]
-        [SerializeField, Min(0f)] float maxVerticalSpeed = 3f;
+        [SerializeField, Min(0f)] float maxVerticalSpeed = 10f;
 
         [Tooltip("m/s², al acelerar y al frenar.")]
-        [SerializeField, Min(0f)] float verticalAcceleration = 1f;
+        [SerializeField, Min(0f)] float verticalAcceleration = 3.3f;
 
         [Header("Casco")]
         [Tooltip("Metros: ancho, alto y largo.")]
@@ -47,6 +47,15 @@ namespace Submarine.Piloting
 
         [Tooltip("Metros. Distancia máxima al borde del muelle, para la escotilla y para quien embarca.")]
         [SerializeField, Min(0f)] float dockRange = 3f;
+
+        [Tooltip("Metros en horizontal, del centro del casco a su sitio de atraque, para colocarlo con una tecla.")]
+        [SerializeField, Min(0f)] float dockAssistRange = 15f;
+
+        [Tooltip("Metros. Profundidad máxima para colocarlo con esa tecla.")]
+        [SerializeField, Min(0f)] float dockAssistDepth = 2f;
+
+        [Tooltip("Segundos sin responder a los mandos tras colocarse.")]
+        [SerializeField, Min(0f)] float dockControlsLock = 1f;
 
         [Tooltip("Metros. Salida inferior de las brechas: de aquí hacia abajo es la segunda capa.")]
         [SerializeField, Min(0f)] float secondLayerDepth = 520f;
@@ -83,6 +92,9 @@ namespace Submarine.Piloting
         public Vector3 HullSize => hullSize;
         public float DiveStartDepth => diveStartDepth;
         public float DockRange => dockRange;
+        public float DockAssistRange => dockAssistRange;
+        public float DockAssistDepth => dockAssistDepth;
+        public float DockControlsLock => dockControlsLock;
         public float SecondLayerDepth => secondLayerDepth;
         public float InteractRange => interactRange;
         public float LatencyMargin => latencyMargin;

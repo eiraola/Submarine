@@ -25,11 +25,14 @@ namespace Submarine.Player
         /// <summary>Las del baúl.</summary>
         public int Cogs;
 
-        /// <summary>Lo que queda en el naufragio y en la chatarra, y lo suelto. Su identificador no se usa al cargar.</summary>
+        /// <summary>Lo que queda en los lugares del mapa, y lo suelto. Su identificador no se usa al cargar.</summary>
         public List<LootEntry> Loot;
 
-        /// <summary>Si el botín ya cuenta con la chatarra. Falso en las partidas de F04, que no traen este dato.</summary>
-        public bool HasScrap;
+        /// <summary>Semilla del mapa. 0 en las partidas anteriores a F10.</summary>
+        public int MapSeed;
+
+        /// <summary>Comprobación del mapa de esa semilla: si ya no sale la misma, el mapa ha cambiado. 0 antes de F10.</summary>
+        public int MapCheck;
 
         /// <summary>Unidades por sistema. Nulo o vacío en las partidas anteriores a F07; todo a cero es un reparto.</summary>
         public int[] Energy;

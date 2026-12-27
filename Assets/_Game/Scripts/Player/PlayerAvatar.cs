@@ -1,5 +1,6 @@
 using Submarine.Online;
 using Submarine.Piloting;
+using Submarine.World;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -33,12 +34,21 @@ namespace Submarine.Player
         // m/s. Más que el casco avanzando y girando a la vez.
         const float MaxHullPush = 25f;
 
+        // Parte de cada paso del empujón que tiene que avanzar. Con menos, algo lo ha parado.
+        const float MinKnockAdvance = 0.1f;
+
         [SerializeField] CharacterController body;
         [SerializeField] PlayerVitals vitals;
         [SerializeField] PlayerInventory inventory;
         [SerializeField] NetworkTransform networkTransform;
         [SerializeField] GameObject head;
         [SerializeField] GameObject visuals;
+
+        [Tooltip("Luz tenue alrededor de quien nada. No ilumina a los jugadores ni la cabina: van en otra capa de luz.")]
+        [SerializeField] Light glow;
+
+        [Tooltip("Luz tenue de largo alcance. Solo la de quien mira este equipo: las de varios juntos se sumarían.")]
+        [SerializeField] Light farGlow;
 
         [Tooltip("Donde va la raíz del cuerpo que lleva a la espalda.")]
         [SerializeField] Transform back;
@@ -58,10 +68,14 @@ namespace Submarine.Player
 
         readonly NetworkVariable<FixedString64Bytes> playerName = new NetworkVariable<FixedString64Bytes>();
 
-        InputAction moveAction, lookAction, ascendAction, descendAction, swimUpAction, sweepAction, watchNextAction, watchPreviousAction;
+        InputAction moveAction, lookAction, ascendAction, descendAction, swimUpAction, sweepAction, dockAction, watchNextAction, watchPreviousAction;
         GameObject menuCamera;
         Vector3 headOffset, swimVelocity;
         float pitch, nextControlsTime;
+
+        // Un pez lo empuja: m/s, y metros que le faltan. Solo en el propietario.
+        Vector3 knockVelocity;
+        float knockLeft;
 
         // Un portal lo está apartando. Solo en el propietario.
         bool isRepelled;
@@ -98,15 +112,18 @@ namespace Submarine.Player
         /// <summary>
         /// Solo en el anfitrión. Tras un traslado sigue llegando un momento la posición anterior, que no cuenta.
         /// </summary>
-        public Vector3 HostPosition => !IsArriving && Vessel.IsInCabin(transform.position) == IsAboard
-            ? transform.position
-            : lastValidPosition;
+        public Vector3 HostPosition => IsStale(transform.position, lastValidPosition, IsArriving)
+            ? lastValidPosition
+            : transform.position;
 
         /// <summary>Solo en el anfitrión. Cierto mientras le llega un traslado.</summary>
         public bool IsArriving => Time.time < arrivalEnd;
 
         /// <summary>Solo en el anfitrión. Cambia al dar la orden, sin esperar a que el jugador se mueva.</summary>
         public bool IsAboard => Vessel.IsInCabin(lastValidPosition);
+
+        /// <summary>Solo en el anfitrión. Dentro de una base, igual que <see cref="IsAboard"/>.</summary>
+        public bool IsInBase => WorldInteriors.IsInside(lastValidPosition);
 
         public override void OnNetworkSpawn()
         {
@@ -134,6 +151,7 @@ namespace Submarine.Player
                 descendAction = InputSystem.actions.FindAction("Player/Descend");
                 swimUpAction = InputSystem.actions.FindAction("Player/SwimUp");
                 sweepAction = InputSystem.actions.FindAction("Player/Sweep");
+                dockAction = InputSystem.actions.FindAction("Player/Dock");
                 watchNextAction = InputSystem.actions.FindAction("Player/WatchNext");
                 watchPreviousAction = InputSystem.actions.FindAction("Player/WatchPrevious");
                 menuCamera = Camera.main.gameObject;
@@ -200,6 +218,12 @@ namespace Submarine.Player
             Look();
             if (seat == Crew.Vessel.PilotSeat)
             {
+                // Aparte de los mandos, que no se leen en cada fotograma y perderían pulsaciones.
+                if (dockAction.WasPressedThisFrame() && Crew.Vessel.CanReturnToDock())
+                {
+                    Crew.Vessel.DockRpc();
+                }
+
                 SendControls();
             }
             else if (seat == Crew.Vessel.RadarSeat)
@@ -244,16 +268,22 @@ namespace Submarine.Player
 
         void Swim()
         {
-            var move = moveAction.ReadValue<Vector2>();
-            var vertical = swimUpAction.ReadValue<float>() - descendAction.ReadValue<float>();
-            var direction = Vector3.ClampMagnitude(LookRotation * new Vector3(move.x, 0f, move.y) + Vector3.up * vertical, 1f);
-            swimVelocity = Vector3.MoveTowards(swimVelocity, direction * diver.SwimSpeed, diver.SwimAcceleration * Time.deltaTime);
+            var isKnocked = knockLeft > 0f;
+            var knockStep = Vector3.zero;
+            if (isKnocked)
+            {
+                knockStep = TakeKnockStep(knockVelocity, Time.deltaTime, ref knockLeft);
+            }
+            else
+            {
+                Stroke();
+            }
 
             // Se suma al nado en vez de sustituirlo, para poder salir de entre el casco y el portal.
             isRepelled = Crew.Portals.TryRepel(transform.position + body.center, isRepelled, out var portalPush);
 
             // Techo: solo asoma la cabeza. Quien viene de una caída baja hasta ahí.
-            var step = (swimVelocity + portalPush) * Time.deltaTime;
+            var step = knockStep + (swimVelocity + portalPush) * Time.deltaTime;
             var toSurface = Water.FloatingFeet - transform.position.y;
             if (step.y > toSurface)
             {
@@ -261,13 +291,72 @@ namespace Submarine.Player
                 swimVelocity.y = 0f;
             }
 
-            step += FindHullPush(step);
+            var hullPush = FindHullPush(step);
+            step += hullPush;
 
             // Quieto no se llama: así la posición no cambia nada y no tiembla.
-            if (step != Vector3.zero)
+            if (step == Vector3.zero)
             {
-                body.Move(step);
+                return;
             }
+
+            if (MoveAndCheckKnock(body, step, knockStep, hullPush) && isKnocked)
+            {
+                knockLeft = 0f;
+            }
+        }
+
+        /// <summary>Lo que avanza el empujón en este fotograma, sin pasarse de lo que le queda.</summary>
+        /// <param name="left">Metros que quedan. Se descuenta el paso.</param>
+        public static Vector3 TakeKnockStep(Vector3 velocity, float deltaTime, ref float left)
+        {
+            var step = Vector3.ClampMagnitude(velocity * deltaTime, left);
+            left -= step.magnitude;
+            return step;
+        }
+
+        /// <summary>Mueve el cuerpo y dice si el empujón se corta aquí.</summary>
+        /// <param name="step">Todo lo que se mueve: empujón, nado y repulsiones.</param>
+        public static bool MoveAndCheckKnock(CharacterController body, Vector3 step, Vector3 knockStep, Vector3 hullPush)
+        {
+            var from = body.transform.position;
+            var contact = body.Move(step);
+            return hullPush != Vector3.zero || IsKnockStopped(knockStep, body.transform.position - from, contact);
+        }
+
+        /// <summary>Si algo ha parado un paso del empujón. El suelo no: quien recoge en el fondo ya lo toca, y resbala por él.</summary>
+        /// <param name="moved">Metros que ha avanzado de verdad.</param>
+        public static bool IsKnockStopped(Vector3 step, Vector3 moved, CollisionFlags contact)
+        {
+            if ((contact & CollisionFlags.Sides) != 0)
+            {
+                return true;
+            }
+
+            // El suelo se come la bajada, y en el primer paso además levanta a quien estaba hundido en él: solo cuenta el avance horizontal.
+            if ((contact & CollisionFlags.Below) != 0 && step.y < 0f)
+            {
+                step.y = 0f;
+            }
+
+            return Vector3.Dot(moved, step) <= MinKnockAdvance * step.sqrMagnitude;
+        }
+
+        void Stroke()
+        {
+            var move = moveAction.ReadValue<Vector2>();
+            var vertical = swimUpAction.ReadValue<float>() - descendAction.ReadValue<float>();
+            var direction = Vector3.ClampMagnitude(LookRotation * new Vector3(move.x, 0f, move.y) + Vector3.up * vertical, 1f);
+            swimVelocity = Vector3.MoveTowards(swimVelocity, direction * diver.SwimSpeed, diver.SwimAcceleration * Time.deltaTime);
+        }
+
+        /// <summary>Lo empuja sin control del nado hasta recorrer esos metros o chocar. Solo en el propietario.</summary>
+        /// <param name="direction">De longitud 1.</param>
+        public void Knock(Vector3 direction, float distance, float time)
+        {
+            swimVelocity = Vector3.zero;
+            knockVelocity = direction * (distance / time);
+            knockLeft = distance;
         }
 
         /// <param name="step">Se mide donde acabaría, para que nadar contra el casco no meta y saque.</param>
@@ -327,12 +416,28 @@ namespace Submarine.Player
             });
         }
 
+        /// <summary>
+        /// La posición que llega es la de antes de un traslado. Con mala red puede durar más que él:
+        /// a la cabina y a las bases solo se entra trasladado, así que en otro lado que la última válida tampoco cuenta.
+        /// </summary>
+        public static bool IsStale(Vector3 position, Vector3 lastValid, bool isArriving)
+        {
+            return isArriving || Vessel.IsInCabin(position) != Vessel.IsInCabin(lastValid)
+                || WorldInteriors.IsInside(position) != WorldInteriors.IsInside(lastValid);
+        }
+
         // Dibujo, desde Crew
 
         /// <summary>Coloca la cabeza y el cuerpo donde se ven: a bordo, dentro del casco.</summary>
         public void PlaceBody(Vessel vessel, bool isVisible)
         {
             visuals.SetActive(isVisible);
+
+            // La copia de la cabina está fuera del agua: a bordo también se apaga.
+            glow.enabled = IsAlive && Water.IsInWater(transform.position);
+
+            // De los vivos, el único que no se dibuja es aquel por cuyos ojos se mira. En una base quemaría las paredes.
+            farGlow.enabled = glow.enabled && !isVisible && !WorldInteriors.IsInside(transform.position);
 
             // La cámara de quien no está vivo no sigue a su avatar.
             if (!IsAlive)
@@ -449,6 +554,7 @@ namespace Submarine.Player
             // Encendido, el CharacterController impediría el cambio de posición.
             body.enabled = false;
             swimVelocity = Vector3.zero;
+            knockLeft = 0f;
             isRepelled = false;
             networkTransform.Teleport(position, rotation, transform.localScale);
         }

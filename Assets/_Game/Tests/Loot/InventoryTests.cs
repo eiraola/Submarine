@@ -10,6 +10,7 @@ namespace Submarine.Loot.Tests
         const int Small = 1;
         const int Medium = 2;
         const int Large = 3;
+        const int Treasure = LootSettings.Treasure;
 
         LootSettings settings;
 
@@ -26,6 +27,19 @@ namespace Submarine.Loot.Tests
             Assert.AreEqual(0, settings.Items[Small].Value);
             Assert.AreEqual(0, settings.Items[Medium].Value);
             Assert.AreEqual(0, settings.Items[Large].Value);
+            Assert.AreEqual(0, settings.Items[Treasure].Value, "Se vende ya convertido");
+        }
+
+        [Test]
+        public void TheTreasureWeighsTwentyAndIsWorthTenCogs()
+        {
+            Assert.AreEqual(1, settings.Items[Cog].Cogs);
+            Assert.AreEqual(0, settings.Items[Small].Cogs + settings.Items[Medium].Cogs + settings.Items[Large].Cogs);
+            Assert.AreEqual(10, settings.Items[Treasure].Cogs);
+            Assert.AreEqual(20, settings.Items[Treasure].Weight);
+            Assert.AreEqual(1, settings.Items[Treasure].StackSize);
+            Assert.AreEqual(0f, settings.Items[Treasure].OxygenShare);
+            Assert.AreEqual(13, Filled((Cog, 3), (Treasure, 1), (Small, 1)).CountCogs(settings));
         }
 
         [Test]
@@ -217,8 +231,52 @@ namespace Submarine.Loot.Tests
         [Test]
         public void TrunkTakesTwentyCogs()
         {
-            Assert.AreEqual(1, Trunk.RoomFor(19, settings));
-            Assert.AreEqual(0, Trunk.RoomFor(20, settings));
+            var inventory = Filled((Cog, 2));
+            Assert.IsTrue(Trunk.TryChoose(inventory, 19, settings, out _));
+            Assert.IsFalse(Trunk.TryChoose(inventory, 20, settings, out _));
+        }
+
+        // Como el bucle del jugador y el de los ausentes: hasta que no queda nada que quepa.
+        [TestCase(10, 0, 1, "T", TestName = "Diez huecos, un tesoro")]
+        [TestCase(9, 0, 1, "", TestName = "Nueve huecos, un tesoro")]
+        [TestCase(0, 0, 1, "", TestName = "Lleno, un tesoro")]
+        [TestCase(10, 3, 1, "T", TestName = "Diez huecos, tesoro y ruedas")]
+        [TestCase(12, 3, 1, "Trr", TestName = "Doce huecos, tesoro y ruedas")]
+        [TestCase(9, 3, 1, "rrr", TestName = "Nueve huecos, tesoro y ruedas")]
+        [TestCase(0, 3, 1, "", TestName = "Lleno, tesoro y ruedas")]
+        [TestCase(10, 12, 0, "rrrrrrrrrr", TestName = "Diez huecos, solo ruedas")]
+        [TestCase(9, 3, 0, "rrr", TestName = "Nueve huecos, solo ruedas")]
+        [TestCase(0, 3, 0, "", TestName = "Lleno, solo ruedas")]
+        [TestCase(20, 1, 2, "TT", TestName = "Vacío, dos tesoros")]
+        [TestCase(19, 0, 2, "T", TestName = "Diecinueve huecos, dos tesoros")]
+        public void TheTreasureIsStoredFirstAndTheLoopEnds(int room, int cogs, int treasures, string expected)
+        {
+            const int limit = 50;
+            var inventory = Filled((Cog, cogs), (Treasure, treasures), (Small, 1));
+            var owned = inventory.CountCogs(settings);
+            var trunk = settings.TrunkCapacity - room;
+            var stored = string.Empty;
+            while (Trunk.TryChoose(inventory, trunk, settings, out var item))
+            {
+                Assert.IsTrue(inventory.TryRemoveOne(item));
+                trunk += settings.Items[item].Cogs;
+                stored += item == Treasure ? "T" : "r";
+                Assert.Less(stored.Length, limit, "No termina");
+            }
+
+            Assert.AreEqual(expected, stored);
+            Assert.LessOrEqual(trunk, settings.TrunkCapacity);
+            Assert.AreEqual(owned + settings.TrunkCapacity - room, trunk + inventory.CountCogs(settings), "Ni se pierde ni se duplica");
+            Assert.AreEqual(1, inventory.CountOf(Small));
+        }
+
+        [Test]
+        public void ABodyMakesTheTreasureFall()
+        {
+            var inventory = Filled((Treasure, 1), (Cog, 5));
+            var excess = inventory.TakeExcess(12, settings);
+            Assert.AreEqual(1, excess.CountOf(Treasure));
+            Assert.AreEqual(5, inventory.CountOf(Cog));
         }
 
         Inventory Filled(params (int item, int count)[] stacks)

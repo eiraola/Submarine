@@ -63,5 +63,35 @@ namespace Submarine.Piloting.Tests
             var velocity = Quaternion.Euler(0f, 80f, 0f) * Vector3.forward * (50f / VesselSettings.KmhPerMetersPerSecond);
             Assert.AreEqual(2.41f, Vessel.SpeedAgainst(velocity, Vector3.back), 0.01f);
         }
+
+        [TestCase(15f, 0f, 0f, true)]
+        [TestCase(15.1f, 0f, 0f, false)]
+        [TestCase(15.4f, 0f, 0.5f, true, TestName = "El margen amplía la distancia")]
+        [TestCase(0f, 2f, 0f, true)]
+        [TestCase(0f, 2.1f, 0f, false)]
+        [TestCase(0f, 2.1f, 0.5f, false, TestName = "El margen no amplía la profundidad")]
+        public void IsNearTheDockByDistanceAndDepth(float distance, float depth, float margin, bool expected)
+        {
+            var settings = ScriptableObject.CreateInstance<VesselSettings>();
+            var isNear = Vessel.IsNearDock(new Vector3(distance, 0f, 0f), depth, margin, settings);
+            var isNearFromBelow = Vessel.IsNearDock(new Vector3(distance, -50f, 0f), depth, margin, settings);
+            Object.DestroyImmediate(settings);
+            Assert.AreEqual(expected, isNear);
+            Assert.AreEqual(expected, isNearFromBelow, "La altura no cuenta");
+        }
+
+        [TestCase(0f, 0f, 0f, 0f, 0f, true)]
+        [TestCase(0.2f, 0f, 0f, 0f, 0f, false)]
+        [TestCase(0f, 5f, 0f, 0f, 0f, false)]
+        [TestCase(0f, 0f, 1f, 0f, 0f, false, TestName = "Avanzando no está atracado")]
+        [TestCase(0f, 0f, 0f, 1f, 0f, false, TestName = "Girando no está atracado")]
+        [TestCase(0f, 0f, 0f, 0f, 1f, false, TestName = "Subiendo no está atracado")]
+        [TestCase(0f, 359.9f, 0f, 0f, 0f, true, TestName = "359,9 y 0 son casi el mismo rumbo")]
+        public void IsDockedOnlyInPlaceAndStopped(float distance, float headingOffset, float forward, float turn,
+            float vertical, bool expected)
+        {
+            var motion = new VesselMotion { Forward = forward, Turn = turn, Vertical = vertical };
+            Assert.AreEqual(expected, Vessel.IsDocked(new Vector3(distance, 0f, 0f), headingOffset, motion));
+        }
     }
 }

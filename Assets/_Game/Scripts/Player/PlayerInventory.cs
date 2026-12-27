@@ -29,8 +29,8 @@ namespace Submarine.Player
         /// <summary>Los objetos y el cuerpo.</summary>
         public int TotalWeight => items.Value.Weight(settings) + BodyWeight;
 
-        /// <summary>Por qué no se ha podido hacer algo. Solo en el propietario.</summary>
-        public event Action<ActionNotice> Refused;
+        /// <summary>Por qué no se ha podido hacer algo, o que se ha guardado un tesoro. Solo en el propietario.</summary>
+        public event Action<ActionNotice> Noticed;
 
         /// <summary>Lo que se le ha caído al coger un cuerpo. Solo en el propietario.</summary>
         public event Action<Inventory> CargoDropped;
@@ -76,7 +76,7 @@ namespace Submarine.Player
 
             if (avatar.Vitals.IsFull)
             {
-                Refused?.Invoke(ActionNotice.OxygenFull);
+                Noticed?.Invoke(ActionNotice.OxygenFull);
             }
             else
             {
@@ -145,7 +145,7 @@ namespace Submarine.Player
         }
 
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
-        void PickUpFailedRpc() => Refused?.Invoke(ActionNotice.AlreadyTaken);
+        void PickUpFailedRpc() => Noticed?.Invoke(ActionNotice.AlreadyTaken);
 
         /// <summary>Se carga el cuerpo a la espalda. Lo que ya no puede llevar cae a su alrededor.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
@@ -191,23 +191,31 @@ namespace Submarine.Player
             }
         }
 
-        /// <summary>Una rueda al baúl.</summary>
+        /// <summary>Un tesoro o una rueda al baúl: lo elige <see cref="Trunk"/>.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         public void DepositRpc()
         {
             var trunk = avatar.Crew.Trunk;
-            if (!avatar.IsAlive || !avatar.IsAboard || !trunk.HasRoom || !IsWithinReach(avatar.Crew.Vessel.ToCabin(trunk.Position)))
+            if (!avatar.IsAlive || !avatar.IsAboard || !IsWithinReach(avatar.Crew.Vessel.ToCabin(trunk.Position)))
             {
                 return;
             }
 
             var inventory = items.Value;
-            if (inventory.TryRemoveOne(LootSettings.Cog))
+            if (!trunk.TryDeposit(ref inventory, out var item))
             {
-                items.Value = inventory;
-                trunk.AddCog();
+                return;
+            }
+
+            items.Value = inventory;
+            if (item == LootSettings.Treasure)
+            {
+                TreasureStoredRpc();
             }
         }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        void TreasureStoredRpc() => Noticed?.Invoke(ActionNotice.TreasureStored);
 
         /// <summary>Solo en el anfitrión. Ve al jugador con retraso: de ahí el margen.</summary>
         public bool IsWithinReach(Vector3 target)

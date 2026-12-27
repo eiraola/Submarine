@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9de1443d0a843ac4dad3b7c08308dc5f, type: 3}
+  m_Name: SharkBehavior
+  m_EditorClassIdentifier: Submarine.Fauna::Submarine.Fauna.FishBehavior
+  groupSize: 1
+  spacing: 0
+  swayDistance: 0
+  swayTime: 6
+  radius: 2.7
+  nose: 2.48
+  minDepth: 30
+  hitDistance: 1.2
+  oxygenLoss: 60
+  knockDistance: 4
+  knockTime: 0.5
+  protectionTime: 3
+  branches:
+  - name: Marcharse
+    isInterruptible: 0
+    conditions:
+    - rid: 9150040681805775057
+    actions:
+    - rid: 9150040681805775058
+  - name: Atacar
+    isInterruptible: 0
+    conditions:
+    - rid: 9150040681805775059
+    actions:
+    - rid: 9150040681805775060
+    - rid: 9150040681805775061
+    - rid: 9150040681805775062
+    - rid: 9150040681805775063
+  - name: Patrullar
+    isInterruptible: 1
+    conditions: []
+    actions:
+    - rid: 9150040681805775064
+  references:
+    version: 2
+    RefIds:
+    - rid: 9150040681805775057
+      type: {class: ChargesSpent, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        count: 3
+    - rid: 9150040681805775058
+      type: {class: Leave, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 0
+        speed: 4
+        legDistance: 12
+    - rid: 9150040681805775059
+      type: {class: SeesSwimmer, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        distance: 25
+        angle: 120
+        noticeDistance: 6
+        time: 0.5
+    - rid: 9150040681805775060
+      type: {class: Approach, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 0
+        speed: 4
+        attackDistance: 12
+        minDistance: 9
+        radius: 1
+        loseDistance: 40
+        loseTime: 5
+        legDistance: 8
+        turnAngle: 5
+        renewTime: 0.4
+    - rid: 9150040681805775061
+      type: {class: Warn, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 4
+        time: 1.2
+    - rid: 9150040681805775062
+      type: {class: Charge, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 5
+        speed: 9
+        distance: 24
+        radius: 0.3
+    - rid: 9150040681805775063
+      type: {class: SwimAway, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 0
+        speed: 3
+        minTime: 8
+        calmDistance: 0
+        legDistance: 12
+        stopDistance: 20
+    - rid: 9150040681805775064
+      type: {class: PatrolNear, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 0
+        speed: 1.5
+        distance: 35
+        legTime: 10

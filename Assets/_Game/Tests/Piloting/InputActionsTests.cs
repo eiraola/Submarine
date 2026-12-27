@@ -10,6 +10,7 @@ namespace Submarine.Piloting.Tests
         [TestCase("Player/Descend", "<Keyboard>/leftCtrl")]
         [TestCase("Player/SwimUp", "<Keyboard>/space")]
         [TestCase("Player/Sweep", "<Keyboard>/f")]
+        [TestCase("Player/Dock", "<Keyboard>/f")]
         [TestCase("Player/WatchNext", "<Mouse>/leftButton")]
         [TestCase("Player/WatchPrevious", "<Mouse>/rightButton")]
         [TestCase("Player/EnergyAdd", "<Mouse>/leftButton")]

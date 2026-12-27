@@ -26,7 +26,7 @@ namespace Submarine.Piloting.Tests
         {
             AssertReachesMaximum(new VesselControls { Forward = 1f }, 50f / 3.6f, 50f / 3.6f / 2f);
             AssertReachesMaximum(new VesselControls { Turn = 1f }, 20f, 2f);
-            AssertReachesMaximum(new VesselControls { Vertical = 1f }, 3f, 3f);
+            AssertReachesMaximum(new VesselControls { Vertical = 1f }, 10f, 10f / 3.3f);
         }
 
         [Test]
@@ -52,10 +52,10 @@ namespace Submarine.Piloting.Tests
         [Test]
         public void ReleasingKeepsForwardAndTurnButStopsVertical()
         {
-            var motion = new VesselMotion { Forward = 8f, Turn = -5f, Vertical = -3f };
+            var motion = new VesselMotion { Forward = 8f, Turn = -5f, Vertical = -10f };
 
             motion = Run(motion, Released, 1.5f);
-            Assert.AreEqual(-1.5f, motion.Vertical, Tolerance);
+            Assert.AreEqual(-5.05f, motion.Vertical, Tolerance);
 
             motion = Run(motion, Released, 2f);
             Assert.AreEqual(8f, motion.Forward);
@@ -124,12 +124,12 @@ namespace Submarine.Piloting.Tests
             motion = Run(motion, opposite, 0.5f);
             Assert.AreEqual(3f, motion.Forward, Tolerance);
             Assert.AreEqual(5f, motion.Turn, Tolerance);
-            Assert.AreEqual(0.5f, motion.Vertical, Tolerance);
+            Assert.AreEqual(-0.65f, motion.Vertical, Tolerance);
 
             motion = Run(motion, opposite, 2.5f);
             Assert.AreEqual(-2f, motion.Forward, Tolerance);
             Assert.AreEqual(-20f, motion.Turn, Tolerance);
-            Assert.AreEqual(-2f, motion.Vertical, Tolerance);
+            Assert.AreEqual(-8.9f, motion.Vertical, Tolerance);
         }
 
         [Test]
@@ -286,6 +286,8 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual(2, asset.SpeedLevels.Count);
             AssertLevel(asset.SpeedLevels[0], 50f, 2f, 0);
             AssertLevel(asset.SpeedLevels[1], 70f, 2.8f, 1000);
+            Assert.AreEqual(settings.MaxVerticalSpeed, asset.MaxVerticalSpeed);
+            Assert.AreEqual(settings.VerticalAcceleration, asset.VerticalAcceleration);
         }
 
         static void AssertLevel(SpeedLevel level, float maxSpeedKmh, float acceleration, int price)

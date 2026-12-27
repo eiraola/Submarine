@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Submarine.Loot;
 using Submarine.Piloting;
+using Submarine.World;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -85,7 +86,7 @@ namespace Submarine.Player
                 interactAction = InputSystem.actions.FindAction("Player/Interact");
                 energyAddAction = InputSystem.actions.FindAction("Player/EnergyAdd");
                 energyRemoveAction = InputSystem.actions.FindAction("Player/EnergyRemove");
-                inventory.Refused += Warn;
+                inventory.Noticed += Warn;
                 avatar.Crew.Dive.NoticeReceived += OnDiveNotice;
             }
         }
@@ -99,7 +100,7 @@ namespace Submarine.Player
                 CancelHold();
                 EnergyPanel.ClearAim();
                 Repairs.ClearAim();
-                inventory.Refused -= Warn;
+                inventory.Noticed -= Warn;
                 avatar.Crew.Dive.NoticeReceived -= OnDiveNotice;
             }
         }
@@ -297,6 +298,12 @@ namespace Submarine.Player
                 aimed = isInWater ? Interaction.ClimbLadder : Interaction.DescendLadder;
             }
 
+            if (isInWater && Passages.TryFindBaseDoor(eyes, out var baseDoor)
+                && IsBestAim(eyes, baseDoor, settings.PassageRange, ref bestAim))
+            {
+                aimed = WorldInteriors.IsInside(feet) ? Interaction.LeaveBase : Interaction.EnterBase;
+            }
+
             if (!isInWater && IsBestAim(eyes, Store.Position, LootSettings.Reach, ref bestAim))
             {
                 aimed = IsDiveActive ? Interaction.StoreClosed : Interaction.OpenStore;
@@ -441,9 +448,7 @@ namespace Submarine.Player
         // En la copia de la cabina, igual que los ojos.
         Vector3 FindTrunk() => Vessel.ToCabin(Trunk.Position);
 
-        Interaction FindTrunkUse() => HasCogs() ? Interaction.Deposit : Interaction.TrunkInfo;
-
-        bool HasCogs() => inventory.Items.CountOf(LootSettings.Cog) > 0;
+        Interaction FindTrunkUse() => inventory.Items.CountCogs(LootSettings) > 0 ? Interaction.Deposit : Interaction.TrunkInfo;
 
         Interaction FindExit()
         {
@@ -504,6 +509,10 @@ namespace Submarine.Player
                 case Interaction.ClimbLadder:
                 case Interaction.DescendLadder:
                     Passages.LadderRpc();
+                    break;
+                case Interaction.EnterBase:
+                case Interaction.LeaveBase:
+                    Passages.BaseDoorRpc(isEntering: Interaction == Interaction.EnterBase);
                     break;
                 case Interaction.Sit:
                 case Interaction.SitAtRadar:
@@ -627,9 +636,9 @@ namespace Submarine.Player
 
         void StartDeposit()
         {
-            if (!Trunk.HasRoom)
+            if (!Trunk.TryChoose(inventory.Items, out _))
             {
-                Warn(ActionNotice.TrunkFull);
+                WarnNotDeposited();
                 return;
             }
 
@@ -640,24 +649,31 @@ namespace Submarine.Player
 
         async UniTask DepositAsync(CancellationToken token)
         {
-            while (true)
+            await WaitDepositAsync(token);
+            while (Trunk.TryChoose(inventory.Items, out _))
             {
-                await UniTask.Delay(TimeSpan.FromSeconds(LootSettings.DepositInterval), cancellationToken: token);
-                if (!HasCogs())
-                {
-                    break;
-                }
-
-                if (!Trunk.HasRoom)
-                {
-                    Warn(ActionNotice.TrunkFull);
-                    break;
-                }
-
                 inventory.DepositRpc();
+                await WaitDepositAsync(token);
             }
 
+            WarnNotDeposited();
             CancelHold();
+        }
+
+        UniTask WaitDepositAsync(CancellationToken token) =>
+            UniTask.Delay(TimeSpan.FromSeconds(LootSettings.DepositInterval), cancellationToken: token);
+
+        // Lo que sigue encima al terminar es porque no cabe.
+        void WarnNotDeposited()
+        {
+            if (inventory.Items.CountOf(LootSettings.Treasure) > 0)
+            {
+                Warn(ActionNotice.TreasureNeedsRoom);
+            }
+            else if (inventory.Items.CountOf(LootSettings.Cog) > 0)
+            {
+                Warn(ActionNotice.TrunkFull);
+            }
         }
 
         // En pausa la tecla cuenta como suelta.

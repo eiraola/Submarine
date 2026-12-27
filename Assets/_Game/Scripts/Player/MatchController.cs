@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Submarine.Loot;
 using Submarine.Piloting;
+using Submarine.World;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -13,9 +14,12 @@ namespace Submarine.Player
     /// </summary>
     public sealed class MatchController : NetworkBehaviour
     {
-        // Segundos sin más ruedas para dar por terminado un depósito. Llegan cada LootSettings.DepositInterval.
+        // Segundos sin guardar nada más para dar por terminado un depósito. Llegan cada LootSettings.DepositInterval.
         const float DepositSaveDelay = 0.5f;
         const float Never = float.PositiveInfinity;
+
+        // Segundos hasta el aviso de mapa nuevo: antes, el menú aún puede estar tapando la partida.
+        const float MapNoticeDelay = 3f;
 
         // Metros por encima del cuerpo que llevaba el muerto: en el mismo punto no se distinguirían.
         const float BodySpacing = 0.6f;
@@ -25,6 +29,7 @@ namespace Submarine.Player
         [SerializeField] Crew crew;
         [SerializeField] DiveController dive;
         [SerializeField] ReturnBeacon beacon;
+        [SerializeField] WorldMap map;
         [SerializeField] LootField loot;
         [SerializeField] Trunk trunk;
         [SerializeField] DiverSettings settings;
@@ -42,10 +47,16 @@ namespace Submarine.Player
         SaveData loaded;
         float saveTime = Never;
 
+        // Solo en el anfitrión. El mapa guardado ya no sale igual, o la partida es anterior a los mapas.
+        bool isMapReplaced;
+        readonly System.Random seeds = new System.Random();
+
         // En este equipo, en tiempo real. Quien entra después no ve la destrucción.
         float destructionStart = float.NegativeInfinity;
 
         public MatchInfo Info => info.Value;
+
+        public WorldMap Map => map;
 
         /// <summary>Lo que falta para dejar de esperar.</summary>
         public float SecondsLeft => Mathf.Max(0f, (float)(info.Value.Deadline - NetworkManager.ServerTime.Time));
@@ -80,32 +91,43 @@ namespace Submarine.Player
                 return;
             }
 
+            map.Publish();
+            if (loaded == null || isMapReplaced)
+            {
+                loot.Restore(map.CreateLoot());
+            }
+            else
+            {
+                loot.Restore(loaded.Loot);
+            }
+
             if (loaded != null)
             {
-                RestoreWorld();
+                RestoreCrew();
             }
 
             crew.Portals.Distribute();
+            if (isMapReplaced)
+            {
+                Invoke(nameof(AnnounceMapChange), MapNoticeDelay);
+            }
         }
 
-        void RestoreWorld()
+        void AnnounceMapChange() => crew.Notices.ShowHere(new CrewNotice { Kind = CrewNoticeKind.MapChanged });
+
+        void RestoreCrew()
         {
             crew.Store.SetMoney(loaded.Money);
             vessel.SetSpeedLevel(loaded.SpeedLevel);
             vessel.RestoreEnergy(loaded.Energy);
             trunk.SetCogs(loaded.Cogs);
-            loot.Restore(loaded.Loot);
-            if (!loaded.HasScrap)
-            {
-                loot.AddScrap();
-            }
-
             loaded = null;
         }
 
         public override void OnNetworkDespawn()
         {
             info.OnValueChanged -= OnInfoChanged;
+            CancelInvoke();
             if (IsServer)
             {
                 dive.DiveStarted -= OnDiveStarted;
@@ -270,7 +292,9 @@ namespace Submarine.Player
             vessel.SetSpeedLevel(1);
             vessel.ResetEnergy();
             trunk.SetCogs(0);
-            loot.ResetLoot();
+            map.Generate(PickSeed());
+            map.Publish();
+            loot.Restore(map.CreateLoot());
             crew.Portals.Distribute();
 
             // Tras una destrucción hay vivos, en cualquier sitio y con su carga: empiezan todos igual.
@@ -320,8 +344,12 @@ namespace Submarine.Player
             });
         }
 
-        // A media altura.
-        void DropItems(Vector3 feet, Inventory items) => loot.Drop(feet + Vector3.up * (Water.EyeHeight / 2f), items);
+        // A media altura. Dentro de una base puede no quedar nadie: sin las paredes de su sala, acabarían al otro lado.
+        void DropItems(Vector3 feet, Inventory items)
+        {
+            map.Interiors.ShowRoomsNear(feet);
+            loot.Drop(feet + Vector3.up * (Water.EyeHeight / 2f), items);
+        }
 
         // Sin inmersión. Quien estaba esperando para entrar no ha muerto: pasa enseguida.
         void ReviveDue()
@@ -423,7 +451,9 @@ namespace Submarine.Player
             {
                 saved.Position = passages.FindCabinPoint(clientId);
             }
-            else if (!Water.IsInWater(saved.Position) && crew.IsTaken(saved.Position, Passages.PlayerClearance))
+            // El muelle puede haber cambiado desde que se guardó.
+            else if (!Water.IsInWater(saved.Position)
+                && (saved.IsFromDisk || crew.IsTaken(saved.Position, Passages.PlayerClearance)))
             {
                 saved.Position = passages.FindDockPoint(clientId).position;
             }
@@ -487,6 +517,9 @@ namespace Submarine.Player
             crew.Hull.Restore();
             ReviveAll();
             crew.Bodies.Clear();
+
+            // Las ruedas de un ausente pueden soltarse lejos de todos: sin su capa, quedarían dentro de la roca.
+            map.Terrain.ShowAllLayers();
             foreach (var player in absent.Values)
             {
                 ReviveAbsent(player);
@@ -508,10 +541,10 @@ namespace Submarine.Player
             }
         }
 
-        // Las ruedas de quien no está vuelven a la tripulación. Las bombonas se quedan con él.
+        // Las ruedas y el tesoro de quien no está vuelven a la tripulación. Las bombonas se quedan con él.
         void ReturnCogs(PlayerState player)
         {
-            var before = player.Items.CountOf(LootSettings.Cog);
+            var before = player.Items.CountCogs(trunk.Settings);
             if (before == 0)
             {
                 return;
@@ -521,17 +554,17 @@ namespace Submarine.Player
             if (isInWater)
             {
                 DropItems(player.Position, player.Items.RemoveAll(LootSettings.Cog));
+                DropItems(player.Position, player.Items.RemoveAll(LootSettings.Treasure));
             }
             else
             {
-                // Las que no quepan siguen siendo suyas.
-                while (trunk.HasRoom && player.Items.TryRemoveOne(LootSettings.Cog))
+                // Lo que no quepa sigue siendo suyo.
+                while (trunk.TryDeposit(ref player.Items, out _))
                 {
-                    trunk.AddCog();
                 }
             }
 
-            var returned = before - player.Items.CountOf(LootSettings.Cog);
+            var returned = before - player.Items.CountCogs(trunk.Settings);
             if (returned > 0)
             {
                 crew.Notices.Announce(new CrewNotice
@@ -553,16 +586,29 @@ namespace Submarine.Player
             loaded = data;
             if (data == null)
             {
+                map.Generate(PickSeed());
                 return;
             }
 
+            map.Generate(data.MapSeed == 0 ? PickSeed() : data.MapSeed);
+            isMapReplaced = data.MapSeed == 0 || data.MapCheck != map.Check;
             foreach (var saved in data.Players)
             {
                 var player = saved.ToState();
                 ReviveAbsent(player);
+
+                // Donde estaba nadando puede haber ahora roca.
+                if (isMapReplaced && !player.IsAboard)
+                {
+                    player.Position = passages.FindDockPoint(0).position;
+                }
+
                 absent.Add(saved.Id, player);
             }
         }
+
+        // El 0 queda para las partidas sin mapa.
+        int PickSeed() => seeds.Next(1, int.MaxValue);
 
         // No se sabe cuándo se suelta la tecla: se guarda cuando dejan de llegar ruedas.
         void OnCogAdded()
@@ -592,7 +638,8 @@ namespace Submarine.Player
                 SpeedLevel = vessel.SpeedLevel,
                 Cogs = trunk.Cogs,
                 Loot = new List<LootEntry>(loot.Count),
-                HasScrap = true,
+                MapSeed = map.Plan.Seed,
+                MapCheck = map.Check,
                 Energy = vessel.CopyEnergy(),
                 Players = new List<SavedPlayer>(crew.Avatars.Count + absent.Count)
             };

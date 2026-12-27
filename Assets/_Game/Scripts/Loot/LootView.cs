@@ -9,24 +9,17 @@ namespace Submarine.Loot
         [SerializeField] Material normal;
         [SerializeField] Material highlighted;
 
-        /// <summary>El objeto que dibuja ahora. 0 si está guardado.</summary>
-        public ushort Id { get; private set; }
         public int Item { get; private set; }
 
         public void Show(LootEntry entry)
         {
-            Id = entry.Id;
             Item = entry.Stack.Item;
             transform.position = entry.Position;
             SetHighlighted(false);
             gameObject.SetActive(true);
         }
 
-        public void Hide()
-        {
-            Id = 0;
-            gameObject.SetActive(false);
-        }
+        public void Hide() => gameObject.SetActive(false);
 
         public void SetHighlighted(bool isHighlighted)
         {

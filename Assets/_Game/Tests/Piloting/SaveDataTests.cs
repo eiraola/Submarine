@@ -13,7 +13,7 @@ namespace Submarine.Piloting.Tests
     {
         const int SmallTank = 1;
 
-        // Tal como lo escribía F04: sin HasScrap.
+        // Tal como lo escribía F04.
         const string F04Json = "{\"Version\":1,\"SavedAtUtc\":639000000000000000,\"Money\":500,\"SpeedLevel\":2,\"Cogs\":3,"
             + "\"Loot\":[{\"Id\":4,\"Stack\":{\"Item\":0,\"Count\":1},\"Position\":{\"x\":10.0,\"y\":-249.65,\"z\":97.0}}],"
             + "\"Players\":[]}";
@@ -30,7 +30,7 @@ namespace Submarine.Piloting.Tests
             Invalid("nivel fuera de la tabla", data => data.SpeedLevel = 3),
             Invalid("sin lista de botín", data => data.Loot = null),
             Invalid("botín vacío", data => ChangeLoot(data, new ItemStack(LootSettings.Cog, 0), Vector3.zero)),
-            Invalid("botín desconocido", data => ChangeLoot(data, new ItemStack(4, 1), Vector3.zero)),
+            Invalid("botín desconocido", data => ChangeLoot(data, new ItemStack(5, 1), Vector3.zero)),
             Invalid("botín sin sitio", data => ChangeLoot(data, new ItemStack(LootSettings.Cog, 1), new Vector3(0f, float.NaN, 0f))),
             Invalid("sin lista de jugadores", data => data.Players = null),
             Invalid("jugador sin identificador", data => data.Players[0].Id = string.Empty),
@@ -42,7 +42,7 @@ namespace Submarine.Piloting.Tests
             Invalid("oxígeno no finito", data => data.Players[0].Oxygen = float.NaN),
             Invalid("sin inventario", data => data.Players[0].Items = null),
             Invalid("inventario de otro tamaño", data => data.Players[0].Items = new ItemStack[5]),
-            Invalid("objeto desconocido", data => data.Players[0].Items[2] = new ItemStack(4, 1))
+            Invalid("objeto desconocido", data => data.Players[0].Items[2] = new ItemStack(5, 1))
         };
 
         LootSettings loot;
@@ -67,7 +67,8 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual(original.SpeedLevel, copy.SpeedLevel);
             Assert.AreEqual(original.Cogs, copy.Cogs);
             CollectionAssert.AreEqual(original.Loot, copy.Loot);
-            Assert.IsTrue(copy.HasScrap);
+            Assert.AreEqual(original.MapSeed, copy.MapSeed);
+            Assert.AreEqual(original.MapCheck, copy.MapCheck);
             CollectionAssert.AreEqual(original.Energy, copy.Energy);
             Assert.AreEqual(original.Players.Count, copy.Players.Count);
             for (var i = 0; i < copy.Players.Count; i++)
@@ -87,12 +88,11 @@ namespace Submarine.Piloting.Tests
         }
 
         [Test]
-        public void AcceptsAnF04GameAndKnowsItHasNoScrap()
+        public void AcceptsAnF04Game()
         {
             var data = JsonUtility.FromJson<SaveData>(F04Json);
             Assert.IsTrue(data.IsValid(loot, vessel));
             Assert.AreEqual(1, data.Loot.Count);
-            Assert.IsFalse(data.HasScrap);
             Assert.IsFalse(HasEnergy(data));
         }
 
@@ -102,12 +102,11 @@ namespace Submarine.Piloting.Tests
             var data = JsonUtility.FromJson<SaveData>(F04Json.Replace("\"Money\"", "\"HasScrap\":true,\"Money\""));
 
             Assert.IsTrue(data.IsValid(loot, vessel));
-            Assert.IsTrue(data.HasScrap);
             Assert.IsFalse(HasEnergy(data));
         }
 
         [Test]
-        public void AcceptsAGameFromF07WithItsEnergy()
+        public void AcceptsAGameFromF07ToF09WithItsEnergyAndKnowsItHasNoMap()
         {
             var data = JsonUtility.FromJson<SaveData>(
                 F04Json.Replace("\"Money\"", "\"HasScrap\":true,\"Energy\":[10,4,1],\"Money\""));
@@ -115,6 +114,8 @@ namespace Submarine.Piloting.Tests
             Assert.IsTrue(data.IsValid(loot, vessel));
             CollectionAssert.AreEqual(new[] { 10, 4, 1 }, data.Energy);
             Assert.IsTrue(vessel.IsEnergyValid(data.Energy, data.SpeedLevel));
+            Assert.AreEqual(0, data.MapSeed);
+            Assert.AreEqual(0, data.MapCheck);
         }
 
         [Test]
@@ -220,7 +221,8 @@ namespace Submarine.Piloting.Tests
                     new LootEntry { Id = 4, Stack = new ItemStack(LootSettings.Cog, 1), Position = new Vector3(10f, -50f, 80f) },
                     new LootEntry { Id = 9, Stack = new ItemStack(SmallTank, 1), Position = new Vector3(12f, -51f, 82f) }
                 },
-                HasScrap = true,
+                MapSeed = 123456789,
+                MapCheck = -987654321,
                 Energy = new[] { 8, 7, 0 },
                 Players = new List<SavedPlayer> { SavedPlayer.From("ana", CreateState()), SavedPlayer.From("luis", dead) }
             };

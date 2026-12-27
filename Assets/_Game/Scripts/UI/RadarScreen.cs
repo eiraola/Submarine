@@ -39,7 +39,7 @@ namespace Submarine.UI
         [SerializeField] EnergyPanel energyPanel;
 
         Label status, energy;
-        VisualElement cone, ranges, beaconArrow, beaconHere;
+        VisualElement cone, ranges, beaconArrow, beaconHere, contactLayer;
 
         // Uno por objetivo, en el orden de RadarContact.Id, con el número que tiene escrito.
         VisualElement[] contacts;
@@ -51,7 +51,7 @@ namespace Submarine.UI
         // De 0 a 1. La energía con la que está dibujado el cono: su alcance y su apertura.
         float shownPower;
 
-        // En Start: necesita los objetivos, que Radar lee en Awake. La actualización se va con el documento.
+        // La actualización se va con el documento.
         void Start()
         {
             var root = document.rootVisualElement;
@@ -65,12 +65,18 @@ namespace Submarine.UI
             ranges = root.Q("radarRanges");
             ranges.generateVisualContent += DrawRanges;
             root.Q<Label>("radarRangeLegend").text = RadarScreenText.RangeLegend(radar.Settings.Range / RangeLines);
-            CreateContacts(root.Q("radarContacts"));
+            contactLayer = root.Q("radarContacts");
+            radar.TargetsChanged += CreateContacts;
+            CreateContacts();
             root.schedule.Execute(Refresh).Every(RefreshMs);
         }
 
-        void CreateContacts(VisualElement container)
+        void OnDestroy() => radar.TargetsChanged -= CreateContacts;
+
+        // Con cada mapa.
+        void CreateContacts()
         {
+            contactLayer.Clear();
             var targets = radar.Targets;
             contacts = new VisualElement[targets.Count];
             heights = new Label[targets.Count];
@@ -86,7 +92,7 @@ namespace Submarine.UI
                 var height = new Label { pickingMode = PickingMode.Ignore };
                 height.AddToClassList("radar-contact-height");
                 contact.Add(height);
-                container.Add(contact);
+                contactLayer.Add(contact);
 
                 contacts[i] = contact;
                 heights[i] = height;

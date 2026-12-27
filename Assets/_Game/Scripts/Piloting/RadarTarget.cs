@@ -2,15 +2,20 @@ using UnityEngine;
 
 namespace Submarine.Piloting
 {
-    /// <summary>Marca un punto del mundo que el radar detecta.</summary>
-    public sealed class RadarTarget : MonoBehaviour
+    /// <summary>Un punto del mundo que el radar detecta.</summary>
+    public readonly struct RadarTarget
     {
-        [SerializeField] RadarShape shape;
+        public readonly RadarShape Shape;
 
-        [Tooltip("Metros. La medida horizontal mayor: decide el tamaño en la pantalla.")]
-        [SerializeField, Min(0f)] float width;
+        /// <summary>Metros. La medida horizontal mayor: decide el tamaño en la pantalla.</summary>
+        public readonly float Width;
+        public readonly Vector3 Position;
 
-        public RadarShape Shape => shape;
-        public float Width => width;
+        public RadarTarget(RadarShape shape, float width, Vector3 position)
+        {
+            Shape = shape;
+            Width = width;
+            Position = position;
+        }
     }
 }

@@ -9,7 +9,8 @@ namespace Submarine.Player
         const float TouchMargin = 1f;
 
         /// <summary>
-        /// Hasta dos sitios al azar, uno de ellos siempre en la primera capa. Sin ninguno libre ahí, no sale ninguno.
+        /// Al azar, hasta dos sitios de la primera capa y, la mitad de las veces, uno de la segunda.
+        /// Sin ninguno libre en la primera, no sale ninguno.
         /// </summary>
         /// <param name="previous">Los del reparto anterior: no se repiten.</param>
         /// <param name="blocked">Los que no se pueden usar.</param>
@@ -18,7 +19,18 @@ namespace Submarine.Player
         {
             var candidates = ((1 << siteCount) - 1) & ~(previous | blocked);
             var first = PickOne(candidates & firstLayer, random);
-            return first == 0 ? (byte)0 : (byte)(first | PickOne(candidates & ~first, random));
+            if (first == 0)
+            {
+                return 0;
+            }
+
+            var chosen = first | PickOne(candidates & firstLayer & ~first, random);
+            if (random.Next(2) == 0)
+            {
+                chosen |= PickOne(candidates & ~firstLayer, random);
+            }
+
+            return (byte)chosen;
         }
 
         /// <returns>0 si no hay ninguno.</returns>

@@ -56,6 +56,12 @@ namespace Submarine.Piloting.Tests
         }
 
         [Test]
+        public void ThePilotNearTheDockSeesBothKeys()
+        {
+            Assert.AreEqual("F: embarcar · E: levantarse", DiveHudText.PilotDock);
+        }
+
+        [Test]
         public void ATakenSeatNamesItsOccupant()
         {
             Assert.AreEqual("Asiento ocupado por Ana", DiveHudText.SeatTaken("Ana"));

@@ -6,6 +6,9 @@ namespace Submarine.UI
     /// <summary>Textos y redondeos de la capa de inmersión, según Docs/UI.md.</summary>
     public static class DiveHudText
     {
+        /// <summary>Para quien pilota cerca del muelle.</summary>
+        public const string PilotDock = "F: embarcar · E: levantarse";
+
         // Evita que 50,00001 se lea como 51.
         const float RoundingTolerance = 0.001f;
 
@@ -56,6 +59,8 @@ namespace Submarine.UI
                 case Interaction.NoSpace: return "No hay espacio en el muelle para desembarcar.";
                 case Interaction.ExitToWater: return "E: salir al agua";
                 case Interaction.EnterFromWater: return "E: entrar en el submarino";
+                case Interaction.EnterBase: return "E: entrar en la base";
+                case Interaction.LeaveBase: return "E: salir de la base";
                 case Interaction.ClimbLadder: return "E: subir al muelle";
                 case Interaction.DescendLadder: return "E: bajar al agua";
                 case Interaction.Sit: return "E: sentarse a pilotar";

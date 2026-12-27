@@ -3,6 +3,7 @@ using Submarine.Loot;
 using Submarine.Player;
 using Submarine.UI;
 using UnityEditor;
+using UnityEngine;
 
 namespace Submarine.Piloting.Tests
 {
@@ -27,6 +28,15 @@ namespace Submarine.Piloting.Tests
         public void OxygenRoundsUp(float value, int expected)
         {
             Assert.AreEqual(expected, ExpeditionHudText.RoundUp(value));
+        }
+
+        [TestCase(40f, 0f, 1500f, 0f, true, TestName = "Entrar en una base")]
+        [TestCase(1500f, 0f, 40f, 0f, true, TestName = "Salir de una base")]
+        [TestCase(1500f, 0f, 1500f, 5f, false, TestName = "De un observado a otro, dentro de las bases")]
+        [TestCase(40f, 0f, 40f, 200f, false, TestName = "Un salto fuera de las bases")]
+        public void FadesWhenTheViewCrossesABaseDoor(float fromX, float fromZ, float toX, float toZ, bool expected)
+        {
+            Assert.AreEqual(expected, ExpeditionHud.NeedsBaseFade(new Vector3(fromX, -300f, fromZ), new Vector3(toX, -300f, toZ)));
         }
 
         [Test]
@@ -54,8 +64,8 @@ namespace Submarine.Piloting.Tests
         {
             Assert.AreEqual("Mantén E: recoger Rueda dentada", ExpeditionHudText.PickUp("Rueda dentada", false));
             Assert.AreEqual("Recogiendo Rueda dentada", ExpeditionHudText.PickUp("Rueda dentada", true));
-            Assert.AreEqual("Mantén E: guardar ruedas · Baúl: 5 de 20", ExpeditionHudText.Deposit(5, 20, false));
-            Assert.AreEqual("Guardando ruedas · Baúl: 6 de 20", ExpeditionHudText.Deposit(6, 20, true));
+            Assert.AreEqual("Mantén E: guardar botín · Baúl: 5 de 20", ExpeditionHudText.Deposit(5, 20, false));
+            Assert.AreEqual("Guardando botín · Baúl: 6 de 20", ExpeditionHudText.Deposit(6, 20, true));
             Assert.AreEqual("Baúl: 5 de 20", ExpeditionHudText.Trunk(5, 20));
         }
 
@@ -68,7 +78,7 @@ namespace Submarine.Piloting.Tests
         [TestCase(ActionNotice.ExitBlocked, "Salida bloqueada")]
         public void NoticeExplainsTheReason(ActionNotice notice, string expected)
         {
-            Assert.AreEqual(expected, ExpeditionHudText.Notice(notice, 45, 50));
+            Assert.AreEqual(expected, ExpeditionHudText.Notice(notice, 45, 50, 10));
         }
 
         [TestCase(LifeState.Dead, true, "Volverás cuando el submarino llegue al muelle")]
@@ -150,12 +160,23 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual("Bombona pequeña", settings.Items[1].Name);
             Assert.AreEqual("Bombona mediana", settings.Items[2].Name);
             Assert.AreEqual("Bombona grande", settings.Items[3].Name);
+            Assert.AreEqual($"Tesoro (vale {settings.Items[LootSettings.Treasure].Cogs} ruedas)", settings.Items[LootSettings.Treasure].Name);
 
             Assert.AreEqual("Se te ha caído: 1 rueda", ExpeditionHudText.CargoDropped(Dropped((0, 1))));
             Assert.AreEqual("Se te han caído: 8 ruedas, 1 bombona grande",
                 ExpeditionHudText.CargoDropped(Dropped((3, 1), (0, 5), (0, 3))));
             Assert.AreEqual("Se te han caído: 1 bombona mediana, 2 bombonas pequeñas",
                 ExpeditionHudText.CargoDropped(Dropped((1, 1), (2, 1), (1, 1))));
+            Assert.AreEqual("Se te ha caído: 1 tesoro", ExpeditionHudText.CargoDropped(Dropped((4, 1))));
+            Assert.AreEqual("Se te han caído: 1 tesoro, 3 ruedas", ExpeditionHudText.CargoDropped(Dropped((0, 3), (4, 1))));
+        }
+
+        [Test]
+        public void TheTreasureTellsWhatItIsWorthAndWhatItNeeds()
+        {
+            Assert.AreEqual("El tesoro necesita 10 de espacio en el baúl",
+                ExpeditionHudText.Notice(ActionNotice.TreasureNeedsRoom, 20, 50, 10));
+            Assert.AreEqual("Tesoro guardado: +10 ruedas", ExpeditionHudText.Notice(ActionNotice.TreasureStored, 20, 50, 10));
         }
 
         static Inventory Dropped(params (int item, int count)[] stacks)

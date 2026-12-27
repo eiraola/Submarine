@@ -1,20 +1,22 @@
 using Submarine.Loot;
 using Submarine.Piloting;
+using Submarine.World;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace Submarine.Player
 {
     /// <summary>
-    /// Portales en sitios fijos: cuáles hay en esta inmersión y qué toca su esfera. Los reparte el anfitrión, con <see cref="PortalRules"/>.
+    /// Portales en los sitios del mapa: cuáles hay en esta inmersión y qué toca su esfera. Los reparte el anfitrión, con <see cref="PortalRules"/>.
     /// </summary>
     public sealed class Portals : NetworkBehaviour
     {
         [SerializeField] Vessel vessel;
         [SerializeField] LootField loot;
+        [SerializeField] WorldMap map;
         [SerializeField] DiverSettings settings;
 
-        [Tooltip("Hasta ocho, desactivados en la escena. La escala es el diámetro de la esfera, en metros.")]
+        [Tooltip("Hasta ocho, desactivados en la escena, tantos como da el mapa. La escala es el diámetro de la esfera, en metros.")]
         [SerializeField] Transform[] sites;
 
         [Tooltip("Metros. Con un objeto suelto más cerca del centro, ese sitio no se usa.")]
@@ -23,6 +25,27 @@ namespace Submarine.Player
         // Un bit por sitio.
         readonly NetworkVariable<byte> active = new NetworkVariable<byte>();
         readonly System.Random random = new System.Random();
+
+        void Awake() => map.Changed += MoveSites;
+
+        public override void OnDestroy()
+        {
+            map.Changed -= MoveSites;
+            base.OnDestroy();
+        }
+
+        // Los de una capa y después los de la siguiente.
+        void MoveSites()
+        {
+            var site = 0;
+            foreach (var layer in map.Plan.Layers)
+            {
+                foreach (var portal in layer.Portals)
+                {
+                    sites[site++].position = new Vector3(portal.X, (float)portal.Height, portal.Z);
+                }
+            }
+        }
 
         public override void OnNetworkSpawn()
         {

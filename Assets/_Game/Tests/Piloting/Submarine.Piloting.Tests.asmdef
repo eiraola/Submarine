@@ -2,6 +2,7 @@
     "name": "Submarine.Piloting.Tests",
     "rootNamespace": "Submarine.Piloting.Tests",
     "references": [
+        "Submarine.Fauna",
         "Submarine.Loot",
         "Submarine.Piloting",
         "Submarine.Player",

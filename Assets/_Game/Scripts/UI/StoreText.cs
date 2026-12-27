@@ -59,6 +59,7 @@ namespace Submarine.UI
                     return $"No se ha llegado a tiempo: {notice.PlayerName} volverá en el muelle";
                 case CrewNoticeKind.Revived: return $"{notice.PlayerName} ha reanimado a {notice.OtherName}";
                 case CrewNoticeKind.Fault: return RepairText.FaultOpened(notice.FaultLevel, notice.Amount);
+                case CrewNoticeKind.MapChanged: return "El Foso ha cambiado. Conserváis el dinero, la mejora y la carga";
                 default: return string.Empty;
             }
         }
