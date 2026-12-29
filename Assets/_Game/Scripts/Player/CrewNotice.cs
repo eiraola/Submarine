@@ -26,7 +26,10 @@ namespace Submarine.Player
         Fault,
 
         /// <summary>El mapa de la partida guardada ya no es el mismo. Solo en el anfitrión.</summary>
-        MapChanged
+        MapChanged,
+
+        /// <summary>La presión ha golpeado el casco. Para todos, también en el agua.</summary>
+        Pressure
     }
 
     /// <summary>Aviso para toda la tripulación. Cada tipo usa solo los campos que necesita.</summary>
@@ -42,11 +45,15 @@ namespace Submarine.Player
         /// <summary>Dinero cobrado o pagado, o energía que quita la avería.</summary>
         public int Amount;
 
-        /// <summary>El comprado.</summary>
-        public int SpeedLevel;
+        /// <summary>Lo comprado, y su nivel.</summary>
+        public Upgrade Upgrade;
+        public int Level;
 
         /// <summary>De 1 a 3.</summary>
         public int FaultLevel;
+
+        /// <summary>Vida que ha perdido el casco.</summary>
+        public float HullLoss;
 
         /// <summary>Metros a los que ha muerto.</summary>
         public float Depth;

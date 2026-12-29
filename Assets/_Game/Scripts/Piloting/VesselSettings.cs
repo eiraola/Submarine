@@ -41,6 +41,20 @@ namespace Submarine.Piloting
         [Tooltip("Metros: ancho, alto y largo.")]
         [SerializeField] Vector3 hullSize = new Vector3(4f, 4f, 12f);
 
+        [Tooltip("Z de popa (X) y de proa (Y) de cada sala, en metros y en el orden de Room. El tabique va entre una y la siguiente.")]
+        [SerializeField] Vector2[] rooms =
+        {
+            new Vector2(-0.9f, 4.9f),
+            new Vector2(-6.9f, -1.1f),
+            new Vector2(-10.9f, -7.1f),
+            new Vector2(-14.9f, -11.1f),
+            new Vector2(-20.9f, -15.1f),
+            new Vector2(-24.9f, -21.1f)
+        };
+
+        [Tooltip("Volumen de todas las salas con sus paredes, en el espacio del casco. Por popa sale de la caja de choque.")]
+        [SerializeField] Bounds interior = new Bounds(new Vector3(0f, 0.75f, -9.55f), new Vector3(5.2f, 4.5f, 31.3f));
+
         [Header("Inmersión")]
         [Tooltip("Metros. La inmersión empieza a esta profundidad y reúne a quien esté a ella o más arriba.")]
         [SerializeField, Min(0f)] float diveStartDepth = 10f;
@@ -67,6 +81,30 @@ namespace Submarine.Piloting
         [Tooltip("Metros que el anfitrión añade a los límites del jugador, porque ve su posición con retraso.")]
         [SerializeField, Min(0f)] float latencyMargin = 0.5f;
 
+        [Header("Profundidad y estaciones")]
+        [Tooltip("El primero es el nivel 1, con el que se empieza.")]
+        [SerializeField] DepthLevel[] depthLevels =
+        {
+            new DepthLevel(500f, 0),
+            new DepthLevel(1000f, 1000)
+        };
+
+        [Tooltip("En el orden de Station.")]
+        [SerializeField] int[] stationPrices = { 500, 500, 500 };
+
+        [Header("Periscopio")]
+        [Tooltip("Metros. Distancia máxima de los ojos al periscopio para usarlo.")]
+        [SerializeField, Min(0f)] float periscopeRange = 2.5f;
+
+        [Tooltip("Metros, en el espacio del casco y con la vista superior. La inferior, con la altura al revés. Dentro de la caja de choque: ahí nunca hay roca.")]
+        [SerializeField] Vector3 periscopeEye = new Vector3(0f, 1.9f, 2.9f);
+
+        [Tooltip("Grados que se inclina la vista hacia fuera del casco: arriba en la superior y abajo en la inferior.")]
+        [SerializeField, Range(0f, 85f)] float periscopeOuterPitch = 80f;
+
+        [Tooltip("Grados que se inclina hacia el casco.")]
+        [SerializeField, Range(0f, 85f)] float periscopeInnerPitch = 20f;
+
         [Header("Energía")]
         [Tooltip("Unidades a repartir entre todos los sistemas.")]
         [SerializeField, Min(0)] int maxEnergy = 15;
@@ -82,6 +120,12 @@ namespace Submarine.Piloting
         /// <summary>La posición 0 es el nivel 1.</summary>
         public IReadOnlyList<SpeedLevel> SpeedLevels => speedLevels;
 
+        /// <summary>La posición 0 es el nivel 1.</summary>
+        public IReadOnlyList<DepthLevel> DepthLevels => depthLevels;
+
+        /// <summary>En el orden de <see cref="Station"/>.</summary>
+        public IReadOnlyList<int> StationPrices => stationPrices;
+
         /// <summary>m/s.</summary>
         public float StopSpeed => stopSpeedKmh / KmhPerMetersPerSecond;
         public float MaxTurnSpeed => maxTurnSpeed;
@@ -90,6 +134,7 @@ namespace Submarine.Piloting
         public float MaxVerticalSpeed => maxVerticalSpeed;
         public float VerticalAcceleration => verticalAcceleration;
         public Vector3 HullSize => hullSize;
+        public Bounds Interior => interior;
         public float DiveStartDepth => diveStartDepth;
         public float DockRange => dockRange;
         public float DockAssistRange => dockAssistRange;
@@ -98,10 +143,40 @@ namespace Submarine.Piloting
         public float SecondLayerDepth => secondLayerDepth;
         public float InteractRange => interactRange;
         public float LatencyMargin => latencyMargin;
+        public float PeriscopeRange => periscopeRange;
         public int MaxEnergy => maxEnergy;
 
         /// <summary>En el orden de <see cref="EnergySystem"/>.</summary>
         public IReadOnlyList<EnergySystemData> EnergySystems => energySystems;
+
+        /// <summary>La sala de esta Z del casco, que es también la de la copia de la cabina. El límite es el centro del tabique.</summary>
+        public Room RoomAt(float z)
+        {
+            for (var i = 0; i < rooms.Length - 1; i++)
+            {
+                if (z > (rooms[i].x + rooms[i + 1].y) / 2f)
+                {
+                    return (Room)i;
+                }
+            }
+
+            return (Room)(rooms.Length - 1);
+        }
+
+        /// <summary>Z de popa (X) y de proa (Y).</summary>
+        public Vector2 RangeOf(Room room) => rooms[(int)room];
+
+        /// <summary>Desde dónde se mira por el periscopio, en el espacio del casco.</summary>
+        public Vector3 PeriscopeEye(bool isBelow)
+        {
+            return isBelow ? new Vector3(periscopeEye.x, -periscopeEye.y, periscopeEye.z) : periscopeEye;
+        }
+
+        /// <summary>Grados mínimos (X) y máximos (Y). Los positivos miran hacia abajo.</summary>
+        public Vector2 PeriscopePitch(bool isBelow)
+        {
+            return isBelow ? new Vector2(-periscopeInnerPitch, periscopeOuterPitch) : new Vector2(-periscopeOuterPitch, periscopeInnerPitch);
+        }
 
         /// <summary>Unidades para el 100 %, que son también su tope. Solo la del movimiento cambia con el nivel.</summary>
         /// <param name="speedLevel">Desde 1.</param>

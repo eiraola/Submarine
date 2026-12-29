@@ -6,6 +6,9 @@ namespace Submarine.Player
         Done,
         TrunkEmpty,
         AlreadyBought,
+
+        /// <summary>Otro ha gastado antes.</summary>
+        NoMoney,
         Closed
     }
 }

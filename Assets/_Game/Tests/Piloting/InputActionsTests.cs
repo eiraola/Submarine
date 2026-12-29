@@ -21,6 +21,12 @@ namespace Submarine.Piloting.Tests
         [TestCase("Player/Slot4", "<Keyboard>/4")]
         [TestCase("Player/Slot5", "<Keyboard>/5")]
         [TestCase("Player/Slot6", "<Keyboard>/6")]
+        [TestCase("Player/Slot7", "<Keyboard>/7")]
+        [TestCase("Player/Slot8", "<Keyboard>/8")]
+        [TestCase("Player/Slot9", "<Keyboard>/9")]
+        [TestCase("Player/Slot10", "<Keyboard>/0")]
+        [TestCase("Player/PeriscopeSide", "<Keyboard>/f")]
+        [TestCase("Player/Attack", "<Mouse>/leftButton")]
         public void ActsOnPressWithItsKey(string actionName, string expectedPath)
         {
             var action = InputSystem.actions.FindAction(actionName, throwIfNotFound: true);
@@ -28,6 +34,15 @@ namespace Submarine.Piloting.Tests
             // Una interacción como Hold retrasaría la respuesta a la tecla.
             Assert.IsEmpty(action.interactions);
             Assert.GreaterOrEqual(action.GetBindingIndex(path: expectedPath), 0);
+        }
+
+        [Test]
+        public void TheHarpoonOnlyShootsWithTheLeftClick()
+        {
+            var bindings = InputSystem.actions.FindAction("Player/Attack", throwIfNotFound: true).bindings;
+
+            Assert.AreEqual(1, bindings.Count);
+            Assert.AreEqual("<Mouse>/leftButton", bindings[0].path);
         }
     }
 }

@@ -1,18 +1,20 @@
 using System;
 using Submarine.Loot;
+using Submarine.Piloting;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace Submarine.Player
 {
     /// <summary>
-    /// La tienda del muelle: dinero común, venta de las ruedas del baúl y mejora de velocidad. Decide el anfitrión,
+    /// La tienda del muelle: dinero común, venta de las ruedas del baúl y todas las compras, también las del traje. Decide el anfitrión,
     /// que resuelve cada petición entera en una llamada: dos a la vez no se mezclan.
     /// </summary>
     public sealed class Store : NetworkBehaviour
     {
         [SerializeField] Crew crew;
         [SerializeField] LootSettings settings;
+        [SerializeField] DiverSettings diver;
 
         [Tooltip("Punto del mostrador al que se apunta.")]
         [SerializeField] Transform counter;
@@ -31,6 +33,66 @@ namespace Submarine.Player
         /// <summary>Solo en el anfitrión.</summary>
         public void SetMoney(int amount) => money.Value = amount;
 
+        // Qué se vende
+
+        /// <summary>Falso para un valor que no existe, que solo llega desde un cliente manipulado.</summary>
+        public static bool IsOnSale(Upgrade upgrade) => upgrade <= Upgrade.HarpoonSpeed;
+
+        /// <summary>El nivel actual, desde 1. En una estación, 1 si está comprada y 0 si no.</summary>
+        /// <param name="customer">De quién es el traje.</param>
+        public int LevelOf(Upgrade upgrade, PlayerAvatar customer)
+        {
+            switch (upgrade)
+            {
+                case Upgrade.Depth: return crew.Vessel.DepthLevel;
+                case Upgrade.Speed: return crew.Vessel.SpeedLevel;
+                case Upgrade.SuitStation:
+                case Upgrade.Kitchen:
+                case Upgrade.Periscope: return crew.Vessel.HasStation(StationOf(upgrade)) ? 1 : 0;
+                default: return customer.Suit.Levels.LevelOf(upgrade);
+            }
+        }
+
+        /// <summary>Lo que cuesta pasar a este nivel desde el anterior. Null si no existe.</summary>
+        public int? PriceOf(Upgrade upgrade, int level)
+        {
+            var vessel = crew.Vessel.Settings;
+            switch (upgrade)
+            {
+                case Upgrade.Depth: return level <= vessel.DepthLevels.Count ? vessel.DepthLevels[level - 1].Price : null;
+                case Upgrade.Speed: return level <= vessel.SpeedLevels.Count ? vessel.SpeedLevels[level - 1].Price : null;
+                case Upgrade.SuitStation:
+                case Upgrade.Kitchen:
+                case Upgrade.Periscope: return level == 1 ? vessel.StationPrices[(int)StationOf(upgrade)] : null;
+                default: return level <= SuitLevels.MaxLevel ? diver.SuitPrices[level - 2] : null;
+            }
+        }
+
+        void Apply(Upgrade upgrade, int level, PlayerAvatar customer)
+        {
+            switch (upgrade)
+            {
+                case Upgrade.Depth:
+                    crew.Vessel.SetDepthLevel(level);
+                    break;
+                case Upgrade.Speed:
+                    crew.Vessel.SetSpeedLevel(level);
+                    break;
+                case Upgrade.SuitStation:
+                case Upgrade.Kitchen:
+                case Upgrade.Periscope:
+                    crew.Vessel.AddStation(StationOf(upgrade));
+                    break;
+                default:
+                    customer.Suit.Set(upgrade, level);
+                    break;
+            }
+        }
+
+        static Station StationOf(Upgrade upgrade) => (Station)(upgrade - Upgrade.SuitStation);
+
+        // Peticiones
+
         /// <summary>Vende todas las ruedas del baúl.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void SellRpc(RpcParams rpcParams = default)
@@ -41,15 +103,15 @@ namespace Submarine.Player
 
         /// <param name="level">El que vio el jugador: así dos compras a la vez no se cobran dos veces.</param>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        public void BuySpeedRpc(int level, RpcParams rpcParams = default)
+        public void BuyRpc(Upgrade upgrade, int level, RpcParams rpcParams = default)
         {
             var clientId = rpcParams.Receive.SenderClientId;
-            Answer(clientId, BuySpeed(clientId, level));
+            Answer(clientId, Buy(clientId, upgrade, level));
         }
 
         StoreAnswer Sell(ulong clientId)
         {
-            if (!TryFindCustomer(clientId, out var customer))
+            if (!TryFindCustomer(clientId, isForSuit: false, out var customer))
             {
                 return StoreAnswer.Closed;
             }
@@ -73,47 +135,52 @@ namespace Submarine.Player
             return StoreAnswer.Done;
         }
 
-        StoreAnswer BuySpeed(ulong clientId, int level)
+        StoreAnswer Buy(ulong clientId, Upgrade upgrade, int level)
         {
-            if (!TryFindCustomer(clientId, out var customer))
+            if (!IsOnSale(upgrade) || !TryFindCustomer(clientId, SuitLevels.IsLine(upgrade), out var customer))
             {
                 return StoreAnswer.Closed;
             }
 
-            var vessel = crew.Vessel;
-            if (level <= vessel.SpeedLevel)
+            var current = LevelOf(upgrade, customer);
+            if (level <= current)
             {
                 return StoreAnswer.AlreadyBought;
             }
 
-            // La interfaz ya impide estos casos: solo llegan desde un cliente manipulado.
-            var levels = vessel.Settings.SpeedLevels;
-            if (level != vessel.SpeedLevel + 1 || level > levels.Count || money.Value < levels[level - 1].Price)
+            // Igual: la interfaz solo ofrece el siguiente.
+            if (level != current + 1 || !(PriceOf(upgrade, level) is int price))
             {
                 return StoreAnswer.Closed;
             }
 
-            var price = levels[level - 1].Price;
+            if (money.Value < price)
+            {
+                return StoreAnswer.NoMoney;
+            }
+
             money.Value -= price;
-            vessel.SetSpeedLevel(level);
+            Apply(upgrade, level, customer);
             FinishTrade(new CrewNotice
             {
                 Kind = CrewNoticeKind.Bought,
                 PlayerName = customer.PlayerName,
                 Amount = price,
-                SpeedLevel = level
+                Upgrade = upgrade,
+                Level = level
             });
             return StoreAnswer.Done;
         }
 
-        // Quien va a bordo está en la copia de la cabina, muy lejos del mostrador: nunca llega.
-        bool TryFindCustomer(ulong clientId, out PlayerAvatar customer)
+        // La copia de la cabina está muy lejos del muelle: desde a bordo no se llega al mostrador, ni desde el muelle a los trajes.
+        bool TryFindCustomer(ulong clientId, bool isForSuit, out PlayerAvatar customer)
         {
             customer = crew.FindAvatar(clientId);
             return customer != null
                 && customer.IsAlive
                 && !crew.Dive.IsDiveActive
-                && customer.Inventory.IsWithinReach(Position);
+                && (!isForSuit || crew.Vessel.HasStation(Station.Suits))
+                && customer.Inventory.IsWithinReach(isForSuit ? crew.Vessel.PointOf(Station.Suits) : Position);
         }
 
         void FinishTrade(CrewNotice notice)

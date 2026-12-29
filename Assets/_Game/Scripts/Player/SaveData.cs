@@ -22,6 +22,12 @@ namespace Submarine.Player
         /// <summary>Desde 1.</summary>
         public int SpeedLevel;
 
+        /// <summary>Desde 1. 0 en las partidas anteriores a F11: es el nivel 1.</summary>
+        public int DepthLevel;
+
+        /// <summary>Un bit por <see cref="Station"/>.</summary>
+        public byte Stations;
+
         /// <summary>Las del baúl.</summary>
         public int Cogs;
 
@@ -48,6 +54,8 @@ namespace Submarine.Player
                 && Money >= 0
                 && Cogs >= 0
                 && SpeedLevel >= 1 && SpeedLevel <= vessel.SpeedLevels.Count
+                && DepthLevel >= 0 && DepthLevel <= vessel.DepthLevels.Count
+                && Stations >> vessel.StationPrices.Count == 0
                 && IsLootValid(loot)
                 && ArePlayersValid(loot);
         }
@@ -102,8 +110,9 @@ namespace Submarine.Player
         public Quaternion Rotation;
         public float Oxygen;
 
-        /// <summary>Uno por espacio, también los vacíos.</summary>
+        /// <summary>Uno por espacio, también los vacíos. Seis en las partidas anteriores a F11.</summary>
         public ItemStack[] Items;
+        public SuitLevels Suit;
 
         public static SavedPlayer From(string id, PlayerState state)
         {
@@ -121,7 +130,8 @@ namespace Submarine.Player
                 Position = state.Position,
                 Rotation = state.Rotation,
                 Oxygen = state.Oxygen,
-                Items = items
+                Items = items,
+                Suit = state.Suit
             };
         }
 
@@ -136,6 +146,7 @@ namespace Submarine.Player
                 Rotation = Rotation,
                 Oxygen = Oxygen,
                 Items = new Inventory(Items),
+                Suit = Suit,
                 IsFromDisk = true
             };
         }
@@ -148,12 +159,13 @@ namespace Submarine.Player
                 && SaveData.IsFinite(Position)
                 && float.IsFinite(rotationSize) && rotationSize > 0f
                 && float.IsFinite(Oxygen) && Oxygen >= 0f
+                && Suit.IsValid()
                 && AreItemsValid(settings);
         }
 
         bool AreItemsValid(LootSettings settings)
         {
-            if (Items == null || Items.Length != Inventory.SlotCount)
+            if (Items == null || Items.Length > Inventory.SlotCount)
             {
                 return false;
             }

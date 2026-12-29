@@ -125,7 +125,6 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual("Llevas a Ana: 38", ExpeditionHudText.BodyWeight("Ana", 38));
             Assert.AreEqual("Mantén E: reanimar a Ana", ExpeditionHudText.Revive("Ana", false));
             Assert.AreEqual("Reanimando a Ana", ExpeditionHudText.Revive("Ana", true));
-            Assert.AreEqual("Ana está sin conexión", ExpeditionHudText.BodyOffline("Ana"));
             Assert.AreEqual("Desfibrilador en uso", DiveHudText.Prompt(Interaction.DefibrillatorInUse));
         }
 
@@ -168,6 +167,12 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual("Se te han caído: 1 bombona mediana, 2 bombonas pequeñas",
                 ExpeditionHudText.CargoDropped(Dropped((1, 1), (2, 1), (1, 1))));
             Assert.AreEqual("Se te ha caído: 1 tesoro", ExpeditionHudText.CargoDropped(Dropped((4, 1))));
+            Assert.AreEqual("Se te han caído: 2 atunes, 1 alga, 3 conchas",
+                ExpeditionHudText.CargoDropped(Dropped((5, 2), (LootSettings.Seaweed, 1), (LootSettings.Shell, 3))));
+            Assert.AreEqual("Se te han caído: 1 cebo de 30 s, 1 cebo de 75 s, 1 cebo de 3 min",
+                ExpeditionHudText.CargoDropped(Dropped((8, 1), (9, 1), (10, 1))));
+            Assert.AreEqual("Se te han caído: 1 plato de resistencia, 2 platos de nado de 30 s, 1 plato de nado de 90 s",
+                ExpeditionHudText.CargoDropped(Dropped((11, 1), (12, 2), (13, 1))));
             Assert.AreEqual("Se te han caído: 1 tesoro, 3 ruedas", ExpeditionHudText.CargoDropped(Dropped((0, 3), (4, 1))));
         }
 

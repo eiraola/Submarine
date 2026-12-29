@@ -34,6 +34,13 @@ MonoBehaviour:
     level2: 30
   faultEnergy: 020000000400000006000000i
   minEnergy: 3
+  pressureInterval: 15
+  pressureMargin: 5
+  pressureDamage: 5
+  pressureDamagePerHundred: 5
+  pressureMetersPerRow: 50
+  limitWarning: 50
+  limitWarningReset: 10
   stepTime: 2
   hammerBlows: 5
   blowInterval: 0.5

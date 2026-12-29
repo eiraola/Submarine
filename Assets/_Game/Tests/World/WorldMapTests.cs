@@ -63,7 +63,7 @@ namespace Submarine.World.Tests
                 var places = new List<Place>();
                 foreach (var type in types)
                 {
-                    places.Add((Place)PrefabUtility.InstantiatePrefab(type.Prefab, scene));
+                    places.Add((Place)PrefabUtility.InstantiatePrefab(type.Prefabs[0], scene));
                 }
 
                 var highest = float.MinValue;
@@ -162,7 +162,7 @@ namespace Submarine.World.Tests
             {
                 foreach (var type in layer.Places)
                 {
-                    places.Add(type.Prefab);
+                    places.Add(type.Prefabs[0]);
                 }
             }
 

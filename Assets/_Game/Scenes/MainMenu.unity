@@ -412,6 +412,8 @@ GameObject:
   - component: {fileID: 1566422956}
   - component: {fileID: 1566422955}
   - component: {fileID: 1566422957}
+  - component: {fileID: 1566422958}
+  - component: {fileID: 1566422959}
   m_Layer: 0
   m_Name: MainMenu
   m_TagString: Untagged
@@ -436,6 +438,8 @@ MonoBehaviour:
   expedition: {fileID: 1566422956}
   surfaceRoom: {fileID: 1383214553}
   store: {fileID: 1566422957}
+  suits: {fileID: 1566422958}
+  kitchen: {fileID: 1566422959}
 --- !u!114 &1566422952
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -616,6 +620,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bce31302f60f45649b6eaa8da75bdf88, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Submarine.UI::Submarine.UI.StorePanel
+  document: {fileID: 1566422952}
+  networkManager: {fileID: 1437423309}
+  expedition: {fileID: 1566422956}
+--- !u!114 &1566422958
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566422950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2f899266c09b5d478f501929a2f309c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.UI::Submarine.UI.SuitPanel
+  document: {fileID: 1566422952}
+  networkManager: {fileID: 1437423309}
+  expedition: {fileID: 1566422956}
+--- !u!114 &1566422959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566422950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3db49f24e2b8e3e40a1e8f6e9a0c299d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Submarine.UI::Submarine.UI.KitchenPanel
   document: {fileID: 1566422952}
   networkManager: {fileID: 1437423309}
   expedition: {fileID: 1566422956}

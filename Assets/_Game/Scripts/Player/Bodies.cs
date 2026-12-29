@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Submarine.Loot;
 using Submarine.Piloting;
 using Unity.Netcode;
 using UnityEngine;
@@ -11,19 +10,17 @@ namespace Submarine.Player
     /// </summary>
     public sealed class Bodies : NetworkBehaviour
     {
-        // Metros. Del suelo del muelle a la raíz, para que el modelo quede apoyado.
-        const float DockOffset = 0.5f;
+        // Metros. De los pies del portador a la raíz, en el muelle y a bordo, para que el modelo quede apoyado.
+        const float FloorOffset = 0.5f;
 
-        // Metros a los que un cuerpo ocupa un punto del suelo.
-        const float PointClearance = 0.1f;
+        // Metros a bordo: su única X, por el pasillo libre de muebles; del tabique a la raíz y, en la cabina, su única Z, entre el periscopio y el tabique.
+        const float AisleSide = -0.1f;
+        const float WallClearance = 1.1f;
+        const float CabinPlace = 0.1f;
 
         [SerializeField] Crew crew;
         [SerializeField] Vessel vessel;
         [SerializeField] DiverSettings settings;
-        [SerializeField] LootSettings lootSettings;
-
-        [Tooltip("Cada hijo es un sitio en el suelo de la cabina, por orden de preferencia.")]
-        [SerializeField] Transform cabinSpots;
 
         [Tooltip("Uno por jugador. Se colocan y se activan según la lista.")]
         [SerializeField] Transform[] views;
@@ -32,7 +29,6 @@ namespace Submarine.Player
         [SerializeField] Renderer[] lights;
 
         NetworkList<BodyEntry> entries;
-        Vector3[] cabinPoints;
 
         // Solo en el anfitrión. Identificador de jugador de cada muerto, en el mismo orden: sobrevive a una reconexión.
         readonly List<string> playerIds = new List<string>();
@@ -44,17 +40,10 @@ namespace Submarine.Player
         public BodyEntry this[int index] => entries[index];
 
         /// <summary>Lo que ocupa uno en la carga de quien lo lleva.</summary>
-        public int Weight => settings.BodyWeightOf(lootSettings.MaxWeight);
+        /// <param name="maxWeight">El que puede llevar.</param>
+        public int WeightFor(int maxWeight) => settings.BodyWeightOf(maxWeight);
 
-        void Awake()
-        {
-            entries = new NetworkList<BodyEntry>();
-            cabinPoints = new Vector3[cabinSpots.childCount];
-            for (var i = 0; i < cabinPoints.Length; i++)
-            {
-                cabinPoints[i] = vessel.ToCabin(cabinSpots.GetChild(i).position);
-            }
-        }
+        void Awake() => entries = new NetworkList<BodyEntry>();
 
         public bool TryFind(ushort id, out BodyEntry body)
         {
@@ -149,7 +138,7 @@ namespace Submarine.Player
             entries[index] = body;
         }
 
-        /// <summary>Lo deja donde está el portador o, a bordo, en un sitio del suelo.</summary>
+        /// <summary>Lo deja a los pies del portador. A bordo, dentro de su sala.</summary>
         /// <returns>Falso si no llevaba ninguno.</returns>
         public bool PutDown(PlayerAvatar carrier)
         {
@@ -161,10 +150,11 @@ namespace Submarine.Player
             }
 
             var body = entries[index];
+            var feet = carrier.HostPosition;
             body.CarrierId = Seat.Nobody;
             if (carrier.IsAboard)
             {
-                body.Position = FindCabinSpot();
+                body.Position = ClampToRoom(feet + Vector3.down * FloorOffset, vessel.Settings);
                 body.Rotation = Quaternion.identity;
 
                 // También aquí: puede entrar y desconectarse antes del siguiente UpdateRescue.
@@ -172,8 +162,7 @@ namespace Submarine.Player
             }
             else
             {
-                var feet = carrier.HostPosition;
-                body.Position = Water.IsInWater(feet) ? feet : feet + Vector3.down * DockOffset;
+                body.Position = Water.IsInWater(feet) ? feet : feet + Vector3.down * FloorOffset;
                 body.Rotation = carrier.transform.rotation;
             }
 
@@ -181,31 +170,17 @@ namespace Submarine.Player
             return true;
         }
 
-        // Si están todos ocupados, se repite el primero.
-        Vector3 FindCabinSpot()
+        /// <summary>El sitio de su sala donde queda tendido, a lo largo del casco, sin atravesar tabiques ni muebles.</summary>
+        /// <param name="position">La raíz, en la copia de la cabina.</param>
+        public static Vector3 ClampToRoom(Vector3 position, VesselSettings settings)
         {
-            foreach (var point in cabinPoints)
-            {
-                if (!IsTaken(point))
-                {
-                    return point;
-                }
-            }
-
-            return cabinPoints[0];
-        }
-
-        bool IsTaken(Vector3 point)
-        {
-            for (var i = 0; i < entries.Count; i++)
-            {
-                if (!entries[i].IsCarried && Vector3.Distance(entries[i].Position, point) < PointClearance)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            var room = settings.RoomAt(position.z);
+            var range = settings.RangeOf(room);
+            position.x = AisleSide;
+            position.z = room == Room.Cabin
+                ? CabinPlace
+                : Mathf.Clamp(position.z, range.x + WallClearance, range.y - WallClearance);
+            return position;
         }
 
         /// <param name="clientId"><see cref="Seat.Nobody"/> si se ha desconectado.</param>
@@ -286,19 +261,23 @@ namespace Submarine.Player
             }
         }
 
-        /// <returns>Falso si no se ve: a la espalda de uno mismo taparía la vista.</returns>
+        /// <returns>Falso si no se ve: a la espalda de uno mismo taparía la vista, y desde fuera asomaría por el casco.</returns>
         bool TryPlace(Transform view, BodyEntry body, PlayerAvatar local, PlayerAvatar observed)
         {
             if (body.IsCarried)
             {
                 // Quien acaba de entrar puede recibir el cuerpo antes que a su portador.
                 var carrier = crew.FindAvatar(body.CarrierId);
-                if (carrier == null || carrier == local || carrier == observed)
+                if (carrier == null || carrier == local || carrier == observed || IsHiddenByHull(carrier.transform.position))
                 {
                     return false;
                 }
 
                 view.SetPositionAndRotation(carrier.Back.position, carrier.Back.rotation);
+            }
+            else if (IsHiddenByHull(body.Position))
+            {
+                return false;
             }
             else if (Vessel.IsInCabin(body.Position))
             {
@@ -312,5 +291,7 @@ namespace Submarine.Player
 
             return true;
         }
+
+        bool IsHiddenByHull(Vector3 position) => Vessel.IsInCabin(position) && !crew.IsInteriorDrawn;
     }
 }

@@ -37,15 +37,24 @@ namespace Submarine.Piloting
         [SerializeField] Seat pilotSeat;
         [SerializeField] Seat radarSeat;
 
+        [SerializeField] Seat periscopeSeat;
+
         [Tooltip("Capas con las que choca el casco.")]
         [SerializeField] LayerMask obstacles;
 
         readonly NetworkVariable<VesselState> state = new NetworkVariable<VesselState>();
         readonly NetworkVariable<int> speedLevel = new NetworkVariable<int>(1);
+        readonly NetworkVariable<int> depthLevel = new NetworkVariable<int>(1);
+
+        // Un bit por Station.
+        readonly NetworkVariable<byte> stations = new NetworkVariable<byte>();
         readonly NetworkVariable<EnergyAllocation> energy = new NetworkVariable<EnergyAllocation>();
         readonly NetworkVariable<int> energyLimit = new NetworkVariable<int>();
 
         GameObject cabin;
+
+        // Las del casco, que se ven, y las de la copia, que chocan y a las que se apunta, en el orden de Station.
+        StationView[] hullStations, cabinStations;
         VesselMotion motion;
         VesselControls controls;
         ulong controlsSender;
@@ -87,8 +96,20 @@ namespace Submarine.Piloting
         public Seat PilotSeat => pilotSeat;
         public Seat RadarSeat => radarSeat;
 
+        /// <summary>Quien lo ocupa está de pie, y solo si se ha comprado.</summary>
+        public Seat PeriscopeSeat => periscopeSeat;
+
         /// <summary>Desde 1. Su efecto está en <see cref="VesselSettings.SpeedLevels"/>.</summary>
         public int SpeedLevel => speedLevel.Value;
+
+        /// <summary>Desde 1. Su efecto está en <see cref="VesselSettings.DepthLevels"/>.</summary>
+        public int DepthLevel => depthLevel.Value;
+
+        /// <summary>Metros que aguanta el casco con el nivel actual.</summary>
+        public float MaxDepth => settings.DepthLevels[depthLevel.Value - 1].MaxDepth;
+
+        /// <summary>Las compradas: un bit por <see cref="Station"/>.</summary>
+        public byte Stations => stations.Value;
 
         /// <summary>m/s, con el nivel y la energía actuales.</summary>
         public float MaxSpeed => CurrentSpeedLevel.MaxSpeed * PowerOf(EnergySystem.Movement);
@@ -178,24 +199,29 @@ namespace Submarine.Piloting
         }
 
         // El original solo se ve y la copia solo choca: así hay un único interior que editar.
+        // También lo apagado: las estaciones se encienden al comprarlas.
         void CreateCabin()
         {
             cabin = Instantiate(interior.gameObject, CabinOrigin, Quaternion.identity);
             cabin.name = "Cabin";
-            foreach (var part in cabin.GetComponentsInChildren<Renderer>())
+            foreach (var part in cabin.GetComponentsInChildren<Renderer>(true))
             {
                 part.enabled = false;
             }
 
-            foreach (var part in cabin.GetComponentsInChildren<Light>())
+            foreach (var part in cabin.GetComponentsInChildren<Light>(true))
             {
                 part.enabled = false;
             }
 
-            foreach (var part in interior.GetComponentsInChildren<Collider>())
+            foreach (var part in interior.GetComponentsInChildren<Collider>(true))
             {
                 part.enabled = false;
             }
+
+            hullStations = interior.GetComponentsInChildren<StationView>();
+            cabinStations = cabin.GetComponentsInChildren<StationView>();
+            Array.Sort(cabinStations, (a, b) => a.Station.CompareTo(b.Station));
         }
 
         // La copia nace en la escena activa, así que no se va al descargar esta.
@@ -207,6 +233,8 @@ namespace Submarine.Piloting
 
         public override void OnNetworkSpawn()
         {
+            stations.OnValueChanged += OnStationsChanged;
+            ShowStations();
             if (IsServer)
             {
                 energyLimit.Value = settings.MaxEnergy;
@@ -219,6 +247,39 @@ namespace Submarine.Piloting
             }
         }
 
+        public override void OnNetworkDespawn() => stations.OnValueChanged -= OnStationsChanged;
+
+        // Estaciones
+
+        public bool HasStation(Station station) => (stations.Value & BitOf(station)) != 0;
+
+        /// <summary>Solo en el anfitrión.</summary>
+        /// <param name="bits">Un bit por <see cref="Station"/>.</param>
+        public void SetStations(byte bits) => stations.Value = bits;
+
+        /// <summary>Solo en el anfitrión.</summary>
+        public void AddStation(Station station) => stations.Value |= BitOf(station);
+
+        /// <summary>A lo que se apunta para usarla, en la copia de la cabina.</summary>
+        public Vector3 PointOf(Station station) => cabinStations[(int)station].AimPosition;
+
+        static byte BitOf(Station station) => (byte)(1 << (int)station);
+
+        void OnStationsChanged(byte previous, byte current) => ShowStations();
+
+        void ShowStations()
+        {
+            foreach (var view in hullStations)
+            {
+                view.Show(HasStation(view.Station));
+            }
+
+            foreach (var view in cabinStations)
+            {
+                view.Show(HasStation(view.Station));
+            }
+        }
+
         // Asientos
 
         /// <returns>El que ocupa este jugador, o null.</returns>
@@ -226,6 +287,7 @@ namespace Submarine.Piloting
         {
             return pilotSeat.OccupantId == clientId ? pilotSeat
                 : radarSeat.OccupantId == clientId ? radarSeat
+                : periscopeSeat.OccupantId == clientId ? periscopeSeat
                 : null;
         }
 
@@ -234,6 +296,7 @@ namespace Submarine.Piloting
         {
             pilotSeat.Release(clientId);
             radarSeat.Release(clientId);
+            periscopeSeat.Release(clientId);
         }
 
         /// <summary>Mandos del piloto. Se envían siempre, también a cero, para notar que ha dejado de responder.</summary>
@@ -297,6 +360,9 @@ namespace Submarine.Piloting
         public int[] CopyEnergy() => energy.Value.ToArray();
 
         // Movimiento
+
+        /// <summary>Solo en el anfitrión.</summary>
+        public void SetDepthLevel(int level) => depthLevel.Value = level;
 
         /// <summary>Solo en el anfitrión. Se nota al instante, también en marcha.</summary>
         public void SetSpeedLevel(int level) => speedLevel.Value = level;
@@ -452,6 +518,7 @@ namespace Submarine.Piloting
             motion = default;
             pilotSeat.Clear();
             radarSeat.Clear();
+            periscopeSeat.Clear();
             WriteState();
         }
 

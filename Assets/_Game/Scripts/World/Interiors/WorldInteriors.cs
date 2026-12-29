@@ -18,50 +18,51 @@ namespace Submarine.World
         static readonly ProfilerMarker BuildMarker = new ProfilerMarker("Interiors.Build");
         static readonly ProfilerMarker RoomsMarker = new ProfilerMarker("Interiors.Rooms");
 
-        // Hacia dónde está cada vecina, y el giro que lleva hasta ella un panel hecho en −Z.
+        // Hacia dónde está cada vecina, y el giro de lo que va en esa cara. Las cuatro primeras, en el orden de los giros de InteriorProp.
         static readonly (InteriorCell Step, Quaternion Rotation)[] Faces =
         {
             (new InteriorCell(0, -1, 0), Quaternion.identity),
             (new InteriorCell(-1, 0, 0), Quaternion.Euler(0f, 90f, 0f)),
             (new InteriorCell(0, 1, 0), Quaternion.Euler(0f, 180f, 0f)),
             (new InteriorCell(1, 0, 0), Quaternion.Euler(0f, 270f, 0f)),
-            (new InteriorCell(0, 0, -1), Quaternion.Euler(-90f, 0f, 0f)),
-            (new InteriorCell(0, 0, 1), Quaternion.Euler(90f, 0f, 0f))
+            (new InteriorCell(0, 0, -1), Quaternion.identity),
+            (new InteriorCell(0, 0, 1), Quaternion.identity)
         };
 
-        [Header("Piezas, con el centro de la celda como origen")]
-        [SerializeField] GameObject floor;
-        [SerializeField] GameObject floorHole;
-        [SerializeField] GameObject ceiling;
-        [SerializeField] GameObject ceilingHole;
+        [Header("Piezas, con el centro del suelo de la celda como origen y la pared en −Z")]
+        [Tooltip("Paredes, suelos y techos de cada acabado.")]
+        [SerializeField] Finish[] finishes;
 
-        [Tooltip("En −Z, como las tres siguientes.")]
-        [SerializeField] GameObject wall;
-        [SerializeField] GameObject wallHole;
+        [Tooltip("Una por tipo de sala: entrada, dormitorio, comedor, laboratorio, almacén, máquinas y mando.")]
+        [SerializeField] RoomKit[] rooms;
 
         [Tooltip("La pared de la entrada con la puerta de salida.")]
         [SerializeField] GameObject exit;
 
-        [Tooltip("El marco verde del hueco que lleva a la salida.")]
-        [SerializeField] GameObject exitFrame;
+        [Header("Marco verde del paso que lleva a la salida")]
+        [SerializeField] GameObject exitFrameWall;
+        [SerializeField] GameObject exitFrameFloor;
+        [SerializeField] GameObject exitFrameCeiling;
 
-        [Header("Muebles, con el mismo origen. Vacío donde no hay")]
-        [Tooltip("Uno por tipo de sala: entrada, dormitorio, comedor, laboratorio, almacén y máquinas. El centro de la entrada son las maletas, que también salen en otras.")]
-        [SerializeField] Furniture[] furniture;
-        [SerializeField] GameObject lamp;
+        [Header("Muebles de cualquier sala")]
+        [SerializeField] GameObject luggage;
+        [SerializeField] GameObject treasure;
 
-        [Tooltip("Rayas de contar días.")]
-        [SerializeField] GameObject marks;
+        [Tooltip("Rayas de contar días: las normales y las del tesoro.")]
+        [SerializeField] GameObject[] marks;
 
-        [Tooltip("Materiales que cambian con la distancia a la salida.")]
-        [SerializeField] Tone[] tones;
+        [Header("Material de todas las piezas")]
+        [Tooltip("El de los prefabs. Los otros dos, en el segundo tercio hacia el fondo y en el último.")]
+        [SerializeField] Material near;
+        [SerializeField] Material middle;
+        [SerializeField] Material far;
 
         [Header("Salas")]
         [Tooltip("Metros hasta la sala a los que se enciende. Más de lo que se ve dentro.")]
-        [SerializeField, Min(0f)] float showDistance = 30f;
+        [SerializeField, Min(0f)] float showDistance = 24f;
 
         [Tooltip("Metros a los que se apaga. Más que el anterior, para que no cambie en el límite.")]
-        [SerializeField, Min(0f)] float hideDistance = 40f;
+        [SerializeField, Min(0f)] float hideDistance = 30f;
 
         [Tooltip("Metros a los que se enciende en el mismo fotograma. El resto, poco a poco: en la grande son más de cien salas.")]
         [SerializeField, Min(0f)] float jumpDistance = 8f;
@@ -245,15 +246,17 @@ namespace Submarine.World
         {
             var map = interior.Map;
             var room = map.Rooms[index];
+            var decor = map.Decor[index];
             var doors = Array.FindAll(map.Doors, door => door.RoomA == index || door.RoomB == index);
             var wayOut = Array.FindIndex(doors, door => map.Rooms[GetOther(door, index)].Distance == room.Distance - 1);
-            var bounds = new Bounds(GetCenter(interior, room.Cells[0]), Vector3.one * Interior.CellSize);
+            var bounds = GetBounds(interior, room.Cells[0]);
             foreach (var cell in room.Cells)
             {
-                var center = GetCenter(interior, cell);
-                bounds.Encapsulate(new Bounds(center, Vector3.one * Interior.CellSize));
-                foreach (var (step, rotation) in Faces)
+                var ground = interior.GetFloor(cell);
+                bounds.Encapsulate(GetBounds(interior, cell));
+                for (var turn = 0; turn < Faces.Length; turn++)
                 {
+                    var (step, rotation) = Faces[turn];
                     var next = cell + step;
                     if (Array.Exists(room.Cells, other => other.IsSame(next)))
                     {
@@ -261,10 +264,11 @@ namespace Submarine.World
                     }
 
                     var door = Array.FindIndex(doors, item => item.Joins(cell, next));
-                    AddPanel(step, rotation, door >= 0, index == 0, center, parent);
+                    var isExit = index == 0 && step.Z < 0;
+                    Add(isExit ? exit : GetPanel(decor, cell, turn, door >= 0), ground, rotation, parent);
                     if (door >= 0 && door == wayOut)
                     {
-                        Instantiate(exitFrame, parent).transform.SetLocalPositionAndRotation(center, rotation);
+                        Add(step.Floor == 0 ? exitFrameWall : step.Floor < 0 ? exitFrameFloor : exitFrameCeiling, ground, rotation, parent);
                     }
                 }
             }
@@ -276,10 +280,9 @@ namespace Submarine.World
         {
             foreach (var prop in decor.Props)
             {
-                var prefab = GetPrefab(decor.Kind, prop.Part);
-                if (prefab != null)
+                if (prop.Part != InteriorPart.Window)
                 {
-                    Instantiate(prefab, parent).transform.SetLocalPositionAndRotation(GetCenter(interior, prop.Cell), Faces[prop.Turn].Rotation);
+                    Add(GetProp(rooms[(int)decor.Kind], prop), interior.GetFloor(prop.Cell), Faces[prop.Turn].Rotation, parent);
                 }
             }
 
@@ -289,16 +292,37 @@ namespace Submarine.World
             }
         }
 
-        GameObject GetPrefab(RoomKind kind, InteriorPart part) => part switch
+        static void Add(GameObject prefab, Vector3 ground, Quaternion rotation, Transform parent) =>
+            Instantiate(prefab, parent).transform.SetLocalPositionAndRotation(ground, rotation);
+
+        GameObject GetPanel(RoomDecor decor, InteriorCell cell, int turn, bool hasHole)
         {
-            InteriorPart.Ceiling => furniture[(int)kind].ceiling,
-            InteriorPart.Center => furniture[(int)kind].center,
-            InteriorPart.Side => furniture[(int)kind].side,
-            InteriorPart.Suitcases => furniture[(int)RoomKind.Entrance].center,
-            InteriorPart.Lamp => lamp,
-            InteriorPart.Marks => marks,
-            _ => throw new ArgumentOutOfRangeException(nameof(part))
+            var finish = finishes[rooms[(int)decor.Kind].finish];
+            var step = Faces[turn].Step;
+            if (step.Floor != 0)
+            {
+                return step.Floor < 0 ? hasHole ? finish.floorHole : finish.floor : hasHole ? finish.ceilingHole : finish.ceiling;
+            }
+
+            var hasWindow = Array.Exists(decor.Props, prop => prop.Part == InteriorPart.Window && prop.Turn == turn && prop.Cell.IsSame(cell));
+            return hasHole ? finish.door : hasWindow ? finish.window : finish.wall;
+        }
+
+        GameObject GetProp(RoomKit room, InteriorProp prop) => prop.Part switch
+        {
+            InteriorPart.Wall => Pick(room.walls, prop.Variant),
+            InteriorPart.Corner => Pick(room.corners, prop.Variant),
+            InteriorPart.Center => Pick(room.centers, prop.Variant),
+            InteriorPart.Big => Pick(room.bigs, prop.Variant),
+            InteriorPart.Dock => room.dock,
+            InteriorPart.Luggage => luggage,
+            InteriorPart.Treasure => treasure,
+            InteriorPart.Lamp => room.lamp,
+            InteriorPart.Marks => marks[prop.Variant],
+            _ => throw new ArgumentOutOfRangeException(nameof(prop))
         };
+
+        static GameObject Pick(GameObject[] prefabs, int variant) => prefabs[variant % prefabs.Length];
 
         // Con materiales compartidos: uno por pieza rompería el SRP Batcher.
         void ApplyTone(int stage, Transform room)
@@ -306,57 +330,51 @@ namespace Submarine.World
             room.GetComponentsInChildren(true, renderers);
             foreach (var view in renderers)
             {
-                foreach (var tone in tones)
+                if (view.sharedMaterial == near)
                 {
-                    if (view.sharedMaterial == tone.near)
-                    {
-                        view.sharedMaterial = stage == InteriorDecor.LastStage ? tone.far : tone.middle;
-                        break;
-                    }
+                    view.sharedMaterial = stage == InteriorDecor.LastStage ? far : middle;
                 }
             }
         }
 
-        void AddPanel(InteriorCell step, Quaternion rotation, bool hasHole, bool isEntrance, Vector3 center, Transform parent)
-        {
-            GameObject prefab;
-            if (step.Floor != 0)
-            {
-                rotation = Quaternion.identity;
-                prefab = step.Floor < 0 ? hasHole ? floorHole : floor : hasHole ? ceilingHole : ceiling;
-            }
-            else if (isEntrance && step.Z < 0)
-            {
-                prefab = exit;
-            }
-            else
-            {
-                prefab = hasHole ? wallHole : wall;
-            }
-
-            Instantiate(prefab, parent).transform.SetLocalPositionAndRotation(center, rotation);
-        }
-
-        static Vector3 GetCenter(Interior interior, InteriorCell cell) =>
-            interior.GetFloor(cell) + Vector3.up * (Interior.InnerSize / 2f);
+        static Bounds GetBounds(Interior interior, InteriorCell cell) =>
+            new Bounds(interior.GetFloor(cell) + Vector3.up * (Interior.RoomHeight / 2f),
+                new Vector3(Interior.CellSize, Interior.CellHeight, Interior.CellSize));
 
         static int GetOther(InteriorDoor door, int room) => door.RoomA == room ? door.RoomB : door.RoomA;
 
         [Serializable]
-        struct Furniture
+        struct Finish
         {
+            public GameObject wall;
+            public GameObject door;
+
+            [Tooltip("Vacío si no tiene. Los huecos, solo donde se cambia de piso.")]
+            public GameObject window;
+            public GameObject floor;
+            public GameObject floorHole;
             public GameObject ceiling;
-            public GameObject center;
-            public GameObject side;
+            public GameObject ceilingHole;
         }
 
+        // Cada lista, con las variantes que se quieran.
         [Serializable]
-        struct Tone
+        struct RoomKit
         {
-            [Tooltip("El de los prefabs. En el último tercio, el tercero.")]
-            public Material near;
-            public Material middle;
-            public Material far;
+            [Tooltip("Su puesto en la tabla de acabados.")]
+            public int finish;
+            public GameObject lamp;
+            public GameObject[] walls;
+            public GameObject[] corners;
+
+            [Tooltip("Vacío en máquinas, que nunca lleva.")]
+            public GameObject[] centers;
+
+            [Tooltip("Entre dos celdas.")]
+            public GameObject[] bigs;
+
+            [Tooltip("Entre cuatro celdas. Solo el almacén.")]
+            public GameObject dock;
         }
 
         sealed class Building

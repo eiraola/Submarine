@@ -38,7 +38,7 @@ namespace Submarine.Piloting.Tests
         [Test]
         public void EqualsSeesEveryField()
         {
-            Assert.AreEqual(9, typeof(FishEntry).GetFields(BindingFlags.Public | BindingFlags.Instance).Length);
+            Assert.AreEqual(10, typeof(FishEntry).GetFields(BindingFlags.Public | BindingFlags.Instance).Length);
             AssertDiffers(nameof(FishEntry.StartTime), 1.5);
             AssertDiffers(nameof(FishEntry.TargetId), 2ul);
             AssertDiffers(nameof(FishEntry.From), Vector3.one);
@@ -48,6 +48,7 @@ namespace Submarine.Piloting.Tests
             AssertDiffers(nameof(FishEntry.State), FishState.Charge);
             AssertDiffers(nameof(FishEntry.Charge), (byte)1);
             AssertDiffers(nameof(FishEntry.Species), FaunaField.Shark);
+            AssertDiffers(nameof(FishEntry.Gone), (byte)1);
         }
 
         static void AssertDiffers(string field, object value)

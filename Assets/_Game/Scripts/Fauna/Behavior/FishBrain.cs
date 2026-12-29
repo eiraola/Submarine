@@ -52,6 +52,12 @@ namespace Submarine.Fauna
         /// <summary>El nodo en curso. Null entre una rama y la siguiente.</summary>
         public FishAction Action => Branch?.Actions[actionIndex];
 
+        /// <summary>Quita del grupo a uno. Hay que publicar la fila: <see cref="Decide"/> no lo cuenta como un cambio suyo.</summary>
+        public void Remove(int fish) => context.Remove(fish);
+
+        /// <summary>Lo asusta ese jugador. Solo hace algo si su especie tiene una rama para eso.</summary>
+        public void Startle(ulong threat) => context.StartledBy = threat;
+
         /// <summary>Cada fotograma. Solo piensa cada 0,1 s o en cuanto acaba un tramo, también si se lo corta el casco.</summary>
         /// <returns>Cierto si hay un tramo nuevo.</returns>
         public bool Decide()
@@ -81,7 +87,8 @@ namespace Submarine.Fauna
 
         void ChooseBranch()
         {
-            if (Branch != null && !Branch.IsInterruptible)
+            var needsUrgent = Branch != null && !Branch.IsInterruptible;
+            if (needsUrgent && !Action.CanBeCut)
             {
                 return;
             }
@@ -92,6 +99,11 @@ namespace Submarine.Fauna
             var threat = context.Threat;
             for (var i = 0; i < end; i++)
             {
+                if (needsUrgent && !behavior.Branches[i].IsUrgent)
+                {
+                    continue;
+                }
+
                 // Al cortar una rama solo queda lo que pongan las condiciones de la nueva.
                 context.Target = Seat.Nobody;
                 context.Threat = Seat.Nobody;

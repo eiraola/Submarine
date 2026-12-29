@@ -95,10 +95,11 @@ namespace Submarine.Fauna
             return current.PositionAt(now) + correction * (1f - Mathf.Clamp01((float)(now - correctionStart) / CorrectionTime));
         }
 
-        /// <summary>Coloca sus peces, fuera del casco que ve este equipo. Los que no se pueden ver se apagan.</summary>
+        /// <summary>Coloca sus peces, fuera del casco que ve este equipo. Los que no se pueden ver, o ya no están, se apagan.</summary>
         /// <param name="viewer">La cámara.</param>
         /// <param name="target">A quién encara. Null, al rumbo.</param>
-        public void Draw(double now, float deltaTime, Vector3 viewer, Vector3 forward, Vector3? target, Vessel vessel, FaunaSettings settings, FishBehavior species)
+        /// <param name="isViewAboard">No se dibujan los que se meten en las salas de popa, que salen de la caja de choque.</param>
+        public void Draw(double now, float deltaTime, Vector3 viewer, Vector3 forward, Vector3? target, Vessel vessel, bool isViewAboard, FaunaSettings settings, FishBehavior species)
         {
             var center = CenterAt(now);
             var facing = target.HasValue && target.Value != center ? Quaternion.LookRotation(target.Value - center) : CourseOf(current);
@@ -107,6 +108,8 @@ namespace Submarine.Fauna
             rotation = Quaternion.Slerp(rotation, facing, 1f - Mathf.Exp(-deltaTime / settings.TurnTime));
             var isHullNear = Vector3.Distance(center, vessel.transform.position) <= HullRange;
             var size = FaunaRules.HalfSizeOf(Quaternion.Inverse(vessel.transform.rotation) * rotation * Vector3.forward, species.Nose);
+            var rooms = vessel.Settings.Interior;
+            rooms.Expand(2f * size);
             var animationSpeed = AnimationSpeedOf(current.State, settings);
             for (var i = 0; i < views.Count; i++)
             {
@@ -116,12 +119,40 @@ namespace Submarine.Fauna
                     position += vessel.PushOutOfHull(position, size, Water.FloatingFeet);
                 }
 
-                views[i].SetVisible(FaunaRules.IsVisible(position - viewer, forward, settings, species));
+                var isInRooms = isViewAboard && rooms.Contains(vessel.ToLocal(position));
+                views[i].SetVisible(!current.IsGone(i) && !isInRooms && FaunaRules.IsVisible(position - viewer, forward, settings, species));
 
                 // También los que no se ven: se los oye, y lo que tarda su animación no depende de la cámara.
                 views[i].transform.SetPositionAndRotation(position, rotation);
                 views[i].SetAnimationSpeed(animationSpeed);
             }
+        }
+
+        /// <summary>El primero de los que se ven aquí al que toca un segmento.</summary>
+        /// <param name="radius">Metros del segmento al eje del pez, de cola a morro.</param>
+        /// <param name="distance">Metros desde el principio del segmento. Solo cuenta si es menos de lo que trae.</param>
+        /// <returns>Su puesto en el grupo. -1 si ninguno.</returns>
+        public int FindHit(Vector3 from, Vector3 to, float radius, FishBehavior species, ref float distance)
+        {
+            var hit = -1;
+            var length = Vector3.Distance(from, to);
+            for (var i = 0; i < views.Count; i++)
+            {
+                if (current.IsGone(i))
+                {
+                    continue;
+                }
+
+                var center = views[i].transform.position;
+                var toNose = rotation * Vector3.forward * species.Nose;
+                if (FaunaRules.SegmentDistance(from, to, center - toNose, center + toNose, out var along) <= radius && along * length < distance)
+                {
+                    distance = along * length;
+                    hit = i;
+                }
+            }
+
+            return hit;
         }
 
         // Al embestir, la normal: el morro se adelanta al principio y ya ha vuelto a su sitio cuando llega a su objetivo.

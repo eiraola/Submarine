@@ -1,5 +1,10 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Style src="Main.uss" />
+    <ui:Style src="Stations.uss" />
+    <ui:Template name="StoreScreen" src="StoreScreen.uxml" />
+    <ui:Template name="SuitScreen" src="SuitScreen.uxml" />
+    <ui:Template name="KitchenScreen" src="KitchenScreen.uxml" />
+    <ui:Template name="StationsHud" src="StationsHud.uxml" />
     <ui:VisualElement name="root" class="root">
 
         <ui:VisualElement name="menuScreen" class="screen">
@@ -58,6 +63,8 @@
         <!-- Antes de diveHud: al cruzar la puerta de una base se tapa la vista, no los avisos. -->
         <ui:VisualElement name="baseScreen" picking-mode="Ignore" class="hud-layer death-screen hidden" />
 
+        <ui:Instance template="StationsHud" picking-mode="Ignore" class="hud-layer" />
+
         <ui:VisualElement name="diveHud" picking-mode="Ignore" class="hud-layer">
             <ui:VisualElement picking-mode="Ignore" class="hud-center hud-top">
                 <ui:Label name="hudDepth" text="Profundidad del submarino: 0 m" picking-mode="Ignore" class="hud-box hud-value hidden" />
@@ -68,6 +75,7 @@
                     <ui:Label name="spectateKeys" text="Clic izquierdo: siguiente · Clic derecho: anterior" picking-mode="Ignore" class="secondary-text hidden" />
                 </ui:VisualElement>
                 <ui:Label name="oxygenWarning" text="Oxígeno bajo: 100 s. Vuelve o usa una bombona." picking-mode="Ignore" class="hud-box hud-value hidden" />
+                <ui:Label name="pressureWarning" text="Límite del casco: 500 m" picking-mode="Ignore" class="hud-box hud-value hidden" />
                 <ui:Label name="diveNotice" text="Empieza la inmersión." picking-mode="Ignore" class="hud-box hud-value hidden" />
             </ui:VisualElement>
             <ui:VisualElement picking-mode="Ignore" class="hud-voice">
@@ -75,6 +83,8 @@
                 <ui:Label name="voiceSpeakers" enable-rich-text="false" picking-mode="Ignore" class="hud-box hidden" />
             </ui:VisualElement>
             <ui:VisualElement name="oxygenPanel" picking-mode="Ignore" class="hud-box hud-side hud-side--left hidden">
+                <ui:Label name="effectSwim" text="Nado +30 %: 1:12" picking-mode="Ignore" class="hidden" />
+                <ui:Label name="effectGuard" text="Resistencia: 2:45" picking-mode="Ignore" class="hidden" />
                 <ui:Label name="oxygenText" text="Oxígeno: 100 %" picking-mode="Ignore" class="hud-value" />
                 <ui:VisualElement picking-mode="Ignore" class="bar">
                     <ui:VisualElement name="oxygenFill" picking-mode="Ignore" class="bar-fill" />
@@ -87,10 +97,14 @@
                 <ui:Label name="inventorySlot4" text="4 · Vacío" picking-mode="Ignore" class="secondary-text" />
                 <ui:Label name="inventorySlot5" text="5 · Vacío" picking-mode="Ignore" class="secondary-text" />
                 <ui:Label name="inventorySlot6" text="6 · Vacío" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventorySlot7" text="7 · Vacío" picking-mode="Ignore" class="secondary-text hidden" />
+                <ui:Label name="inventorySlot8" text="8 · Vacío" picking-mode="Ignore" class="secondary-text hidden" />
+                <ui:Label name="inventorySlot9" text="9 · Vacío" picking-mode="Ignore" class="secondary-text hidden" />
+                <ui:Label name="inventorySlot10" text="0 · Vacío" picking-mode="Ignore" class="secondary-text hidden" />
                 <ui:Label name="inventoryBody" text="Llevas a Ana: 38" enable-rich-text="false" picking-mode="Ignore" class="hidden" />
                 <ui:Label name="inventoryTool" text="En la mano: soldador" picking-mode="Ignore" class="hidden" />
                 <ui:Label name="inventoryWeight" text="Peso: 0 de 50" picking-mode="Ignore" class="hud-value" />
-                <ui:Label text="Teclas 1 a 6: usar" picking-mode="Ignore" class="secondary-text" />
+                <ui:Label name="inventoryKeys" text="Teclas 1 a 6: usar" picking-mode="Ignore" class="secondary-text" />
             </ui:VisualElement>
             <ui:VisualElement picking-mode="Ignore" class="hud-center hud-bottom">
                 <ui:Label name="actionNotice" picking-mode="Ignore" class="hud-box hud-value hidden" />
@@ -134,6 +148,10 @@
                         <ui:Label name="radarHeightLegend" picking-mode="Ignore" class="secondary-text" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement name="periscopePanel" picking-mode="Ignore" class="hud-box hidden">
+                    <ui:Label name="periscopeView" text="Vista superior" picking-mode="Ignore" class="hud-value" />
+                    <ui:Label name="periscopeKeys" text="F: ver por debajo · Ratón: girar · E o clic derecho: salir" picking-mode="Ignore" class="secondary-text" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -152,22 +170,10 @@
             <ui:VisualElement name="crewNotices" picking-mode="Ignore" />
         </ui:VisualElement>
 
-        <ui:VisualElement name="storeScreen" class="screen screen--store hidden">
-            <ui:VisualElement class="row">
-                <ui:Label text="Tienda" class="heading grow" />
-                <ui:Label name="storeMoney" text="Dinero: 0" class="heading" />
-            </ui:VisualElement>
-            <ui:Label name="storeCargo" text="Baúl: vacío" class="message" />
-            <ui:Label name="storeCarried" text="Llevas 10 ruedas: déjalas en el baúl para venderlas" class="message hidden" />
-            <ui:Button name="sellButton" text="Vender todo" class="button button--primary" />
-            <ui:Label name="storeUpgrade" text="Velocidad: nivel 2 · 50 → 70 km/h al 100 % de energía · Precio: 1000" class="message store-upgrade" />
-            <ui:Label name="storeMissing" text="Faltan 1000" class="secondary-text hidden" />
-            <ui:Button name="buyButton" text="Comprar" class="button" />
-            <ui:VisualElement class="grow">
-                <ui:Label name="storeMessage" text="El baúl está vacío" class="message store-message hidden" />
-            </ui:VisualElement>
-            <ui:Button name="storeCloseButton" text="Cerrar (E o Esc)" class="button" />
-        </ui:VisualElement>
+        <!-- Cada una se oculta dentro de su archivo. La capa solo la centra. -->
+        <ui:Instance template="StoreScreen" picking-mode="Ignore" class="station-layer" />
+        <ui:Instance template="SuitScreen" picking-mode="Ignore" class="station-layer" />
+        <ui:Instance template="KitchenScreen" picking-mode="Ignore" class="station-layer station-layer--low" />
 
         <ui:VisualElement name="endScreen" class="screen hidden">
             <ui:Label text="Fin de la partida" class="heading" />

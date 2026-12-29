@@ -3,17 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
-using UnityEngine;
 
 namespace Submarine.World.Tests
 {
-    /// <summary>Qué es cada sala, qué lleva y si cada mueble cabe en su zona.</summary>
+    /// <summary>Qué es cada sala y qué lleva. Si cada mueble cabe en su zona, en InteriorKitTests.</summary>
     public sealed class InteriorDecorTests
     {
         const int SeedCount = 200;
-        const int MaxPropsPerCell = 5;
-        const float HalfHeight = Interior.InnerSize / 2f;
-        const float Tolerance = 0.005f;
+        const int MaxPropsPerCell = 7;
 
         static readonly string[] Bases = { "Base pequeña", "Base mediana", "Base grande" };
 
@@ -30,6 +27,7 @@ namespace Submarine.World.Tests
         {
             var rooms = new int[Enum.GetValues(typeof(RoomKind)).Length];
             var most = 0;
+            var repeated = 0;
             for (var seed = 1; seed <= SeedCount; seed++)
             {
                 var map = Create(type, seed);
@@ -39,13 +37,14 @@ namespace Submarine.World.Tests
                     var message = $"Semilla {seed}, sala {i}";
                     AssertKind(map, i, message);
                     AssertProps(map, i, message);
+                    repeated += AssertVariant(map, i, message) ? 1 : 0;
                     rooms[(int)map.Decor[i].Kind]++;
                 }
 
                 most = Math.Max(most, map.Decor.Sum(decor => decor.Props.Length));
             }
 
-            TestContext.WriteLine($"Salas por tipo: {string.Join(" ", rooms)}. Objetos en una base, como mucho: {most}.");
+            TestContext.WriteLine($"Salas por tipo: {string.Join(" ", rooms)}. Objetos en una base, como mucho: {most}. Variantes repetidas cerca: {repeated}.");
         }
 
         [Test]
@@ -61,84 +60,11 @@ namespace Submarine.World.Tests
         }
 
         // Si cambian sin querer, dos versiones con el mismo número verían muebles distintos.
-        [TestCase(0, 1, 1273945180)]
-        [TestCase(1, 2, -247958674)]
-        [TestCase(2, 3, 1030809333)]
+        [TestCase(0, 1, -1396256948)]
+        [TestCase(1, 2, -1595714807)]
+        [TestCase(2, 3, 212067116)]
         public void TheDecorOfASeedDoesNotChange(int type, int seed, int expected) =>
             Assert.AreEqual(expected, GetHash(Create(type, seed)));
-
-        // Vale también para un modelo que sustituya al provisional.
-        [Test]
-        public void EveryPieceFitsInItsPlace()
-        {
-            foreach (var kind in Enum.GetNames(typeof(RoomKind)))
-            {
-                var isEntrance = kind == nameof(RoomKind.Entrance);
-                if (!isEntrance)
-                {
-                    AssertFits($"Prop{kind}Ceiling", IsInCeiling);
-                }
-
-                AssertFits($"Prop{kind}Center", point => IsInCenter(point) && (!isEntrance || point.z >= 0.4f - Tolerance));
-                AssertFits($"Prop{kind}Side", point => isEntrance ? IsInCorner(new Vector3(-Mathf.Abs(point.x), point.y, point.z))
-                    : kind == nameof(RoomKind.Dormitory) || kind == nameof(RoomKind.Store) ? IsOnWall(point) : IsInCorner(point));
-            }
-
-            AssertFits("PropLamp", IsInCeiling);
-            AssertFits("PropMarks", IsFlat);
-        }
-
-        // La altura, desde el suelo.
-        static bool IsInCeiling(Vector3 point) => IsBetween(point.y, 3.95f, Interior.InnerSize) && IsBetween(Mathf.Abs(point.z), 1.6f, 2.3f)
-            && Mathf.Abs(point.x) <= Interior.CellSize / 2f + Tolerance;
-
-        static bool IsInCenter(Vector3 point) =>
-            IsBetween(point.y, 0f, 0.8f) && Mathf.Max(Mathf.Abs(point.x), Mathf.Abs(point.z)) <= 1.2f + Tolerance;
-
-        static bool IsInCorner(Vector3 point) => IsBetween(point.y, 1.9f, Interior.InnerSize)
-            && IsBetween(point.x, -HalfHeight, 0.7f - HalfHeight) && IsBetween(point.z, -HalfHeight, 0.7f - HalfHeight);
-
-        static bool IsOnWall(Vector3 point) => IsBetween(point.y, 1.9f, Interior.InnerSize)
-            && IsBetween(point.z, -HalfHeight, 0.7f - HalfHeight) && Mathf.Abs(point.x) <= HalfHeight + Tolerance;
-
-        static bool IsFlat(Vector3 point) => IsBetween(point.y, 1.2f, 1.7f)
-            && IsBetween(point.z, -HalfHeight, 0.05f - HalfHeight) && IsBetween(point.x, -2.3f, -1.6f);
-
-        static bool IsBetween(float value, float min, float max) => value >= min - Tolerance && value <= max + Tolerance;
-
-        // Los vértices de sus mallas y las esquinas de sus colisiones.
-        static void AssertFits(string name, Func<Vector3, bool> isInside)
-        {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Interiors/{name}.prefab");
-            Assert.IsNotNull(prefab, name);
-            var points = new List<Vector3>();
-            foreach (var filter in prefab.GetComponentsInChildren<MeshFilter>(true))
-            {
-                points.AddRange(filter.sharedMesh.vertices.Select(filter.transform.TransformPoint));
-            }
-
-            foreach (var collider in prefab.GetComponentsInChildren<Collider>(true))
-            {
-                Assert.IsInstanceOf<BoxCollider>(collider, $"{name}: solo cajas de colisión");
-                Assert.AreEqual(LayerMask.NameToLayer("World"), collider.gameObject.layer, $"{name}: la colisión va en la capa World");
-            }
-
-            foreach (var box in prefab.GetComponentsInChildren<BoxCollider>(true))
-            {
-                for (var corner = 0; corner < 8; corner++)
-                {
-                    var side = new Vector3((corner & 1) - 0.5f, (corner >> 1 & 1) - 0.5f, (corner >> 2) - 0.5f);
-                    points.Add(box.transform.TransformPoint(box.center + Vector3.Scale(box.size, side)));
-                }
-            }
-
-            Assert.IsNotEmpty(points, name);
-            foreach (var point in points)
-            {
-                var fromFloor = point + Vector3.up * HalfHeight;
-                Assert.IsTrue(isInside(fromFloor), $"{name}: {fromFloor.ToString("F2")} queda fuera de su zona");
-            }
-        }
 
         static void AssertKind(InteriorMap map, int index, string message)
         {
@@ -177,48 +103,113 @@ namespace Submarine.World.Tests
         static bool HasNoOtherKind(InteriorMap map, int index) => map.Doors
             .Where(door => door.RoomA == index || door.RoomB == index)
             .Select(door => map.Decor[door.RoomA == index ? door.RoomB : door.RoomA].Kind)
-            .Where(kind => kind != RoomKind.Entrance && kind != RoomKind.Machines).Distinct().Count() == 4;
+            .Where(kind => kind != RoomKind.Entrance && kind != RoomKind.Machines).Distinct().Count() == 5;
+
+        // La misma a una o dos puertas, solo si las tres estaban ya y es de las menos usadas. Devuelve si se repite.
+        static bool AssertVariant(InteriorMap map, int index, string message)
+        {
+            var near = ListNeighbours(map, index);
+            near = near.Concat(near.SelectMany(other => ListNeighbours(map, other))).Distinct().ToArray();
+            var uses = new int[InteriorDecor.VariantCount];
+            foreach (var other in near.Where(other => other < index && map.Decor[other].Kind == map.Decor[index].Kind))
+            {
+                uses[map.Decor[other].Variant]++;
+            }
+
+            Assert.AreEqual(uses.Min(), uses[map.Decor[index].Variant], $"{message}: variante repetida");
+            return uses.Min() > 0;
+        }
+
+        static int[] ListNeighbours(InteriorMap map, int index) => map.Doors.Where(door => door.RoomA == index || door.RoomB == index)
+            .Select(door => door.RoomA == index ? door.RoomB : door.RoomA).ToArray();
 
         static void AssertProps(InteriorMap map, int index, string message)
         {
             var room = map.Rooms[index];
             var decor = map.Decor[index];
-            Assert.LessOrEqual(decor.Props.Length, MaxPropsPerCell * room.Cells.Length, message);
+            var isTreasure = map.HasTreasure && index == map.TreasureRoom;
             Assert.AreEqual(decor.Stage < 2 ? 1 : 0, Count(decor, InteriorPart.Lamp), message);
-            Assert.LessOrEqual(Count(decor, InteriorPart.Suitcases), index > 0 && decor.Stage == 0 ? 1 : 0, message);
-            var perCell = map.HasTreasure && index == map.TreasureRoom ? 2 : 1;
-            Assert.AreEqual(decor.Stage == 0 ? 0 : decor.Stage == 1 ? 1 : perCell * room.Cells.Length, Count(decor, InteriorPart.Marks), message);
+            Assert.LessOrEqual(Count(decor, InteriorPart.Luggage), index > 0 && decor.Stage == 0 ? 1 : 0, message);
+            Assert.AreEqual(isTreasure && decor.Kind == RoomKind.Dormitory ? 1 : 0, Count(decor, InteriorPart.Treasure), message);
+            Assert.AreEqual(decor.Stage == 0 ? 0 : decor.Stage == 1 ? 1 : room.Cells.Length, Count(decor, InteriorPart.Marks), message);
+            Assert.IsTrue(decor.Props.All(prop => prop.Part != InteriorPart.Marks || prop.Variant == (isTreasure ? 1 : 0)), $"{message}: rayas dobles");
+            Assert.AreEqual(room.Cells.Length + (room.Cells.Length == 1 ? 1 : 0),
+                Count(decor, InteriorPart.Corner) + Count(decor, InteriorPart.Luggage), $"{message}: esquinas");
+            foreach (var prop in decor.Props)
+            {
+                AssertPlace(map, room, decor.Kind, prop, message);
+            }
+
+            // Junto al mueble grande se pasa por un lado: sin nada en esa pared de las dos celdas.
+            if (room.Cells.Length == 2)
+            {
+                var big = decor.Props.Single(prop => prop.Part == InteriorPart.Big).Turn;
+                var used = decor.Props.Where(prop => prop.Part == InteriorPart.Wall).Select(prop => prop.Turn).ToArray();
+                Assert.IsFalse(used.Contains((big + 1) % 4) && used.Contains((big + 3) % 4), $"{message}: sin paso entre celdas");
+            }
+
             foreach (var cell in room.Cells)
             {
                 var props = decor.Props.Where(prop => prop.Cell.IsSame(cell)).ToArray();
-                Assert.LessOrEqual(props.Length, MaxPropsPerCell, message);
-                Assert.AreEqual(index == 0 ? 0 : 1, props.Count(prop => prop.Part == InteriorPart.Ceiling), message);
+                Assert.LessOrEqual(props.Count(prop => prop.Part != InteriorPart.Window), MaxPropsPerCell, message);
+                Assert.LessOrEqual(props.Count(prop => IsMiddle(prop.Part)), 1, $"{message}: dos en el centro");
+                Assert.LessOrEqual(props.Count(prop => prop.Part == InteriorPart.Wall), 2, message);
 
-                var hasHole = map.Doors.Any(door => door.Joins(cell, cell + new InteriorCell(0, 0, -1)));
-                Assert.AreEqual(hasHole ? 0 : 1, props.Count(prop => prop.Part == InteriorPart.Center || prop.Part == InteriorPart.Suitcases), message);
-                AssertSide(map, room, cell, decor.Kind, props.Where(prop => prop.Part == InteriorPart.Side).ToArray(), message);
-
-                var marks = props.Where(prop => prop.Part == InteriorPart.Marks).Select(prop => prop.Turn).ToArray();
-                Assert.AreEqual(marks.Length, marks.Distinct().Count(), $"{message}: rayas en la misma pared");
-                Assert.IsTrue(marks.All(turn => IsWall(room, cell, turn)), $"{message}: rayas sin pared");
+                // Una sola cosa en cada pared y en cada esquina.
+                var onWalls = props.Where(prop => IsOnWall(prop.Part)).Select(prop => prop.Turn).ToArray();
+                Assert.AreEqual(onWalls.Length, onWalls.Distinct().Count(), $"{message}: dos en la misma pared");
+                var corners = props.Where(prop => prop.Part == InteriorPart.Corner || prop.Part == InteriorPart.Luggage).Select(prop => prop.Turn).ToArray();
+                Assert.AreEqual(corners.Length, corners.Distinct().Count(), $"{message}: dos en la misma esquina");
             }
         }
 
-        static void AssertSide(InteriorMap map, InteriorRoom room, InteriorCell cell, RoomKind kind, InteriorProp[] sides, string message)
+        static void AssertPlace(InteriorMap map, InteriorRoom room, RoomKind kind, InteriorProp prop, string message)
         {
-            if (kind == RoomKind.Dormitory || kind == RoomKind.Store)
+            message = $"{message}, {prop.Part}";
+            var cell = prop.Cell;
+            var next = (prop.Turn + 1) % 4;
+            var beside = cell + Steps[prop.Turn];
+            Assert.IsTrue(room.Cells.Any(other => other.IsSame(cell)), message);
+            switch (prop.Part)
             {
-                var blind = Enumerable.Range(0, 4)
-                    .Where(turn => IsWall(room, cell, turn) && !map.Doors.Any(door => door.Joins(cell, cell + Steps[turn]))).ToArray();
-                Assert.AreEqual(blind.Length > 0 ? 1 : 0, sides.Length, message);
-                Assert.IsTrue(sides.All(side => blind.Contains(side.Turn)), $"{message}: tapa una puerta");
-                return;
-            }
+                case InteriorPart.Wall:
+                case InteriorPart.Window:
+                    Assert.IsTrue(IsWall(room, cell, prop.Turn) && !HasDoor(map, cell, Steps[prop.Turn]), $"{message}: tapa una puerta");
+                    Assert.IsFalse(kind == RoomKind.Entrance && prop.Turn == 0, $"{message}: tapa la salida");
+                    if (prop.Part == InteriorPart.Window)
+                    {
+                        Assert.IsFalse(map.Rooms.Any(other => other.Cells.Any(item => item.IsSame(beside))), $"{message}: no da fuera");
+                        Assert.IsTrue(kind != RoomKind.Store && kind != RoomKind.Machines, $"{message}: el hangar no tiene");
+                    }
 
-            Assert.AreEqual(1, sides.Length, message);
-            var turn = sides[0].Turn;
-            Assert.IsTrue(kind == RoomKind.Entrance ? turn == 0 : IsWall(room, cell, turn) && IsWall(room, cell, (turn + 1) % 4), $"{message}: sin esquina");
+                    break;
+                case InteriorPart.Marks:
+                    Assert.IsTrue(IsWall(room, cell, prop.Turn), message);
+                    break;
+                case InteriorPart.Corner:
+                case InteriorPart.Luggage:
+                    Assert.IsTrue(IsWall(room, cell, prop.Turn) && IsWall(room, cell, next), $"{message}: sin esquina");
+                    break;
+                case InteriorPart.Center:
+                case InteriorPart.Treasure:
+                    Assert.AreNotEqual(RoomKind.Machines, kind, message);
+                    Assert.IsFalse(HasDoor(map, cell, new InteriorCell(0, 0, 1)) || HasDoor(map, cell, new InteriorCell(0, 0, -1)), $"{message}: en un hueco");
+                    break;
+                case InteriorPart.Big:
+                    Assert.IsFalse(IsWall(room, cell, prop.Turn), $"{message}: en una pared");
+                    break;
+                case InteriorPart.Dock:
+                    Assert.AreEqual(RoomKind.Store, kind, message);
+                    Assert.IsFalse(IsWall(room, cell, prop.Turn) || IsWall(room, cell, next), $"{message}: en una pared");
+                    break;
+            }
         }
+
+        static bool IsMiddle(InteriorPart part) => part == InteriorPart.Center || part == InteriorPart.Treasure;
+
+        static bool IsOnWall(InteriorPart part) => part == InteriorPart.Wall || part == InteriorPart.Window || part == InteriorPart.Marks;
+
+        static bool HasDoor(InteriorMap map, InteriorCell cell, InteriorCell step) => map.Doors.Any(door => door.Joins(cell, cell + step));
 
         static bool IsWall(InteriorRoom room, InteriorCell cell, int turn) => !room.Cells.Any(other => other.IsSame(cell + Steps[turn]));
 
@@ -235,10 +226,10 @@ namespace Submarine.World.Tests
             var hash = 0;
             foreach (var decor in map.Decor)
             {
-                hash = WorldRandom.Hash(hash, (int)decor.Kind, decor.Stage);
+                hash = WorldRandom.Hash(hash, (int)decor.Kind, decor.Stage, decor.Variant);
                 foreach (var prop in decor.Props)
                 {
-                    hash = WorldRandom.Hash(hash, (int)prop.Part, prop.Turn);
+                    hash = WorldRandom.Hash(hash, (int)prop.Part, prop.Turn, prop.Variant);
                     hash = WorldRandom.Hash(hash, prop.Cell.X, prop.Cell.Z, prop.Cell.Floor);
                 }
             }

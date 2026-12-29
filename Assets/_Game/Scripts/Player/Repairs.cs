@@ -227,7 +227,7 @@ namespace Submarine.Player
         // Ve al jugador con retraso: de ahí el margen.
         bool CanTake(ulong clientId, Tool tool)
         {
-            if (!CanHold(clientId) || crew.Bodies.IsCarrying(clientId))
+            if (!CanHold(clientId))
             {
                 return false;
             }
@@ -239,7 +239,8 @@ namespace Submarine.Player
         bool CanHold(ulong clientId)
         {
             var holder = crew.FindAvatar(clientId);
-            return holder != null && holder.IsAlive && holder.IsAboard && vessel.FindSeat(clientId) == null;
+            return holder != null && holder.IsAlive && holder.IsAboard && vessel.FindSeat(clientId) == null
+                && !crew.Bodies.IsCarrying(clientId);
         }
 
         // Una avería abierta y a mano. Hacia dónde mira no se sabe aquí.
@@ -294,7 +295,7 @@ namespace Submarine.Player
             }
         }
 
-        // En cada paso: así sentarse, salir, morir o desconectarse la devuelven sin avisar aquí.
+        // En cada paso: así sentarse, salir, coger un cuerpo, morir o desconectarse la devuelven sin avisar aquí.
         void FixedUpdate()
         {
             if (!IsSpawned || !IsServer)

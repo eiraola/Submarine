@@ -12,7 +12,7 @@ namespace Submarine.World
     public sealed class WorldPlanner
     {
         // Cada tarea, con su propio azar.
-        enum Task { Breaches = 1, Places, Hollows, Portals, Paths }
+        enum Task { Breaches = 1, Places, Hollows, Portals, Paths, Variants }
 
         // Metros de un portal a la montaña que tiene debajo.
         const double PortalLift = 35.0;
@@ -59,9 +59,28 @@ namespace Submarine.World
                 }
             }
 
+            ChooseVariants();
             ListContacts();
             plan.Check = ComputeCheck();
             return true;
+        }
+
+        // El primero de cada tipo, al azar. Los demás del mapa, el siguiente de la lista: dos seguidos nunca son iguales.
+        void ChooseVariants()
+        {
+            var random = RandomFor(Task.Variants, 0);
+            var last = new Dictionary<string, int>();
+            foreach (var layer in plan.Layers)
+            {
+                for (var i = 0; i < layer.Places.Count; i++)
+                {
+                    var type = layer.Settings.Places[i];
+                    var count = type.Prefabs.Count;
+                    var variant = last.TryGetValue(type.Name, out var previous) ? (previous + 1) % count : (int)random.Next(count);
+                    last[type.Name] = variant;
+                    layer.Places[i].Variant = variant;
+                }
+            }
         }
 
         bool TryPlaceLayer(int layer)

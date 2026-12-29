@@ -26,7 +26,7 @@ namespace Submarine.Piloting.Tests
         [Test]
         public void OnlyTheViewerHasTheFarOne([Values] bool isViewer)
         {
-            avatar.PlaceBody(null, isVisible: !isViewer);
+            avatar.PlaceBody(null, isViewer, isVisible: !isViewer);
             Assert.IsTrue(Find("Glow").enabled);
             Assert.AreEqual(isViewer, Find("Far Glow").enabled);
         }
@@ -35,7 +35,7 @@ namespace Submarine.Piloting.Tests
         public void BothGoOutOfTheWater([Values] bool isViewer)
         {
             avatar.transform.position = new Vector3(0f, 5f, 0f);
-            avatar.PlaceBody(null, isVisible: !isViewer);
+            avatar.PlaceBody(null, isViewer, isVisible: !isViewer);
             Assert.IsFalse(Find("Glow").enabled);
             Assert.IsFalse(Find("Far Glow").enabled);
         }

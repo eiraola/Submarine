@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Submarine.Piloting
 {
     /// <summary>
-    /// La vida del casco y sus averías. El anfitrión agrupa los golpes en choques, y las averías bajan la energía disponible.
+    /// La vida del casco y sus averías. El anfitrión agrupa los golpes en choques y cuenta los de la presión. Las averías bajan la energía disponible.
     /// </summary>
     public sealed class Hull : NetworkBehaviour
     {
@@ -20,6 +20,9 @@ namespace Submarine.Piloting
 
         readonly NetworkVariable<float> life = new NetworkVariable<float>();
 
+        // En hora del servidor. 0, sin exceso.
+        readonly NetworkVariable<double> nextPressureHit = new NetworkVariable<double>();
+
         // Siempre tres, uno por sitio.
         NetworkList<Fault> faults;
 
@@ -32,6 +35,12 @@ namespace Submarine.Piloting
         float crashLoss;
         int crashSite;
 
+        // Solo en el anfitrión.
+        PressureClock pressure;
+
+        // En este equipo. Ya se ha avisado y aún no se ha subido lo bastante.
+        bool isNearLimit;
+
         // Solo en el anfitrión. Lo que ha avanzado cada sitio y aún no está en faults.
         readonly float[] unshared = new float[SiteCount];
 
@@ -41,11 +50,26 @@ namespace Submarine.Piloting
         /// <summary>Solo en el anfitrión. Con su nivel; otra vez si el mismo choque la agrava.</summary>
         public event Action<int> FaultOpened;
 
+        /// <summary>Solo en el anfitrión. Vida que ha quitado la presión.</summary>
+        public event Action<float> PressureStruck;
+
+        /// <summary>En todos los equipos, sin red. El casco se acerca a su límite de profundidad.</summary>
+        public event Action LimitNeared;
+
         /// <summary>En todos los equipos. Vida perdida.</summary>
         public event Action<float> Struck;
 
         public DamageSettings Settings => settings;
         public float Life => life.Value;
+
+        /// <summary>Lo que falta para el próximo golpe de la presión. Null sin exceso.</summary>
+        // El reloj de un cliente va un poco por detrás: sin el tope empezaría en 16.
+        public float? PressureSecondsLeft => nextPressureHit.Value == 0.0
+            ? null
+            : Mathf.Clamp((float)(nextPressureHit.Value - NetworkManager.ServerTime.Time), 0f, settings.PressureInterval);
+
+        /// <summary>Desde aquí se avisa del límite.</summary>
+        public bool IsNearLimit => vessel.Depth >= vessel.MaxDepth - settings.LimitWarning;
 
         /// <summary>Sitios de avería, con ella o sin ella. 0 hasta que llegan los datos.</summary>
         public int FaultCount => faults.Count;
@@ -78,7 +102,15 @@ namespace Submarine.Piloting
             }
         }
 
-        /// <summary>Solo en el anfitrión. Como nuevo. La energía que devuelven las averías queda libre.</summary>
+        /// <summary>Solo en el anfitrión, al terminar la partida. La presión no golpea hasta <see cref="Restore"/>.</summary>
+        public void StopPressure()
+        {
+            enabled = false;
+            pressure = default;
+            nextPressureHit.Value = 0.0;
+        }
+
+        /// <summary>Solo en el anfitrión. Como nuevo y sin presión. La energía que devuelven las averías queda libre.</summary>
         public void Restore()
         {
             life.Value = settings.MaxHull;
@@ -88,6 +120,8 @@ namespace Submarine.Piloting
             }
 
             crashTime = float.NegativeInfinity;
+            StopPressure();
+            enabled = true;
             UpdateEnergyLimit();
         }
 
@@ -170,7 +204,7 @@ namespace Submarine.Piloting
                 return;
             }
 
-            OpenFault(DamageRules.LevelOf(crashLoss, crashRoll, settings));
+            WorsenCrash(DamageRules.LevelOf(crashLoss, crashRoll, settings));
         }
 
         void StartCrash()
@@ -183,7 +217,7 @@ namespace Submarine.Piloting
         }
 
         // Una por choque: si crece, la agrava en su mismo sitio.
-        void OpenFault(int level)
+        void WorsenCrash(int level)
         {
             if (level == 0)
             {
@@ -200,7 +234,12 @@ namespace Submarine.Piloting
                 return;
             }
 
-            SetFault(crashSite, Fault.Create(level));
+            OpenFault(crashSite, level);
+        }
+
+        void OpenFault(int site, int level)
+        {
+            SetFault(site, Fault.Create(level));
             UpdateEnergyLimit();
             FaultOpened?.Invoke(level);
         }
@@ -223,6 +262,77 @@ namespace Submarine.Piloting
             }
 
             return site;
+        }
+
+        // Presión. En física, como la profundidad, que mueve Vessel antes que esto.
+
+        void FixedUpdate()
+        {
+            if (!IsSpawned)
+            {
+                return;
+            }
+
+            WarnLimit();
+            if (IsServer)
+            {
+                Press();
+            }
+        }
+
+        void WarnLimit()
+        {
+            if (!isNearLimit && IsNearLimit)
+            {
+                isNearLimit = true;
+                LimitNeared?.Invoke();
+            }
+            else if (vessel.Depth < vessel.MaxDepth - settings.LimitWarning - settings.LimitWarningReset)
+            {
+                isNearLimit = false;
+            }
+        }
+
+        void Press()
+        {
+            var excess = vessel.Depth - vessel.MaxDepth;
+            var isHit = pressure.Step(excess, Time.fixedDeltaTime, settings);
+            if (!DamageRules.IsPressed(excess, settings))
+            {
+                nextPressureHit.Value = 0.0;
+                return;
+            }
+
+            if (isHit || nextPressureHit.Value == 0.0)
+            {
+                nextPressureHit.Value = NetworkManager.ServerTime.Time + pressure.SecondsLeft(settings);
+            }
+
+            if (isHit)
+            {
+                StrikeByPressure(excess);
+            }
+        }
+
+        // Sin escudos. Con las tres averías abiertas, solo quita vida.
+        void StrikeByPressure(float excess)
+        {
+            var before = life.Value;
+            life.Value = Mathf.Max(0f, before - DamageRules.PressureLossOf(excess, settings));
+            var loss = before - life.Value;
+            StruckRpc(loss);
+            PressureStruck?.Invoke(loss);
+            if (life.Value <= 0f)
+            {
+                Destroyed?.Invoke();
+                return;
+            }
+
+            var site = FindFreeSite();
+            if (site != NoSite)
+            {
+                OpenFault(site, DamageRules.PressureLevelOf(excess, random.NextDouble(), settings));
+            }
         }
 
         void UpdateEnergyLimit()

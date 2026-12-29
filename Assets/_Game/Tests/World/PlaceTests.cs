@@ -61,27 +61,30 @@ namespace Submarine.World.Tests
                 {
                     foreach (var type in layer.Places)
                     {
-                        Assert.AreEqual(type.HasInterior, type.Prefab.Door != null, type.Name);
-                        if (!type.HasInterior)
+                        foreach (var prefab in type.Prefabs)
                         {
-                            continue;
-                        }
+                            Assert.AreEqual(type.HasInterior, prefab.Door != null, prefab.name);
+                            if (!type.HasInterior)
+                            {
+                                continue;
+                            }
 
-                        found++;
-                        var place = Object.Instantiate(type.Prefab);
-                        SceneManager.MoveGameObjectToScene(place.gameObject, scene);
-                        Physics.SyncTransforms();
-                        for (var item = 0; item < type.Loot.Count; item++)
-                        {
-                            Assert.AreEqual(0, place.GetPoints(item).Count, type.Name);
-                        }
+                            found++;
+                            var place = Object.Instantiate(prefab);
+                            SceneManager.MoveGameObjectToScene(place.gameObject, scene);
+                            Physics.SyncTransforms();
+                            for (var item = 0; item < type.Loot.Count; item++)
+                            {
+                                Assert.AreEqual(0, place.GetPoints(item).Count, prefab.name);
+                            }
 
-                        AssertStandsAt(place.Door.TransformPoint(side, -Interior.DoorHeight, toDoor), scene.GetPhysicsScene(), type.Name);
-                        Object.DestroyImmediate(place.gameObject);
+                            AssertStandsAt(place.Door.TransformPoint(side, -Interior.DoorHeight, toDoor), scene.GetPhysicsScene(), prefab.name);
+                            Object.DestroyImmediate(place.gameObject);
+                        }
                     }
                 }
 
-                Assert.AreEqual(5, found);
+                Assert.AreEqual(10, found);
             }
             finally
             {
@@ -107,19 +110,27 @@ namespace Submarine.World.Tests
             {
                 foreach (var type in layer.Places)
                 {
-                    foreach (var part in type.Prefab.GetComponentsInChildren<MeshFilter>())
+                    foreach (var prefab in type.Prefabs)
                     {
-                        var toPlace = type.Prefab.transform.worldToLocalMatrix * part.transform.localToWorldMatrix;
-                        foreach (var vertex in part.sharedMesh.vertices)
-                        {
-                            var point = toPlace.MultiplyPoint3x4(vertex);
-                            if (point.y < MaxHeight)
-                            {
-                                Assert.LessOrEqual(new Vector2(point.x, point.z).magnitude, type.BuiltRadius, $"{type.Name}: {part.name}");
-                            }
-                        }
+                        AssertGroundRadius(prefab, type.BuiltRadius);
                     }
                 }
+            }
+        }
+
+        static void AssertGroundRadius(Place prefab, float builtRadius)
+        {
+            foreach (var part in prefab.GetComponentsInChildren<MeshFilter>())
+            {
+                var toPlace = prefab.transform.worldToLocalMatrix * part.transform.localToWorldMatrix;
+                var farthest = 0f;
+                foreach (var vertex in part.sharedMesh.vertices)
+                {
+                    var point = toPlace.MultiplyPoint3x4(vertex);
+                    farthest = point.y < MaxHeight ? Mathf.Max(farthest, new Vector2(point.x, point.z).magnitude) : farthest;
+                }
+
+                Assert.LessOrEqual(farthest, builtRadius, $"{prefab.name}: {part.name}");
             }
         }
 
@@ -130,7 +141,11 @@ namespace Submarine.World.Tests
             {
                 foreach (var place in layer.Places)
                 {
-                    Assert.IsTrue(place.Prefab != null, place.Name);
+                    Assert.AreEqual(place.HasInterior ? 2 : 1, place.Prefabs.Count, place.Name);
+                    foreach (var prefab in place.Prefabs)
+                    {
+                        Assert.IsTrue(prefab != null, place.Name);
+                    }
                 }
             }
         }
@@ -160,7 +175,7 @@ namespace Submarine.World.Tests
             {
                 foreach (var place in layer.Places)
                 {
-                    if (place.Prefab == prefab)
+                    if (place.Prefabs[0] == prefab)
                     {
                         types.Add(place);
                     }

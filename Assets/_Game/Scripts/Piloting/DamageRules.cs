@@ -36,6 +36,33 @@ namespace Submarine.Piloting
                 odds = settings.FaultOdds[i];
             }
 
+            return PickLevel(odds, roll);
+        }
+
+        // Presión
+
+        /// <summary>Pasado el margen, el casco sufre.</summary>
+        /// <param name="excess">Metros por debajo del límite.</param>
+        public static bool IsPressed(float excess, DamageSettings settings) => excess > settings.PressureMargin;
+
+        /// <summary>Vida que quita cada golpe. Los escudos no protegen.</summary>
+        /// <param name="excess">Metros por debajo del límite, con el margen.</param>
+        public static float PressureLossOf(float excess, DamageSettings settings)
+        {
+            return settings.PressureDamage + settings.PressureDamagePerHundred * excess / 100f;
+        }
+
+        /// <summary>El nivel de la avería que abre cada golpe: las filas de los choques, una cada ciertos metros.</summary>
+        /// <param name="excess">Metros por debajo del límite, con el margen.</param>
+        /// <param name="roll">De 0 a 1, sin llegar a 1.</param>
+        public static int PressureLevelOf(float excess, double roll, DamageSettings settings)
+        {
+            var row = Mathf.Min((int)(excess / settings.PressureMetersPerRow), settings.FaultOdds.Count - 1);
+            return PickLevel(settings.FaultOdds[row], roll);
+        }
+
+        static int PickLevel(FaultOdds odds, double roll)
+        {
             var percent = roll * 100.0;
             return percent < odds.Level1 ? 1
                 : percent < odds.Level1 + odds.Level2 ? 2

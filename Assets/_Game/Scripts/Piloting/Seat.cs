@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Submarine.Piloting
 {
-    /// <summary>Un asiento de la cabina: quién lo ocupa. Lo reparte el anfitrión.</summary>
+    /// <summary>Un asiento de la cabina, o el periscopio: quién lo ocupa. Lo reparte el anfitrión.</summary>
     public sealed class Seat : NetworkBehaviour
     {
         /// <summary>Valor de <see cref="OccupantId"/> con el asiento libre. El 0 es el anfitrión.</summary>
@@ -20,12 +20,16 @@ namespace Submarine.Piloting
         /// <summary>En la copia de la cabina.</summary>
         public Vector3 Position { get; private set; }
 
+        /// <summary>Hacia dónde mira quien se sienta, en la copia de la cabina.</summary>
+        public Quaternion Rotation { get; private set; }
+
         /// <summary>En la copia de la cabina.</summary>
         public Vector3 ExitPosition { get; private set; }
 
         void Awake()
         {
             Position = vessel.ToCabin(place.position);
+            Rotation = Quaternion.Inverse(vessel.transform.rotation) * place.rotation;
             ExitPosition = vessel.ToCabin(exit.position);
         }
 
@@ -56,6 +60,12 @@ namespace Submarine.Piloting
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestRpc(RpcParams rpcParams = default)
         {
+            var isPeriscope = this == vessel.PeriscopeSeat;
+            if (isPeriscope && !vessel.HasStation(Station.Periscope))
+            {
+                return;
+            }
+
             // Una persona, un asiento.
             var clientId = rpcParams.Receive.SenderClientId;
             if (OccupantId != Nobody
@@ -68,7 +78,8 @@ namespace Submarine.Piloting
 
             // El asiento está en la copia de la cabina: cerca de él, seguro que va a bordo.
             var distance = Vector3.Distance(client.PlayerObject.transform.position, Position);
-            if (distance <= vessel.Settings.InteractRange + vessel.Settings.LatencyMargin)
+            var range = isPeriscope ? vessel.Settings.PeriscopeRange : vessel.Settings.InteractRange;
+            if (distance <= range + vessel.Settings.LatencyMargin)
             {
                 occupantId.Value = clientId;
             }

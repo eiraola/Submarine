@@ -35,20 +35,26 @@ namespace Submarine.World.Tests
             var interior = CreateInterior();
             var entering = Outside.rotation * Vector3.back;
             Assert.Greater(Vector3.Dot(entering, Outside.position - Passages.FeetAt(Outside, 1f)), 0f, "Antes de entrar");
-            AssertBehind(interior.InsideDoor, Passages.FeetAt(interior.InsideDoor, 1.5f), entering);
-            AssertBehind(Outside, Passages.FeetAt(Outside, 0.9f), interior.InsideDoor.rotation * Vector3.back);
+            AssertBehind(interior.InsideDoor, true, Passages.FeetAt(interior.InsideDoor, 1.5f), entering);
+            AssertBehind(Outside, false, Passages.FeetAt(Outside, 0.9f), interior.InsideDoor.rotation * Vector3.back);
         }
 
         [TestCase(0f, 0f, 1.5f, true, TestName = "Delante")]
         [TestCase(2.2f, 1f, 0.5f, true, TestName = "En la esquina de la entrada")]
         [TestCase(0f, 0f, -0.5f, false, TestName = "Detrás")]
-        [TestCase(2.8f, 0f, 0.5f, false, TestName = "En la sala de al lado")]
+        [TestCase(3.2f, 0f, 0.5f, false, TestName = "En la sala de al lado")]
         [TestCase(0f, -1.7f, 0.5f, false, TestName = "En la sala de abajo")]
+        [TestCase(0f, 1.9f, 0.5f, false, TestName = "En la sala de arriba")]
         public void TheDoorIsUsedOnlyFromItsRoom(float right, float up, float forward, bool expected)
         {
             var eyes = Outside.position + Outside.rotation * new Vector3(right, up, forward);
-            Assert.AreEqual(expected, Passages.IsInFrontOfBaseDoor(Outside, eyes));
+            Assert.AreEqual(expected, Passages.IsInFrontOfBaseDoor(Outside, true, eyes));
         }
+
+        // Fuera no hay techo: se entra también desde algo más arriba.
+        [Test]
+        public void TheOutsideDoorHasNoCeiling() =>
+            Assert.IsTrue(Passages.IsInFrontOfBaseDoor(Outside, false, Outside.position + Outside.rotation * new Vector3(0f, 1.9f, 0.5f)));
 
         [Test]
         public void ThePositionFromBeforeTheDoorDoesNotCount()
@@ -173,7 +179,7 @@ namespace Submarine.World.Tests
                         {
                             var isOpen = System.Array.Exists(interior.Map.Doors, door => door.Joins(cell, Next(cell, side)))
                                 || System.Array.Exists(room.Cells, other => other.IsSame(Next(cell, side)));
-                            var center = interior.GetFloor(cell) + side * 1.9f + Vector3.up * 0.8f;
+                            var center = interior.GetFloor(cell) + side * (Interior.InnerSize / 2f - 0.45f) + Vector3.up * 0.8f;
                             for (var slot = 0; slot < Inventory.SlotCount && !isOpen; slot++)
                             {
                                 var point = (Vector3)find.Invoke(loot, new object[] { interior.ToWorld(center), slot });
@@ -190,10 +196,10 @@ namespace Submarine.World.Tests
 
         static InteriorCell Next(InteriorCell cell, Vector3 side) => cell + new InteriorCell((int)side.x, (int)side.z, 0);
 
-        static void AssertBehind(Pose door, Vector3 feet, Vector3 look)
+        static void AssertBehind(Pose door, bool isInside, Vector3 feet, Vector3 look)
         {
             var eyes = feet + Vector3.up * 1.6f;
-            Assert.IsTrue(Passages.IsInFrontOfBaseDoor(door, eyes));
+            Assert.IsTrue(Passages.IsInFrontOfBaseDoor(door, isInside, eyes));
             Assert.Less(Vector3.Dot(look, (door.position - eyes).normalized), -0.9f);
         }
 
@@ -236,12 +242,12 @@ namespace Submarine.World.Tests
             {
                 for (var i = 0; i < layer.Places.Count; i++)
                 {
-                    places.Add(Place.Create(layer.Settings.Places[i].Prefab, layer.Places[i], root));
+                    places.Add(Place.Create(layer.PrefabOf(i), layer.Places[i], root));
                 }
             }
 
             var interiors = Create("Interiors").AddComponent<WorldInteriors>();
-            InteriorBuilder.Connect(interiors);
+            InteriorKitBuilder.Connect(interiors);
             interiors.Generate(plan, places);
             interior = System.Array.Find(new List<Interior>(interiors.ByPlace).ToArray(), item => item != null);
             return interiors;

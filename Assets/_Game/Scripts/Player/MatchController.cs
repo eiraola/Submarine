@@ -79,6 +79,7 @@ namespace Submarine.Player
                 crew.Store.Traded += Save;
                 trunk.CogAdded += OnCogAdded;
                 crew.Hull.FaultOpened += OnFaultOpened;
+                crew.Hull.PressureStruck += OnPressureStruck;
                 crew.Hull.Destroyed += OnHullDestroyed;
             }
         }
@@ -119,6 +120,10 @@ namespace Submarine.Player
         {
             crew.Store.SetMoney(loaded.Money);
             vessel.SetSpeedLevel(loaded.SpeedLevel);
+
+            // Las partidas anteriores a F11 no lo tienen.
+            vessel.SetDepthLevel(Mathf.Max(1, loaded.DepthLevel));
+            vessel.SetStations(loaded.Stations);
             vessel.RestoreEnergy(loaded.Energy);
             trunk.SetCogs(loaded.Cogs);
             loaded = null;
@@ -137,6 +142,7 @@ namespace Submarine.Player
                 crew.Store.Traded -= Save;
                 trunk.CogAdded -= OnCogAdded;
                 crew.Hull.FaultOpened -= OnFaultOpened;
+                crew.Hull.PressureStruck -= OnPressureStruck;
                 crew.Hull.Destroyed -= OnHullDestroyed;
             }
         }
@@ -246,6 +252,7 @@ namespace Submarine.Player
                 IsDestroyed = isDestroyed
             };
             vessel.Stop();
+            crew.Hull.StopPressure();
             dive.enabled = false;
 
             // Lo último: si el disco falla, la partida ya ha terminado bien.
@@ -285,11 +292,14 @@ namespace Submarine.Player
             vessel.ReturnToDock(0f);
             crew.Hull.Restore();
             crew.Repairs.Clear();
+            crew.Baits.Clear();
             crew.Radar.ResetRadar();
             dive.Restart();
             beacon.Clear();
             crew.Store.SetMoney(0);
             vessel.SetSpeedLevel(1);
+            vessel.SetDepthLevel(1);
+            vessel.SetStations(0);
             vessel.ResetEnergy();
             trunk.SetCogs(0);
             map.Generate(PickSeed());
@@ -301,6 +311,7 @@ namespace Submarine.Player
             foreach (var avatar in crew.Avatars)
             {
                 avatar.Inventory.TakeAll();
+                avatar.Effects.Clear();
                 ReviveAtDock(avatar);
             }
 
@@ -320,8 +331,10 @@ namespace Submarine.Player
             }
 
             var feet = avatar.HostPosition;
+            vessel.ReleaseSeats(avatar.OwnerClientId);
             var wasCarrying = crew.Bodies.PutDown(avatar);
             avatar.Vitals.Die();
+            avatar.Effects.Clear();
             DropItems(feet, avatar.Inventory.TakeAll());
             crew.Bodies.Add(avatar, wasCarrying ? feet + Vector3.up * BodySpacing : feet);
             lastDeathName = avatar.PlayerName;
@@ -342,6 +355,11 @@ namespace Submarine.Player
                 Amount = crew.Hull.Settings.FaultEnergy[level - 1],
                 FaultLevel = level
             });
+        }
+
+        void OnPressureStruck(float loss)
+        {
+            crew.Notices.Announce(new CrewNotice { Kind = CrewNoticeKind.Pressure, HullLoss = loss });
         }
 
         // A media altura. Dentro de una base puede no quedar nadie: sin las paredes de su sala, acabarían al otro lado.
@@ -381,6 +399,9 @@ namespace Submarine.Player
         void ReviveAtDock(PlayerAvatar avatar)
         {
             avatar.MoveTo(passages.FindDockPoint(avatar.OwnerClientId).position);
+
+            // Antes de revivir: el oxígeno que recibe es el de su traje.
+            avatar.Suit.Reset();
             avatar.Vitals.Revive();
         }
 
@@ -418,7 +439,8 @@ namespace Submarine.Player
                 Position = avatar.HostPosition,
                 Rotation = avatar.transform.rotation,
                 Oxygen = avatar.Vitals.Oxygen,
-                Items = avatar.Inventory.Items
+                Items = avatar.Inventory.Items,
+                Suit = avatar.Suit.Levels
             };
         }
 
@@ -469,7 +491,7 @@ namespace Submarine.Player
                 Life = life,
                 Position = point.position,
                 Rotation = point.rotation,
-                Oxygen = settings.OxygenTime
+                Oxygen = settings.SuitOxygenTimes[0]
             };
         }
 
@@ -482,6 +504,9 @@ namespace Submarine.Player
             {
                 Save();
             }
+
+            // Después de guardar, para que lo guardado siga siendo de fuera de la inmersión.
+            loot.Refill(map.ForagePoints);
 
             // Quien ha muerto en el muelle hace un momento no se queda sin la inmersión.
             ReviveAll();
@@ -515,6 +540,11 @@ namespace Submarine.Player
         {
             // Lo primero: se guarda sin averías.
             crew.Hull.Restore();
+            foreach (var avatar in crew.Avatars)
+            {
+                avatar.Effects.Clear();
+            }
+
             ReviveAll();
             crew.Bodies.Clear();
 
@@ -537,7 +567,8 @@ namespace Submarine.Player
             {
                 player.Life = LifeState.Alive;
                 player.Position = passages.FindDockPoint(0).position;
-                player.Oxygen = settings.OxygenTime;
+                player.Suit = default;
+                player.Oxygen = settings.SuitOxygenTimes[0];
             }
         }
 
@@ -636,6 +667,8 @@ namespace Submarine.Player
                 SavedAtUtc = DateTime.UtcNow.Ticks,
                 Money = crew.Store.Money,
                 SpeedLevel = vessel.SpeedLevel,
+                DepthLevel = vessel.DepthLevel,
+                Stations = vessel.Stations,
                 Cogs = trunk.Cogs,
                 Loot = new List<LootEntry>(loot.Count),
                 MapSeed = map.Plan.Seed,

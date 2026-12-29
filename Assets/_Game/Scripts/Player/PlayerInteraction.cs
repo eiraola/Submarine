@@ -12,7 +12,7 @@ namespace Submarine.Player
 {
     /// <summary>
     /// La tecla E del propietario: qué haría ahora y la petición al pulsarla o al mantenerla. Decide el anfitrión.
-    /// También los clics en el panel de energía y en las averías, que no compiten con ella.
+    /// También los clics en el periscopio, en el panel de energía y en las averías, que no compiten con ella.
     /// </summary>
     public sealed class PlayerInteraction : NetworkBehaviour
     {
@@ -27,6 +27,11 @@ namespace Submarine.Player
         [SerializeField] LayerMask obstacles;
 
         InputAction interactAction, energyAddAction, energyRemoveAction;
+
+        const int NoRecipe = -1;
+
+        // Segundos que lleva cocinando.
+        float cookingTime;
 
         // Uno por pulsación. Null si no se mantiene nada.
         CancellationTokenSource hold;
@@ -46,8 +51,9 @@ namespace Submarine.Player
         /// <summary>El cuerpo que se apunta, se recoge o se reanima, o el que ya se lleva si la tecla lo deja o impide coger otro.</summary>
         public BodyEntry TargetBody { get; private set; }
 
-        /// <summary>Al coger un cuerpo se le caerá algo.</summary>
-        public bool WillDropCargo => inventory.Items.Weight(LootSettings) > LootSettings.MaxWeight - Bodies.Weight;
+        /// <summary>Al coger un cuerpo se le caerá algo. A bordo, nunca.</summary>
+        public bool WillDropCargo => !Vessel.IsInCabin(transform.position)
+            && inventory.Items.Weight(LootSettings) > inventory.MaxWeight - Bodies.WeightFor(inventory.MaxWeight);
 
         /// <summary>El asiento libre u ocupado que tiene al lado. Null si hace otra cosa.</summary>
         public Seat TargetSeat { get; private set; }
@@ -59,8 +65,14 @@ namespace Submarine.Player
         public float HoldProgress { get; private set; }
         public bool IsDepositing { get; private set; }
 
-        /// <summary>La tienda está abierta para este jugador. Mientras tanto no hay otra interacción.</summary>
-        public bool IsStoreOpen { get; private set; }
+        /// <summary>La pantalla abierta de este jugador. Mientras tanto no hay otra interacción.</summary>
+        public OpenPanel Panel { get; private set; }
+
+        /// <summary>Índice de <see cref="LootSettings.Recipes"/>, o -1 si no cocina.</summary>
+        public int CookingRecipe { get; private set; } = NoRecipe;
+
+        /// <summary>De 0 a 1.</summary>
+        public float CookingProgress => CookingRecipe == NoRecipe ? 0f : cookingTime / LootSettings.CookTime;
 
         /// <summary>Solo en el propietario.</summary>
         public event Action<ActionNotice> ActionNoticeRaised;
@@ -118,7 +130,7 @@ namespace Submarine.Player
             Repairs.ClearAim();
             UpdateInteraction();
 
-            // Siempre: así morir, la pausa, mantener E, sentarse o la tienda sueltan la reparación sin tratarlos uno a uno.
+            // Siempre: así morir, la pausa, mantener E, sentarse o una pantalla sueltan la reparación sin tratarlos uno a uno.
             Repairs.ShareUse(FindUsedSite());
         }
 
@@ -128,7 +140,7 @@ namespace Submarine.Player
             if (!avatar.IsAlive || avatar.Crew.Match.Info.Phase == MatchPhase.Ended)
             {
                 CancelHold();
-                CloseStore();
+                ClosePanel();
                 ClearTarget();
                 Interaction = Interaction.None;
                 Loot.Highlight(0);
@@ -145,14 +157,10 @@ namespace Submarine.Player
                 return;
             }
 
-            // La tienda se cierra sola aquí y, si muere, más arriba.
-            if (IsStoreOpen && (IsDiveActive || IsOutOfHoldReach(Store.Position)))
-            {
-                CloseStore();
-            }
-
+            CheckPanel();
+            UpdateCooking();
             ClearTarget();
-            Interaction = IsStoreOpen ? Interaction.None : FindInteraction();
+            Interaction = Panel == OpenPanel.None ? FindInteraction() : Interaction.None;
             Loot.Highlight(targetId);
             if (interactAction.WasPressedThisFrame())
             {
@@ -166,13 +174,71 @@ namespace Submarine.Player
             }
         }
 
-        // El panel de energía o una avería: no se pueden mirar a la vez.
+        // Las pantallas se cierran solas aquí y, si muere, en UpdateInteraction. La cocina sigue con la inmersión.
+        void CheckPanel()
+        {
+            if (Panel == OpenPanel.None)
+            {
+                return;
+            }
+
+            if (Panel == OpenPanel.Kitchen)
+            {
+                if (IsOutOfReach(Vessel.PointOf(Station.Kitchen), LootSettings.CookReach))
+                {
+                    ClosePanel();
+                }
+            }
+            else if (IsDiveActive)
+            {
+                if (Panel == OpenPanel.Suits)
+                {
+                    Warn(ActionNotice.SuitsClosed);
+                }
+
+                ClosePanel();
+            }
+            else if (IsOutOfHoldReach(Panel == OpenPanel.Store ? Store.Position : Vessel.PointOf(Station.Suits)))
+            {
+                ClosePanel();
+            }
+        }
+
+        // Cerrar la pantalla lo cancela. El anfitrión comprueba el inventario al terminar.
+        void UpdateCooking()
+        {
+            if (CookingRecipe == NoRecipe)
+            {
+                return;
+            }
+
+            cookingTime += Time.deltaTime;
+            if (cookingTime >= LootSettings.CookTime)
+            {
+                inventory.CookRpc((byte)CookingRecipe);
+                CookingRecipe = NoRecipe;
+            }
+        }
+
+        // El periscopio, el panel de energía o una avería: no se pueden mirar a la vez.
         // En pausa las acciones están desactivadas: tampoco se resalta la fila.
         void UseWall()
         {
-            if (IsStoreOpen || !energyAddAction.enabled || !Vessel.IsInCabin(transform.position)
+            if (avatar.IsAtPeriscope && energyRemoveAction.WasPressedThisFrame())
+            {
+                Vessel.PeriscopeSeat.LeaveRpc();
+                return;
+            }
+
+            if (Panel != OpenPanel.None || !energyAddAction.enabled || !Vessel.IsInCabin(transform.position)
                 || Vessel.FindSeat(OwnerClientId) != null)
             {
+                return;
+            }
+
+            if (Interaction == Interaction.UsePeriscope && energyAddAction.WasPressedThisFrame())
+            {
+                Vessel.PeriscopeSeat.RequestRpc();
                 return;
             }
 
@@ -268,12 +334,32 @@ namespace Submarine.Player
             var bestAim = MinAim;
             if (Vessel.IsInCabin(feet))
             {
-                var inside = IsBestAim(eyes, Passages.FindDoorInside(eyes), settings.PassageRange, ref bestAim)
+                // Los tabiques tapan lo de las otras salas.
+                var inside = IsBestVisibleAim(eyes, Passages.FindDoorInside(eyes), settings.PassageRange, ref bestAim)
                     ? FindExit()
                     : Interaction.None;
-                if (IsBestAim(eyes, FindTrunk(), LootSettings.Reach, ref bestAim))
+                if (IsBestVisibleAim(eyes, FindTrunk(), LootSettings.Reach, ref bestAim))
                 {
                     inside = FindTrunkUse();
+                }
+
+                if (Vessel.HasStation(Station.Suits)
+                    && IsBestVisibleAim(eyes, Vessel.PointOf(Station.Suits), LootSettings.Reach, ref bestAim))
+                {
+                    inside = IsDiveActive ? Interaction.SuitsClosed : Interaction.OpenSuits;
+                }
+
+                if (Vessel.HasStation(Station.Kitchen)
+                    && IsBestVisibleAim(eyes, Vessel.PointOf(Station.Kitchen), LootSettings.Reach, ref bestAim))
+                {
+                    inside = Interaction.OpenKitchen;
+                }
+
+                if (Vessel.HasStation(Station.Periscope)
+                    && IsBestVisibleAim(eyes, Vessel.PointOf(Station.Periscope), Vessel.Settings.PeriscopeRange, ref bestAim))
+                {
+                    TargetSeat = Vessel.PeriscopeSeat;
+                    inside = TargetSeat.OccupantId == Seat.Nobody ? Interaction.UsePeriscope : Interaction.PeriscopeTaken;
                 }
 
                 if (TryAimTool(eyes, ref bestAim))
@@ -281,8 +367,9 @@ namespace Submarine.Player
                     inside = FindToolUse();
                 }
 
-                // El último: en empate gana el cuerpo.
-                return TryAimCabinBody(eyes, ref bestAim) ? FindBodyUse() : inside;
+                // Los últimos: en empate gana el cuerpo. Antes, los que se pueden reanimar: otro no debe taparlos.
+                var isBodyAimed = TryAimCabinBody(eyes, canRevive: true, ref bestAim) || TryAimCabinBody(eyes, canRevive: false, ref bestAim);
+                return isBodyAimed ? FindBodyUse() : inside;
             }
 
             var isInWater = Water.IsInWater(feet);
@@ -325,7 +412,7 @@ namespace Submarine.Player
             for (var i = 0; i < Repairs.ToolCount; i++)
             {
                 var tool = (Tool)i;
-                if (IsBestAim(eyes, Repairs.PointOf(tool), Repairs.Range, ref bestAim))
+                if (IsBestVisibleAim(eyes, Repairs.PointOf(tool), Repairs.Range, ref bestAim))
                 {
                     isAimed = true;
                     TargetTool = tool;
@@ -356,7 +443,7 @@ namespace Submarine.Player
             for (var i = 0; i < Loot.Count; i++)
             {
                 var entry = Loot[i];
-                if (IsBestVisibleAim(eyes, entry.Position, ref bestAim))
+                if (IsBestVisibleAim(eyes, entry.Position, LootSettings.Reach, ref bestAim))
                 {
                     targetId = entry.Id;
                     TargetStack = entry.Stack;
@@ -378,7 +465,8 @@ namespace Submarine.Player
             for (var i = 0; i < Bodies.Count; i++)
             {
                 var body = Bodies[i];
-                if (!body.IsCarried && !Vessel.IsInCabin(body.Position) && IsBestVisibleAim(eyes, body.Center, ref bestAim))
+                if (!body.IsCarried && !Vessel.IsInCabin(body.Position)
+                    && IsBestVisibleAim(eyes, body.Center, LootSettings.Reach, ref bestAim))
                 {
                     isAimed = true;
                     targetId = 0;
@@ -390,15 +478,15 @@ namespace Submarine.Player
             return isAimed;
         }
 
-        // Los tendidos en el suelo de la cabina.
-        bool TryAimCabinBody(Vector3 eyes, ref float bestAim)
+        // Los tendidos a bordo.
+        bool TryAimCabinBody(Vector3 eyes, bool canRevive, ref float bestAim)
         {
             var isAimed = false;
             for (var i = 0; i < Bodies.Count; i++)
             {
                 var body = Bodies[i];
-                if (!body.IsCarried && Vessel.IsInCabin(body.Position)
-                    && IsBestAim(eyes, body.Center, LootSettings.Reach, ref bestAim))
+                if (!body.IsCarried && Vessel.IsInCabin(body.Position) && Defibrillator.CanRevive(body) == canRevive
+                    && IsBestVisibleAim(eyes, body.Center, LootSettings.Reach, ref bestAim))
                 {
                     isAimed = true;
                     TargetBody = body;
@@ -410,19 +498,19 @@ namespace Submarine.Player
 
         Interaction FindBodyUse()
         {
-            if (avatar.Crew.FindAvatar(TargetBody.OwnerId) == null)
+            if (!Defibrillator.CanRevive(TargetBody))
             {
-                return Interaction.BodyOffline;
+                return Interaction.CarryBody;
             }
 
             return Defibrillator.IsInUse ? Interaction.DefibrillatorInUse : Interaction.Revive;
         }
 
-        // Al alcance de la mano y sin nada delante.
-        bool IsBestVisibleAim(Vector3 eyes, Vector3 target, ref float bestAim)
+        // A esa distancia y sin nada delante.
+        bool IsBestVisibleAim(Vector3 eyes, Vector3 target, float range, ref float bestAim)
         {
             var aim = bestAim;
-            if (!IsBestAim(eyes, target, LootSettings.Reach, ref aim)
+            if (!IsBestAim(eyes, target, range, ref aim)
                 || Physics.Linecast(eyes, target, obstacles, QueryTriggerInteraction.Ignore))
             {
                 return false;
@@ -537,7 +625,13 @@ namespace Submarine.Player
                     StartDeposit();
                     break;
                 case Interaction.OpenStore:
-                    IsStoreOpen = true;
+                    Panel = OpenPanel.Store;
+                    break;
+                case Interaction.OpenSuits:
+                    Panel = OpenPanel.Suits;
+                    break;
+                case Interaction.OpenKitchen:
+                    Panel = OpenPanel.Kitchen;
                     break;
                 case Interaction.TakeTool:
                 case Interaction.SwapTool:
@@ -556,7 +650,22 @@ namespace Submarine.Player
             }
         }
 
-        public void CloseStore() => IsStoreOpen = false;
+        public void ClosePanel()
+        {
+            Panel = OpenPanel.None;
+            CookingRecipe = NoRecipe;
+        }
+
+        /// <summary>Con la cocina abierta. Mientras cocina, no hace nada.</summary>
+        /// <param name="recipe">Índice de <see cref="LootSettings.Recipes"/>.</param>
+        public void StartCooking(int recipe)
+        {
+            if (Panel == OpenPanel.Kitchen && CookingRecipe == NoRecipe)
+            {
+                CookingRecipe = recipe;
+                cookingTime = 0f;
+            }
+        }
 
         void LeaveToWater()
         {
@@ -574,7 +683,7 @@ namespace Submarine.Player
 
         void StartPickUp()
         {
-            var room = inventory.Items.RoomFor(TargetStack, LootSettings, inventory.BodyWeight, out var block);
+            var room = inventory.RoomFor(TargetStack, out var block);
             if (room == 0)
             {
                 Warn(block);
@@ -587,7 +696,7 @@ namespace Submarine.Player
         void PickUp()
         {
             // Si solo cabe una parte, el resto se queda y se explica igual.
-            inventory.Items.RoomFor(TargetStack, LootSettings, inventory.BodyWeight, out var block);
+            inventory.RoomFor(TargetStack, out var block);
             Warn(block);
             inventory.PickUpRpc(targetId);
         }
@@ -734,7 +843,9 @@ namespace Submarine.Player
             return isUsedByOther || !Bodies.TryFind(TargetBody.Id, out var body) || IsOutOfHoldReach(body.Center);
         }
 
-        bool IsOutOfHoldReach(Vector3 target) => Vector3.Distance(avatar.Eyes, target) > LootSettings.HoldReach;
+        bool IsOutOfHoldReach(Vector3 target) => IsOutOfReach(target, LootSettings.HoldReach);
+
+        bool IsOutOfReach(Vector3 target, float reach) => Vector3.Distance(avatar.Eyes, target) > reach;
 
         /// <summary>El único sitio que termina de mantener, por cualquier motivo. Lo que ya se ha pedido no se pierde.</summary>
         void CancelHold()

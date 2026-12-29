@@ -65,6 +65,9 @@ namespace Submarine.Fauna
 
         public FishBehavior BehaviorOf(FishEntry entry) => behaviors[entry.Species];
 
+        /// <summary>Metros del centro de un atún a su morro.</summary>
+        public float TunaNose => behaviors[Tuna].Nose;
+
         /// <summary>Reloj de red, el mismo de las filas.</summary>
         public double Now => NetworkManager.ServerTime.Time;
 
@@ -133,6 +136,14 @@ namespace Submarine.Fauna
             world.HullVelocity = crew.Vessel.HostVelocity;
             world.Swimmers.Clear();
             world.Doors.Clear();
+            world.Baits.Clear();
+            for (var i = 0; i < crew.Baits.Count; i++)
+            {
+                if (crew.Baits[i].EndTime > now)
+                {
+                    world.Baits.Add(crew.Baits[i]);
+                }
+            }
 
             // Sin foreach: recorrer una interfaz reserva memoria.
             for (var i = 0; i < crew.Avatars.Count; i++)
@@ -179,10 +190,7 @@ namespace Submarine.Fauna
             {
                 if (population.IsForgotten(entries[i].PositionAt(now)))
                 {
-                    charges.Forget(entries[i].Id);
-                    entries.RemoveAt(i);
-                    Release(brains[i]);
-                    brains.RemoveAt(i);
+                    RemoveAt(i);
                 }
             }
 
@@ -215,6 +223,14 @@ namespace Submarine.Fauna
             entries.Add(entry);
         }
 
+        void RemoveAt(int index)
+        {
+            charges.Forget(entries[index].Id);
+            entries.RemoveAt(index);
+            Release(brains[index]);
+            brains.RemoveAt(index);
+        }
+
         void ReleaseBrains()
         {
             foreach (var brain in brains)
@@ -227,6 +243,55 @@ namespace Submarine.Fauna
         }
 
         void Release(FishBrain brain) => pools[brain.Entry.Species].Release(brain);
+
+        // Pesca, en el anfitrión
+
+        /// <summary>Dónde está ahora un atún. Falso si ya no está.</summary>
+        /// <param name="fish">Su puesto en el grupo.</param>
+        public bool TryFindTuna(ushort id, int fish, out Vector3 position)
+        {
+            position = default;
+            var index = IndexOf(id);
+            if (index < 0 || entries[index].Species != Tuna || fish >= behaviors[Tuna].GroupSize || entries[index].IsGone(fish))
+            {
+                return false;
+            }
+
+            position = entries[index].PositionAt(Now) + FaunaRules.FormationOffset(id, fish, Now, behaviors[Tuna]);
+            return true;
+        }
+
+        /// <summary>El grupo huye de ese jugador.</summary>
+        public void Startle(ushort id, ulong threat) => brains[IndexOf(id)].Startle(threat);
+
+        /// <summary>Quita a uno del grupo. Sin ninguno, la fila sobra y se repone otro grupo.</summary>
+        public void Remove(ushort id, int fish)
+        {
+            var index = IndexOf(id);
+            brains[index].Remove(fish);
+            var entry = brains[index].Entry;
+            if (entry.IsEmpty(BehaviorOf(entry).GroupSize))
+            {
+                RemoveAt(index);
+            }
+            else
+            {
+                entries[index] = entry;
+            }
+        }
+
+        int IndexOf(ushort id)
+        {
+            for (var i = 0; i < entries.Count; i++)
+            {
+                if (entries[i].Id == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
 
         // Golpe
 
@@ -251,7 +316,7 @@ namespace Submarine.Fauna
 
             // Una embestida golpea a uno como mucho.
             charges.Forget(fishId);
-            var isDeadly = victim.Vitals.TakeHit(species.OxygenLoss, species.ProtectionTime);
+            var isDeadly = victim.Vitals.TakeHit(victim.Suit.ReduceHit(species.OxygenLoss), species.ProtectionTime);
             StruckRpc(victim.OwnerClientId, leg.Species, (leg.To - leg.From).normalized, isDeadly);
         }
 

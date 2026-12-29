@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Fila de la tienda, los trajes y la cocina. Quien la usa le pone nombre y la clase station-line. -->
+    <ui:VisualElement class="station-info">
+        <ui:Label name="lineName" text="Nombre" />
+        <ui:Label name="lineValue" text="Efecto" class="secondary-text" />
+    </ui:VisualElement>
+    <ui:VisualElement name="lineCost" class="station-cost">
+        <ui:Label name="linePrice" text="500" />
+        <ui:Label name="lineMissing" text="Faltan 500" class="secondary-text hidden" />
+    </ui:VisualElement>
+    <ui:Button name="lineButton" text="Comprar" class="button" />
+</ui:UXML>

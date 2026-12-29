@@ -1,0 +1,28 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Sustituye al bloque storeScreen de MainMenu.uxml. Los estilos los carga MainMenu.uxml. -->
+    <ui:Template name="StationLine" src="StationLine.uxml" />
+    <ui:VisualElement name="storeScreen" class="screen screen--store hidden">
+        <ui:VisualElement class="row station-header">
+            <ui:Label text="Tienda" class="heading grow" />
+            <ui:Label name="storeMoney" text="Dinero: 0" class="heading" />
+        </ui:VisualElement>
+        <ui:VisualElement class="row">
+            <ui:VisualElement class="grow">
+                <ui:Label name="storeCargo" text="Baúl: vacío" />
+                <ui:Label name="storeCarried" text="Llevas 10 ruedas: déjalas en el baúl para venderlas" class="secondary-text hidden" />
+            </ui:VisualElement>
+            <ui:Button name="sellButton" text="Vender todo" class="button button--primary" />
+        </ui:VisualElement>
+        <ui:VisualElement class="grow">
+            <ui:Instance template="StationLine" name="storeDepth" class="station-line" />
+            <ui:Instance template="StationLine" name="storeSuits" class="station-line" />
+            <ui:Instance template="StationLine" name="storeKitchen" class="station-line" />
+            <ui:Instance template="StationLine" name="storePeriscope" class="station-line" />
+            <ui:Instance template="StationLine" name="storeSpeed" class="station-line" />
+        </ui:VisualElement>
+        <ui:VisualElement class="row station-footer">
+            <ui:Label name="storeMessage" text="El baúl está vacío" class="grow hidden" />
+            <ui:Button name="storeCloseButton" text="Cerrar (E o Esc)" class="button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

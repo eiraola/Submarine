@@ -325,6 +325,33 @@ namespace Submarine.World.Tests
             return new Vector3(x, terrain.Heights.Height(layer, x, z) + hullSize.y / 2f + HullClearance, z);
         }
 
+        // Un cubo de 1 m, con el casco girado 90 grados: dentro de las salas, también hacia popa, o al costado, fuera.
+        [TestCase(0f, 0f, true)]
+        [TestCase(-16f, 0f, true)]
+        [TestCase(-16f, 3.5f, false)]
+        [TestCase(0f, 60f, false)]
+        public void HidesPiecesInsideTheRooms(float alongHull, float aside, bool isHidden)
+        {
+            var hull = Matrix4x4.TRS(new Vector3(100f, -200f, 50f), Quaternion.Euler(0f, 90f, 0f), Vector3.one);
+            var rooms = new Bounds(new Vector3(0f, 0f, -10f), new Vector3(5f, 4f, 30f));
+            var view = DressingView.Create(null, null);
+            try
+            {
+                var place = hull.MultiplyPoint3x4(new Vector3(aside, 0f, alongHull));
+                view.Show(Resources.GetBuiltinResource<Mesh>("Cube.fbx"), new DressingPiece(0, 1f, place, Vector3.up, Vector3.forward));
+
+                view.HideIfTouches(rooms, hull.inverse);
+                Assert.AreEqual(isHidden, view.GetComponent<MeshRenderer>().forceRenderingOff);
+
+                view.Unhide();
+                Assert.IsFalse(view.GetComponent<MeshRenderer>().forceRenderingOff);
+            }
+            finally
+            {
+                Object.DestroyImmediate(view.gameObject);
+            }
+        }
+
         static void RefreshUntilSettled(Dressing dressing, Vector3 eye)
         {
             for (var frame = 0; frame < 100; frame++)

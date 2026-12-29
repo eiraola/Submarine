@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace Submarine.World.Editor
 {
     /// <summary>
-    /// Crea los prefabs provisionales de bases y naufragios, y los apunta en WorldSettings.
+    /// Crea los prefabs de los naufragios y los apunta en WorldSettings. Las bases las crea <see cref="BaseBuilder"/>.
     /// Los naufragios son copias del barco de la escena, que se abre sin guardarla.
     /// </summary>
     static class PlaceBuilder
@@ -23,13 +23,7 @@ namespace Submarine.World.Editor
         const string ScenePath = "Assets/_Game/Scenes/Surface.unity";
         const string SolidLayer = "World";
         const string BarrierLayer = "FishBarrier";
-
-        // Metros. Bajo los módulos caben dos nadadores.
-        const float LegHeight = 2.9f;
-        const float DoorWidth = 3f;
-
-        // De la repisa de la puerta sobre el pie de los módulos.
-        const float LedgeTop = 0.05f;
+        internal const string DoorName = "Entry";
 
         // Puntos de más, para que la semilla tenga entre qué elegir, y lo que se apartan del centro y de los sólidos.
         const float SpareShare = 1.4f;
@@ -37,20 +31,11 @@ namespace Submarine.World.Editor
         const float LootMargin = 1.5f;
         const int LootCandidates = 160;
 
-        [MenuItem("Submarine/Escenario/Crear lugares")]
+        [MenuItem("Submarine/Escenario/Crear naufragios")]
         static void Run()
         {
-            if (!AssetDatabase.IsValidFolder(PrefabFolder))
-            {
-                AssetDatabase.CreateFolder("Assets/_Game/Prefabs", "Places");
-            }
-
             var parts = new Parts();
-            var settings = new SerializedObject(AssetDatabase.LoadAssetAtPath<WorldSettings>(SettingsPath));
-            Create("BaseSmall", "Base pequeña", settings, root => BuildSmallBase(parts, root));
-            Create("BaseMedium", "Base mediana", settings, root => BuildMediumBase(parts, root));
-            Create("BaseLarge", "Base grande", settings, root => BuildLargeBase(parts, root));
-
+            var settings = LoadSettings();
             var source = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
@@ -68,233 +53,9 @@ namespace Submarine.World.Editor
             AssetDatabase.SaveAssets();
         }
 
-        // Bases
-
-        static void BuildSmallBase(Parts parts, Transform root)
+        internal static SerializedObject LoadSettings()
         {
-            AddModule(parts, root, new Vector3(0f, 0f, 0f), 90f, new Vector3(4.6f, 3.6f, 12f));
-            AddAirlock(parts, root, 2.3f);
-            AddMast(parts, root, new Vector3(-3.5f, LegHeight + 3.6f, 0f), 3f);
-            AddTank(parts, root, new Vector3(-2.2f, 0f, -5f), 90f);
-            AddTank(parts, root, new Vector3(2.6f, 0f, -5f), 90f);
-            AddLamps(parts, root, 7.5f, 8f);
-        }
-
-        static void BuildMediumBase(Parts parts, Transform root)
-        {
-            AddHub(parts, root, 7f, 5f);
-            AddAirlock(parts, root, 3.5f);
-            foreach (var side in new[] { -1f, 1f })
-            {
-                AddCorridor(parts, root, new Vector3(side * 4.2f, 0f, 0f), 90f, 3f);
-                AddModule(parts, root, new Vector3(side * 8.5f, 0f, 0f), 90f, new Vector3(4.6f, 3.6f, 7f));
-                AddTank(parts, root, new Vector3(side * 5.5f, 0f, -6f), side * 30f);
-            }
-
-            AddMast(parts, root, new Vector3(0f, LegHeight + 5f, 0f), 4f);
-            AddLamps(parts, root, 9f, 9f);
-        }
-
-        static void BuildLargeBase(Parts parts, Transform root)
-        {
-            AddHub(parts, root, 10f, 6f);
-            AddAirlock(parts, root, 5f);
-            foreach (var side in new[] { -1f, 1f })
-            {
-                AddCorridor(parts, root, new Vector3(side * 6.5f, 0f, 0f), 90f, 4.5f);
-                AddModule(parts, root, new Vector3(side * 14f, 0f, 0f), 90f, new Vector3(5.4f, 4f, 12f));
-
-                // Dos módulos más, detrás de los primeros.
-                AddCorridor(parts, root, new Vector3(side * 14f, 0f, -4f), 0f, 4f);
-                AddModule(parts, root, new Vector3(side * 14f, 0f, -10f), 0f, new Vector3(4.6f, 3.6f, 9f));
-                AddTank(parts, root, new Vector3(side * 7.5f, 0f, -7.5f), 0f);
-                AddTank(parts, root, new Vector3(side * 5f, 0f, -8.5f), 0f);
-            }
-
-            AddTurret(parts, root, LegHeight + 6f);
-            AddMast(parts, root, new Vector3(3.2f, LegHeight + 6f, -2.2f), 6f);
-            AddLamps(parts, root, 12f, 11f);
-        }
-
-        /// <param name="size">Ancho, alto y largo.</param>
-        static void AddModule(Parts parts, Transform root, Vector3 position, float heading, Vector3 size)
-        {
-            var module = AddGroup(root, "Module", position, heading);
-            var center = LegHeight + size.y / 2f;
-            parts.AddHull(module, "Hull", parts.Hull, new Vector3(0f, center, 0f), size, default);
-            foreach (var share in new[] { -0.3f, 0f, 0.3f })
-            {
-                parts.AddHull(module, "Rib", parts.Frame, new Vector3(0f, center, share * size.z),
-                    new Vector3(size.x * 1.05f, size.y * 1.05f, 0.45f), default);
-            }
-
-            foreach (var side in new[] { -1f, 1f })
-            {
-                parts.AddBox(module, "Beam", parts.Frame, new Vector3(side * size.x * 0.25f, LegHeight - 0.05f, 0f),
-                    new Vector3(0.35f, 0.3f, size.z * 0.85f));
-                parts.AddBox(module, "Stripe", parts.Accent, new Vector3(side * size.x / 2f, center - size.y * 0.17f, 0f),
-                    new Vector3(0.08f, 0.18f, size.z * 0.8f));
-                foreach (var share in new[] { -0.15f, 0.15f })
-                {
-                    AddWindow(parts, module, new Vector3(side * size.x / 2f, center + 0.15f, share * size.z), 90f);
-                }
-
-                foreach (var end in new[] { -1f, 1f })
-                {
-                    AddLeg(parts, module, new Vector3(side * size.x * 0.33f, 0f, end * size.z * 0.36f));
-                }
-            }
-
-            // En el techo, una máquina con su tubo.
-            parts.AddBox(module, "Unit", parts.Frame, new Vector3(0f, LegHeight + size.y + 0.25f, -size.z * 0.15f),
-                new Vector3(size.x * 0.35f, 0.7f, 1.4f));
-            parts.AddHull(module, "Pipe", parts.Accent, new Vector3(size.x * 0.12f, LegHeight + size.y + 0.15f, size.z * 0.12f),
-                new Vector3(0.3f, 0.3f, size.z * 0.5f), default);
-            AddBarrier(module, new Vector3(0f, (LegHeight + size.y) / 2f, 0f), new Vector3(size.x, LegHeight + size.y, size.z));
-        }
-
-        static void AddHub(Parts parts, Transform root, float width, float height)
-        {
-            var hub = AddGroup(root, "Hub", Vector3.zero, 0f);
-            var upright = new Vector3(-90f, 0f, 0f);
-            var center = LegHeight + height / 2f;
-            parts.AddHull(hub, "Hull", parts.Hull, new Vector3(0f, center, 0f), new Vector3(width, width, height), upright);
-            foreach (var share in new[] { -0.32f, 0.32f })
-            {
-                parts.AddHull(hub, "Rib", parts.Frame, new Vector3(0f, center + share * height, 0f),
-                    new Vector3(width * 1.04f, width * 1.04f, 0.45f), upright);
-            }
-
-            // En las cuatro esquinas: los lados son para los pasillos y la puerta.
-            for (var heading = 45f; heading < 360f; heading += 90f)
-            {
-                var corner = AddGroup(hub, "Corner", Vector3.zero, heading);
-                AddWindow(parts, corner, new Vector3(0f, center + 0.2f, width * 0.515f), 0f);
-                AddLeg(parts, corner, new Vector3(0f, 0f, width * 0.4f));
-            }
-
-            AddBarrier(hub, new Vector3(0f, (LegHeight + height) / 2f, 0f), new Vector3(width, LegHeight + height, width));
-        }
-
-        // Mirador sobre el módulo central.
-        static void AddTurret(Parts parts, Transform root, float floor)
-        {
-            var turret = AddGroup(root, "Turret", new Vector3(-0.6f, 0f, 0f), 0f);
-            var upright = new Vector3(-90f, 0f, 0f);
-            parts.AddHull(turret, "Neck", parts.Frame, new Vector3(0f, floor + 0.2f, 0f), new Vector3(5.4f, 5.4f, 0.8f), upright);
-            parts.AddHull(turret, "Hull", parts.Hull, new Vector3(0f, floor + 1.6f, 0f), new Vector3(4.6f, 4.6f, 2.6f), upright);
-            for (var heading = 0f; heading < 360f; heading += 45f)
-            {
-                AddWindow(parts, AddGroup(turret, "Side", Vector3.zero, heading), new Vector3(0f, floor + 1.6f, 2.3f), 0f);
-            }
-        }
-
-        static void AddCorridor(Parts parts, Transform root, Vector3 position, float heading, float length)
-        {
-            var corridor = AddGroup(root, "Corridor", position, heading);
-            var center = LegHeight + 1.6f;
-            parts.AddHull(corridor, "Hull", parts.Frame, new Vector3(0f, center, 0f), new Vector3(2.5f, 2.5f, length), default);
-            parts.AddHull(corridor, "Rib", parts.Accent, new Vector3(0f, center, 0f), new Vector3(2.7f, 2.7f, 0.3f), default);
-        }
-
-        static void AddLeg(Parts parts, Transform parent, Vector3 position)
-        {
-            parts.AddBox(parent, "Leg", parts.Frame, position + Vector3.up * (LegHeight / 2f), new Vector3(0.4f, LegHeight, 0.4f));
-            parts.AddBox(parent, "Collar", parts.Accent, position + Vector3.up * (LegHeight * 0.6f), new Vector3(0.5f, 0.3f, 0.5f));
-            parts.AddBox(parent, "Foot", parts.Frame, position + Vector3.up * 0.1f, new Vector3(1.2f, 0.3f, 1.2f));
-        }
-
-        static void AddWindow(Parts parts, Transform parent, Vector3 position, float heading)
-        {
-            var window = AddGroup(parent, "Window", position, heading);
-            parts.AddDecoration(window, "Frame", parts.Hull8, parts.Frame, Vector3.zero, new Vector3(1.3f, 1.3f, 0.3f));
-            parts.AddDecoration(window, "Glass", parts.Hull8, parts.Glass, Vector3.zero, new Vector3(0.95f, 0.95f, 0.4f));
-        }
-
-        // La puerta está sellada, salvo que la base tenga interior.
-        static void AddAirlock(Parts parts, Transform root, float wall)
-        {
-            var airlock = AddGroup(root, "Airlock", new Vector3(0f, 0f, wall), 0f);
-            const float center = LegHeight + 1.6f;
-            const float front = 1.9f;
-            parts.AddHull(airlock, "Hull", parts.Hull, new Vector3(0f, center, front / 2f - 0.4f),
-                new Vector3(DoorWidth, DoorWidth, front + 0.8f), default);
-            parts.AddHull(airlock, "Rib", parts.Accent, new Vector3(0f, center, front - 0.4f),
-                new Vector3(DoorWidth * 1.06f, DoorWidth * 1.06f, 0.3f), default);
-            var door = new Vector3(0f, LegHeight + LedgeTop + Interior.DoorHeight, front);
-            parts.AddDecoration(airlock, "Door", parts.Hull8, parts.Frame, door,
-                new Vector3(1.7f, 2.2f, 0.25f));
-            parts.AddDecoration(airlock, "Bar", parts.Cube, parts.Accent, new Vector3(0f, center - 0.5f, front + 0.13f),
-                new Vector3(1.5f, 0.2f, 0.1f));
-
-            // Una repisa delante, con sus barandillas y una escalera hasta el suelo.
-            parts.AddBox(airlock, "Ledge", parts.Frame, new Vector3(0f, LegHeight - 0.05f, front + 0.9f), new Vector3(3.4f, 0.2f, 1.9f));
-            foreach (var side in new[] { -1f, 1f })
-            {
-                parts.AddBox(airlock, "Rail", parts.Accent, new Vector3(side * 1.65f, LegHeight + 1f, front + 0.9f),
-                    new Vector3(0.08f, 0.08f, 1.9f));
-                parts.AddBox(airlock, "Post", parts.Accent, new Vector3(side * 1.65f, LegHeight + 0.5f, front + 1.8f),
-                    new Vector3(0.08f, 1f, 0.08f));
-                parts.AddBox(airlock, "Ladder", parts.Accent, new Vector3(side * 0.35f, LegHeight / 2f, front + 1.95f),
-                    new Vector3(0.08f, LegHeight, 0.08f));
-            }
-
-            for (var height = 0.4f; height < LegHeight; height += 0.45f)
-            {
-                parts.AddDecoration(airlock, "Rung", parts.Cube, parts.Accent, new Vector3(0f, height, front + 1.95f),
-                    new Vector3(0.7f, 0.06f, 0.06f));
-            }
-
-            // El cartel, encima de la puerta.
-            var sign = new Vector3(0f, LegHeight + DoorWidth + 0.45f, front - 0.1f);
-            parts.AddDecoration(airlock, "Sign", parts.Cube, parts.Load("Sign"), sign, new Vector3(2.4f, 0.65f, 0.12f));
-            parts.AddText(airlock, "Sellada", sign + Vector3.forward * 0.08f);
-        }
-
-        static void AddTank(Parts parts, Transform root, Vector3 position, float heading)
-        {
-            var tank = AddGroup(root, "Tank", position, heading);
-            parts.AddHull(tank, "Hull", parts.Hull, new Vector3(0f, 1.2f, 0f), new Vector3(1.8f, 1.8f, 3.8f), default);
-            foreach (var end in new[] { -1f, 1f })
-            {
-                parts.AddHull(tank, "Rib", parts.Accent, new Vector3(0f, 1.2f, end), new Vector3(1.9f, 1.9f, 0.25f), default);
-                parts.AddBox(tank, "Cradle", parts.Frame, new Vector3(0f, 0.2f, end), new Vector3(1.9f, 0.5f, 0.5f));
-            }
-        }
-
-        static void AddMast(Parts parts, Transform root, Vector3 position, float height)
-        {
-            var mast = AddGroup(root, "Mast", position, 0f);
-            parts.AddBox(mast, "Pole", parts.Frame, Vector3.up * (height / 2f), new Vector3(0.18f, height, 0.18f));
-            parts.AddDecoration(mast, "Arm", parts.Cube, parts.Frame, Vector3.up * (height * 0.8f), new Vector3(1.6f, 0.08f, 0.08f));
-            parts.AddDecoration(mast, "Arm", parts.Cube, parts.Frame, Vector3.up * (height * 0.6f), new Vector3(0.08f, 0.08f, 1.1f));
-        }
-
-        // Dos focos fijos, delante de la base y mirando a ella.
-        static void AddLamps(Parts parts, Transform root, float side, float front)
-        {
-            foreach (var x in new[] { -side, side })
-            {
-                var position = new Vector3(x, 0f, front);
-                var lamp = AddGroup(root, "Lamp", position, Quaternion.LookRotation(-position).eulerAngles.y);
-                const float height = 5f;
-                parts.AddBox(lamp, "Pole", parts.Frame, Vector3.up * (height / 2f), new Vector3(0.25f, height, 0.25f));
-                parts.AddBox(lamp, "Foot", parts.Frame, Vector3.up * 0.1f, new Vector3(1.2f, 0.3f, 1.2f));
-                parts.AddBox(lamp, "Head", parts.Accent, new Vector3(0f, height, 0.1f), new Vector3(0.9f, 0.6f, 0.6f));
-                parts.AddDecoration(lamp, "Glow", parts.Quad, parts.Lamp, new Vector3(0f, height, 0.45f), Vector3.one * 2.5f);
-
-                var light = AddGroup(lamp, "Light", new Vector3(0f, height, 0.5f), 0f).gameObject.AddComponent<Light>();
-                light.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
-                light.type = LightType.Spot;
-                light.spotAngle = 95f;
-                light.innerSpotAngle = 50f;
-                light.range = 26f;
-                light.intensity = 90f;
-                light.shadows = LightShadows.None;
-
-                // Todas las capas de luz del juego: también a los jugadores y al casco.
-                light.GetUniversalAdditionalLightData().renderingLayers = 7;
-            }
+            return new SerializedObject(AssetDatabase.LoadAssetAtPath<WorldSettings>(SettingsPath));
         }
 
         // Naufragios
@@ -374,7 +135,7 @@ namespace Submarine.World.Editor
 
         // Común
 
-        static Transform AddGroup(Transform parent, string name, Vector3 position, float heading)
+        internal static Transform AddGroup(Transform parent, string name, Vector3 position, float heading)
         {
             var group = new GameObject(name).transform;
             group.SetParent(parent, false);
@@ -382,7 +143,7 @@ namespace Submarine.World.Editor
             return group;
         }
 
-        static void AddBarrier(Transform parent, Vector3 center, Vector3 size)
+        internal static void AddBarrier(Transform parent, Vector3 center, Vector3 size)
         {
             var barrier = AddGroup(parent, BarrierLayer, center, 0f).gameObject;
             barrier.layer = LayerMask.NameToLayer(BarrierLayer);
@@ -392,7 +153,8 @@ namespace Submarine.World.Editor
         }
 
         /// <summary>Construye el lugar en una escena aparte, le busca puntos de botín y lo guarda.</summary>
-        static void Create(string prefabName, string placeName, SerializedObject settings, Action<Transform> build)
+        /// <param name="variant">Su puesto en la lista de prefabs del tipo.</param>
+        internal static void Create(string prefabName, string placeName, SerializedObject settings, Action<Transform> build, int variant = 0)
         {
             var types = FindTypes(settings, placeName);
             var scene = EditorSceneManager.NewPreviewScene();
@@ -404,7 +166,7 @@ namespace Submarine.World.Editor
                 Physics.SyncTransforms();
                 if (types[0].FindPropertyRelative("interior.cubesPerFloor").intValue > 0)
                 {
-                    OpenDoor(root.GetComponent<Place>(), types[0].FindPropertyRelative("loot").arraySize);
+                    SetDoor(root.GetComponent<Place>(), types[0].FindPropertyRelative("loot").arraySize);
                 }
                 else
                 {
@@ -412,7 +174,12 @@ namespace Submarine.World.Editor
                 }
 
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/{prefabName}.prefab").GetComponent<Place>();
-                types.ForEach(type => type.FindPropertyRelative("prefab").objectReferenceValue = prefab);
+                foreach (var type in types)
+                {
+                    var prefabs = type.FindPropertyRelative("prefabs");
+                    prefabs.arraySize = Mathf.Max(prefabs.arraySize, variant + 1);
+                    prefabs.GetArrayElementAtIndex(variant).objectReferenceValue = prefab;
+                }
             }
             finally
             {
@@ -421,15 +188,10 @@ namespace Submarine.World.Editor
         }
 
         // Con interior, el botín está dentro.
-        static void OpenDoor(Place place, int itemCount)
+        static void SetDoor(Place place, int itemCount)
         {
-            var airlock = place.transform.Find("Airlock");
-            airlock.GetComponentInChildren<TextMesh>().text = "Entrada";
-
-            // Aparte de la pieza, que tiene escala.
             var serialized = new SerializedObject(place);
-            serialized.FindProperty("door").objectReferenceValue =
-                AddGroup(airlock, "Entry", airlock.Find("Door").localPosition, 0f);
+            serialized.FindProperty("door").objectReferenceValue = place.transform.Find(DoorName);
             serialized.FindProperty("loot").arraySize = itemCount;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -498,7 +260,7 @@ namespace Submarine.World.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>Mallas y materiales de las bases, y cómo se añade una pieza.</summary>
+        /// <summary>Mallas y materiales sencillos de los naufragios, los interiores y las luces de las bases, y cómo se añade una pieza.</summary>
         internal sealed class Parts
         {
             public readonly Mesh Hull8 = CreateHull();

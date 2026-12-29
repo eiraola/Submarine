@@ -16,16 +16,17 @@ namespace Submarine.Loot
     /// <summary>Lo que lleva un jugador. Cada espacio tiene su sitio fijo. El valor por defecto es un inventario vacío.</summary>
     public struct Inventory : INetworkSerializeByMemcpy, IEquatable<Inventory>
     {
-        public const int SlotCount = 6;
+        /// <summary>Los que puede haber. Los que tiene un jugador dependen de su traje.</summary>
+        public const int SlotCount = 10;
 
         // Por defecto tiene longitud 0: lo que queda fuera es un espacio vacío.
         FixedList32Bytes<ItemStack> slots;
 
-        /// <param name="stacks">Uno por espacio, también los vacíos.</param>
+        /// <param name="stacks">Uno por espacio, también los vacíos. Los que falten quedan vacíos.</param>
         public Inventory(ItemStack[] stacks)
         {
             slots = new FixedList32Bytes<ItemStack> { Length = SlotCount };
-            for (var i = 0; i < SlotCount; i++)
+            for (var i = 0; i < stacks.Length; i++)
             {
                 slots[i] = stacks[i];
             }
@@ -65,20 +66,21 @@ namespace Submarine.Loot
             return weight;
         }
 
-        /// <param name="extraWeight">Lo que lleva aparte de los objetos.</param>
+        /// <param name="slotCount">Los espacios que tiene.</param>
+        /// <param name="maxWeight">El de los objetos, sin contar un cuerpo.</param>
         /// <param name="block">Si no cabe todo, el motivo. Los espacios van antes que el peso.</param>
         /// <returns>Cuántas caben.</returns>
-        public readonly int RoomFor(ItemStack stack, LootSettings settings, int extraWeight, out PickupBlock block)
+        public readonly int RoomFor(ItemStack stack, LootSettings settings, int slotCount, int maxWeight, out PickupBlock block)
         {
             var item = settings.Items[stack.Item];
             var bySlots = 0;
-            for (var i = 0; i < SlotCount; i++)
+            for (var i = 0; i < slotCount; i++)
             {
                 bySlots += RoomInSlot(i, stack.Item, item.StackSize);
             }
 
             // Quien acaba de coger un cuerpo puede pasarse un momento, hasta que le llega lo que se le ha caído.
-            var byWeight = Mathf.Max(0, settings.MaxWeight - extraWeight - Weight(settings)) / item.Weight;
+            var byWeight = Mathf.Max(0, maxWeight - Weight(settings)) / item.Weight;
             block = bySlots < stack.Count ? PickupBlock.NoSlots
                 : byWeight < stack.Count ? PickupBlock.TooHeavy
                 : PickupBlock.None;
@@ -86,15 +88,16 @@ namespace Submarine.Loot
         }
 
         /// <summary>Primero completa las pilas a medias y después ocupa espacios vacíos.</summary>
-        /// <param name="extraWeight">Lo que lleva aparte de los objetos.</param>
+        /// <param name="slotCount">Los espacios que tiene.</param>
+        /// <param name="maxWeight">El de los objetos, sin contar un cuerpo.</param>
         /// <returns>Cuántas ha guardado.</returns>
-        public int Add(ItemStack stack, LootSettings settings, int extraWeight)
+        public int Add(ItemStack stack, LootSettings settings, int slotCount, int maxWeight)
         {
-            var added = RoomFor(stack, settings, extraWeight, out _);
+            var added = RoomFor(stack, settings, slotCount, maxWeight, out _);
             var pending = added;
             var stackSize = settings.Items[stack.Item].StackSize;
             slots.Length = SlotCount;
-            for (var i = 0; i < SlotCount; i++)
+            for (var i = 0; i < slotCount; i++)
             {
                 if (!slots[i].IsEmpty)
                 {
@@ -102,7 +105,7 @@ namespace Submarine.Loot
                 }
             }
 
-            for (var i = 0; i < SlotCount; i++)
+            for (var i = 0; i < slotCount; i++)
             {
                 pending -= Fill(i, stack.Item, pending, stackSize);
             }
@@ -115,14 +118,62 @@ namespace Submarine.Loot
         {
             for (var i = slots.Length - 1; i >= 0; i--)
             {
-                var stack = slots[i];
-                if (!stack.IsEmpty && stack.Item == item)
+                if (!slots[i].IsEmpty && slots[i].Item == item)
                 {
-                    slots[i] = stack.Count == 1 ? default : new ItemStack(item, stack.Count - 1);
+                    RemoveOneAt(i);
                     return true;
                 }
             }
 
+            return false;
+        }
+
+        /// <summary>De un espacio ocupado.</summary>
+        public void RemoveOneAt(int slot)
+        {
+            var stack = slots[slot];
+            slots[slot] = stack.Count == 1 ? default : new ItemStack(stack.Item, stack.Count - 1);
+        }
+
+        public readonly bool HasIngredients(Recipe recipe)
+        {
+            foreach (var ingredient in recipe.Ingredients)
+            {
+                if (CountOf(ingredient.Item) < ingredient.Count)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Gasta los ingredientes y guarda el resultado, que puede ocupar el sitio que dejan. O todo, o nada.</summary>
+        /// <param name="slotCount">Los espacios que tiene.</param>
+        /// <param name="maxWeight">El de los objetos, sin contar un cuerpo.</param>
+        /// <param name="result">Cómo queda. Sin cambios si no se puede.</param>
+        public readonly bool TryCook(Recipe recipe, LootSettings settings, int slotCount, int maxWeight, out Inventory result)
+        {
+            result = this;
+            if (!HasIngredients(recipe))
+            {
+                return false;
+            }
+
+            foreach (var ingredient in recipe.Ingredients)
+            {
+                for (var left = ingredient.Count; left > 0; left--)
+                {
+                    result.TryRemoveOne(ingredient.Item);
+                }
+            }
+
+            if (result.Add(recipe.Result, settings, slotCount, maxWeight) == recipe.Result.Count)
+            {
+                return true;
+            }
+
+            result = this;
             return false;
         }
 

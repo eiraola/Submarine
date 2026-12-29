@@ -27,8 +27,10 @@ namespace Submarine.UI
         [SerializeField] ExpeditionHud expedition;
         [SerializeField] SurfaceRoom surfaceRoom;
         [SerializeField] StorePanel store;
+        [SerializeField] SuitPanel suits;
+        [SerializeField] KitchenPanel kitchen;
 
-        VisualElement background, menuScreen, confirmScreen, joinScreen, connectingScreen, errorScreen, roomScreen, storeScreen, endScreen;
+        VisualElement background, menuScreen, confirmScreen, joinScreen, connectingScreen, errorScreen, roomScreen, storeScreen, suitScreen, kitchenScreen, endScreen;
         VisualElement currentScreen, originScreen;
         TextField nameField, codeField;
         Label nameHint, saveInfo, listStatus, connectingText, errorText, roomName, roomCode, playerCount, hudCode, hudPlayers;
@@ -54,6 +56,8 @@ namespace Submarine.UI
             ConnectElements(document.rootVisualElement);
             service.Ended += OnRoomEnded;
             store.Toggled += OnStoreToggled;
+            suits.Toggled += OnSuitsToggled;
+            kitchen.Toggled += OnKitchenToggled;
 
             ValidateCode();
             ShowMenu();
@@ -63,6 +67,8 @@ namespace Submarine.UI
         {
             service.Ended -= OnRoomEnded;
             store.Toggled -= OnStoreToggled;
+            suits.Toggled -= OnSuitsToggled;
+            kitchen.Toggled -= OnKitchenToggled;
             lifetime.Cancel();
             lifetime.Dispose();
             connection = null;
@@ -110,6 +116,8 @@ namespace Submarine.UI
             leaveButton = root.Q<Button>("leaveButton");
 
             storeScreen = root.Q("storeScreen");
+            suitScreen = root.Q("suitScreen");
+            kitchenScreen = root.Q("kitchenScreen");
 
             endScreen = root.Q("endScreen");
             endReason = root.Q<Label>("endReason");
@@ -165,7 +173,7 @@ namespace Submarine.UI
         {
             currentScreen = screen;
             var isPlaying = screen == null;
-            var isInRoom = isPlaying || screen == roomScreen || screen == storeScreen || screen == endScreen;
+            var isInRoom = isPlaying || screen == roomScreen || IsStation(screen) || screen == endScreen;
             background.EnableInClassList(InRoomClass, isInRoom);
             SetPlayerControl(isPlaying);
 
@@ -176,6 +184,8 @@ namespace Submarine.UI
             errorScreen.EnableInClassList(HiddenClass, screen != errorScreen);
             roomScreen.EnableInClassList(HiddenClass, screen != roomScreen);
             storeScreen.EnableInClassList(HiddenClass, screen != storeScreen);
+            suitScreen.EnableInClassList(HiddenClass, screen != suitScreen);
+            kitchenScreen.EnableInClassList(HiddenClass, screen != kitchenScreen);
             endScreen.EnableInClassList(HiddenClass, screen != endScreen);
 
             if (screen != joinScreen)
@@ -197,6 +207,9 @@ namespace Submarine.UI
             // Un elemento recién mostrado no acepta el foco hasta la siguiente actualización.
             focus.schedule.Execute(() => focus.Focus());
         }
+
+        // Las que se abren en la sala y se cierran para volver a ella.
+        bool IsStation(VisualElement screen) => screen == storeScreen || screen == suitScreen || screen == kitchenScreen;
 
         // El avatar lee estas acciones. Desactivadas dan cero y el jugador se queda quieto.
         static void SetPlayerControl(bool isPlaying)
@@ -284,6 +297,14 @@ namespace Submarine.UI
             else if (currentScreen == storeScreen)
             {
                 store.Close();
+            }
+            else if (currentScreen == suitScreen)
+            {
+                suits.Close();
+            }
+            else if (currentScreen == kitchenScreen)
+            {
+                kitchen.Close();
             }
         }
 
@@ -595,23 +616,29 @@ namespace Submarine.UI
 
         void Pause() => Show(roomScreen, resumeButton);
 
-        // La tienda se cierra sola en varios casos: solo se vuelve a jugar si aún era la pantalla visible.
-        void OnStoreToggled(bool isOpen)
+        void OnStoreToggled(bool isOpen) => ToggleStation(store, storeScreen, isOpen);
+
+        void OnSuitsToggled(bool isOpen) => ToggleStation(suits, suitScreen, isOpen);
+
+        void OnKitchenToggled(bool isOpen) => ToggleStation(kitchen, kitchenScreen, isOpen);
+
+        // Se cierran solas en varios casos: solo se vuelve a jugar si aún era la pantalla visible.
+        void ToggleStation(StationPanel panel, VisualElement screen, bool isOpen)
         {
             if (!isOpen)
             {
-                if (currentScreen == storeScreen)
+                if (currentScreen == screen)
                 {
                     Play();
                 }
             }
             else if (currentScreen == null)
             {
-                Show(storeScreen, store.FirstButton);
+                Show(screen, panel.FirstButton);
             }
             else
             {
-                store.Close();
+                panel.Close();
             }
         }
 
@@ -620,8 +647,8 @@ namespace Submarine.UI
             // Si la sala se cae, el código y el nombre desaparecen antes de que llegue Ended.
             if (service.Stage != ConnectionStage.InRoom)
             {
-                // Jugando o en la tienda, se quedaría en negro hasta que llegue Ended.
-                if (currentScreen == null || currentScreen == storeScreen)
+                // Jugando o en una estación, se quedaría en negro hasta que llegue Ended.
+                if (currentScreen == null || IsStation(currentScreen))
                 {
                     Pause();
                 }

@@ -47,6 +47,39 @@ namespace Submarine.Fauna
             return Vector3.Distance(body, nearest);
         }
 
+        /// <summary>Si un pez puede estar en la línea de un disparo.</summary>
+        /// <param name="direction">De longitud 1.</param>
+        /// <param name="range">Metros que recorre el disparo.</param>
+        /// <param name="margin">Metros que puede estar de la línea su centro.</param>
+        public static bool IsOnShot(Vector3 fish, Vector3 origin, Vector3 direction, float range, float margin)
+        {
+            var along = Mathf.Clamp(Vector3.Dot(fish - origin, direction), 0f, range);
+            return Vector3.Distance(fish, origin + direction * along) <= margin;
+        }
+
+        /// <summary>Lo más cerca que pasan dos segmentos.</summary>
+        /// <param name="along">De 0 a 1. En qué parte del primero.</param>
+        public static float SegmentDistance(Vector3 from, Vector3 to, Vector3 otherFrom, Vector3 otherTo, out float along)
+        {
+            var way = to - from;
+            var otherWay = otherTo - otherFrom;
+            var gap = from - otherFrom;
+            var length = way.sqrMagnitude;
+            var otherLength = otherWay.sqrMagnitude;
+            var cross = Vector3.Dot(way, otherWay);
+            var alignment = length * otherLength - cross * cross;
+
+            // Paralelos o sin longitud: cualquier punto vale para empezar.
+            along = alignment > Mathf.Epsilon
+                ? Mathf.Clamp01((cross * Vector3.Dot(otherWay, gap) - otherLength * Vector3.Dot(way, gap)) / alignment)
+                : 0f;
+            var otherAlong = otherLength > 0f ? Mathf.Clamp01((cross * along + Vector3.Dot(otherWay, gap)) / otherLength) : 0f;
+
+            // El punto del otro puede haberse recortado: el más cercano a él.
+            along = length > 0f ? Mathf.Clamp01((cross * otherAlong - Vector3.Dot(way, gap)) / length) : 0f;
+            return Vector3.Distance(from + way * along, otherFrom + otherWay * otherAlong);
+        }
+
         /// <summary>Grupos de atunes a esta profundidad. Las mitades, hacia arriba.</summary>
         /// <param name="points">X: profundidad, de menor a mayor. Y: grupos.</param>
         public static int CountAt(IReadOnlyList<Vector2> points, float depth)

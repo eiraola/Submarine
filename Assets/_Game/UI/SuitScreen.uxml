@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Los estilos los carga MainMenu.uxml. -->
+    <ui:Template name="StationLine" src="StationLine.uxml" />
+    <ui:VisualElement name="suitScreen" class="screen screen--store hidden">
+        <ui:VisualElement class="row station-header">
+            <ui:Label text="Tu traje" class="heading grow" />
+            <ui:Label name="suitMoney" text="Dinero común: 0" class="heading" />
+        </ui:VisualElement>
+        <ui:Label text="Si resucitas en el muelle, pierdes todas las mejoras." class="secondary-text" />
+        <ui:VisualElement class="grow">
+            <ui:Instance template="StationLine" name="suitCargo" class="station-line" />
+            <ui:Instance template="StationLine" name="suitOxygen" class="station-line" />
+            <ui:Instance template="StationLine" name="suitFins" class="station-line" />
+            <ui:Instance template="StationLine" name="suitArmor" class="station-line" />
+            <ui:Instance template="StationLine" name="suitHarpoonWait" class="station-line" />
+            <ui:Instance template="StationLine" name="suitHarpoonSpeed" class="station-line" />
+        </ui:VisualElement>
+        <ui:VisualElement class="row station-footer">
+            <ui:Label name="suitMessage" text="No queda dinero suficiente" class="grow hidden" />
+            <ui:Button name="suitCloseButton" text="Cerrar (E o Esc)" class="button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -142,8 +142,30 @@ namespace Submarine.Fauna
                     hasFilled = true;
                 }
 
-                group.Draw(now, Time.deltaTime, eye, forward, FindTarget(group.Current), field.Crew.Vessel, field.Settings, species);
+                group.Draw(now, Time.deltaTime, eye, forward, FindTarget(group.Current), field.Crew.Vessel, field.Crew.IsInteriorDrawn, field.Settings, species);
             }
+        }
+
+        /// <summary>El primer pez dibujado aquí al que toca un segmento.</summary>
+        /// <param name="radius">Metros del segmento al eje del pez.</param>
+        /// <param name="index">Su puesto en el grupo.</param>
+        /// <param name="distance">Metros desde el principio del segmento.</param>
+        public bool TryHit(Vector3 from, Vector3 to, float radius, out FishEntry entry, out int index, out float distance)
+        {
+            entry = default;
+            index = -1;
+            distance = float.PositiveInfinity;
+            foreach (var group in groups.Values)
+            {
+                var hit = group.FindHit(from, to, radius, field.BehaviorOf(group.Current), ref distance);
+                if (hit >= 0)
+                {
+                    entry = group.Current;
+                    index = hit;
+                }
+            }
+
+            return index >= 0;
         }
 
         // Siempre antes de cambiar de tramo: el final de una embestida también golpea.

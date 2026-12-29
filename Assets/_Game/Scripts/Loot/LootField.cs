@@ -17,6 +17,9 @@ namespace Submarine.Loot
         const float DropDistance = 1f;
         const float DropClearance = 0.3f;
 
+        // Metros. Más cerca, es el mismo que repone Refill.
+        const float SamePointDistance = 0.1f;
+
         static readonly ProfilerMarker Marker = new ProfilerMarker("Loot.Views");
 
         [SerializeField] LootSettings settings;
@@ -137,6 +140,31 @@ namespace Submarine.Loot
             {
                 Add(entry.Stack, entry.Position);
             }
+        }
+
+        /// <summary>Solo en el anfitrión. Repone los que ya no están en su punto. Lo demás no se toca.</summary>
+        public void Refill(IReadOnlyList<LootEntry> points)
+        {
+            foreach (var point in points)
+            {
+                if (!Contains(point))
+                {
+                    Add(point.Stack, point.Position);
+                }
+            }
+        }
+
+        bool Contains(LootEntry point)
+        {
+            foreach (var entry in entries)
+            {
+                if (entry.Stack.Item == point.Stack.Item && Vector3.Distance(entry.Position, point.Position) < SamePointDistance)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         void Add(ItemStack stack, Vector3 position)

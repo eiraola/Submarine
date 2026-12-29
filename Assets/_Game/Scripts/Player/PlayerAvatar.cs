@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 namespace Submarine.Player
 {
     /// <summary>
-    /// El propietario anda, nada, mira, pilota y lleva el radar, los demás ven su nombre y el anfitrión corrige saltos y caídas.
+    /// El propietario anda, nada, mira, pilota, lleva el radar y usa el periscopio, los demás ven su nombre y el anfitrión corrige saltos y caídas.
     /// A bordo, su posición es la de la copia de la cabina, y se dibuja en el casco.
     /// </summary>
     public sealed class PlayerAvatar : NetworkBehaviour
@@ -40,6 +40,8 @@ namespace Submarine.Player
         [SerializeField] CharacterController body;
         [SerializeField] PlayerVitals vitals;
         [SerializeField] PlayerInventory inventory;
+        [SerializeField] PlayerSuit suit;
+        [SerializeField] PlayerEffects effects;
         [SerializeField] NetworkTransform networkTransform;
         [SerializeField] GameObject head;
         [SerializeField] GameObject visuals;
@@ -50,11 +52,15 @@ namespace Submarine.Player
         [Tooltip("Luz tenue de largo alcance. Solo la de quien mira este equipo: las de varios juntos se sumarían.")]
         [SerializeField] Light farGlow;
 
-        [Tooltip("Donde va la raíz del cuerpo que lleva a la espalda.")]
+        [Tooltip("En el pecho del modelo. Donde va la raíz del cuerpo que lleva a la espalda.")]
         [SerializeField] Transform back;
 
-        [Tooltip("Donde los demás ven la herramienta que lleva.")]
+        [Tooltip("En la mano derecha del modelo. Donde los demás ven la herramienta que lleva.")]
         [SerializeField] Transform hand;
+
+        [Tooltip("El arpón que se le ve en el agua: el de la mano, para los demás, y el de delante de la cámara, para él.")]
+        [SerializeField] GameObject handHarpoon, viewHarpoon;
+        [SerializeField] DiverAnimation diverAnimation;
         [SerializeField] TextMesh nameText;
         [SerializeField] TextMesh nameShadow;
 
@@ -68,7 +74,8 @@ namespace Submarine.Player
 
         readonly NetworkVariable<FixedString64Bytes> playerName = new NetworkVariable<FixedString64Bytes>();
 
-        InputAction moveAction, lookAction, ascendAction, descendAction, swimUpAction, sweepAction, dockAction, watchNextAction, watchPreviousAction;
+        InputAction moveAction, lookAction, ascendAction, descendAction, swimUpAction, sweepAction, dockAction, watchNextAction, watchPreviousAction,
+            periscopeSideAction;
         GameObject menuCamera;
         Vector3 headOffset, swimVelocity;
         float pitch, nextControlsTime;
@@ -95,7 +102,15 @@ namespace Submarine.Player
 
         public PlayerVitals Vitals => vitals;
         public PlayerInventory Inventory => inventory;
+        public PlayerSuit Suit => suit;
+        public PlayerEffects Effects => effects;
         public bool IsAlive => vitals.IsAlive;
+
+        /// <summary>Solo en el propietario: en los demás equipos se le ve de pie en la cabina.</summary>
+        public bool IsAtPeriscope => seat != null && seat == Crew.Vessel.PeriscopeSeat;
+
+        /// <summary>Mira por el lado inferior del casco. Solo vale si <see cref="IsAtPeriscope"/>.</summary>
+        public bool IsPeriscopeBelow { get; private set; }
         public Transform Back => back;
         public Transform Hand => hand;
 
@@ -108,6 +123,9 @@ namespace Submarine.Player
 
         /// <summary>Con la inclinación. Solo en el propietario.</summary>
         public Quaternion LookRotation => transform.rotation * Quaternion.Euler(pitch, 0f, 0f);
+
+        /// <summary>El arpón que se le ve en este equipo.</summary>
+        public Vector3 HarpoonPosition => (IsOwner ? viewHarpoon : handHarpoon).transform.position;
 
         /// <summary>
         /// Solo en el anfitrión. Tras un traslado sigue llegando un momento la posición anterior, que no cuenta.
@@ -154,6 +172,7 @@ namespace Submarine.Player
                 dockAction = InputSystem.actions.FindAction("Player/Dock");
                 watchNextAction = InputSystem.actions.FindAction("Player/WatchNext");
                 watchPreviousAction = InputSystem.actions.FindAction("Player/WatchPrevious");
+                periscopeSideAction = InputSystem.actions.FindAction("Player/PeriscopeSide");
                 menuCamera = Camera.main.gameObject;
                 menuCamera.SetActive(false);
                 head.SetActive(true);
@@ -198,6 +217,9 @@ namespace Submarine.Player
             if (!IsAlive)
             {
                 body.enabled = false;
+
+                // El anfitrión ya lo ha dejado libre: al volver no se levanta de él.
+                seat = null;
                 if (!vitals.IsDying)
                 {
                     ChooseWatched();
@@ -215,6 +237,12 @@ namespace Submarine.Player
             // Único sitio que lo enciende: cada traslado lo apaga.
             body.enabled = seat == null;
 
+            // Antes de mirar: cada lado tiene sus límites.
+            if (IsAtPeriscope && periscopeSideAction.WasPressedThisFrame())
+            {
+                IsPeriscopeBelow = !IsPeriscopeBelow;
+            }
+
             Look();
             if (seat == Crew.Vessel.PilotSeat)
             {
@@ -229,6 +257,10 @@ namespace Submarine.Player
             else if (seat == Crew.Vessel.RadarSeat)
             {
                 OperateRadar();
+            }
+            else if (IsAtPeriscope)
+            {
+                // De pie y quieto.
             }
             else if (Water.IsInWater(transform.position))
             {
@@ -256,7 +288,8 @@ namespace Submarine.Player
         {
             // Sin deltaTime: el ratón ya da el desplazamiento del fotograma.
             var look = lookAction.ReadValue<Vector2>() * lookSensitivity;
-            pitch = Mathf.Clamp(pitch - look.y, -MaxPitch, MaxPitch);
+            var limits = IsAtPeriscope ? Crew.Vessel.Settings.PeriscopePitch(IsPeriscopeBelow) : new Vector2(-MaxPitch, MaxPitch);
+            pitch = Mathf.Clamp(pitch - look.y, limits.x, limits.y);
             transform.Rotate(0f, look.x, 0f);
         }
 
@@ -265,6 +298,9 @@ namespace Submarine.Player
             var move = Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f) * moveSpeed;
             body.SimpleMove(transform.right * move.x + transform.forward * move.y);
         }
+
+        // m/s, con lo que ha comido.
+        float SwimSpeed => suit.SwimSpeed * effects.SwimFactor;
 
         void Swim()
         {
@@ -287,7 +323,7 @@ namespace Submarine.Player
             var toSurface = Water.FloatingFeet - transform.position.y;
             if (step.y > toSurface)
             {
-                step.y = Mathf.Max(toSurface, -diver.SwimSpeed * Time.deltaTime);
+                step.y = Mathf.Max(toSurface, -SwimSpeed * Time.deltaTime);
                 swimVelocity.y = 0f;
             }
 
@@ -347,7 +383,7 @@ namespace Submarine.Player
             var move = moveAction.ReadValue<Vector2>();
             var vertical = swimUpAction.ReadValue<float>() - descendAction.ReadValue<float>();
             var direction = Vector3.ClampMagnitude(LookRotation * new Vector3(move.x, 0f, move.y) + Vector3.up * vertical, 1f);
-            swimVelocity = Vector3.MoveTowards(swimVelocity, direction * diver.SwimSpeed, diver.SwimAcceleration * Time.deltaTime);
+            swimVelocity = Vector3.MoveTowards(swimVelocity, direction * SwimSpeed, diver.SwimAcceleration * Time.deltaTime);
         }
 
         /// <summary>Lo empuja sin control del nado hasta recorrer esos metros o chocar. Solo en el propietario.</summary>
@@ -381,9 +417,9 @@ namespace Submarine.Player
                 return;
             }
 
-            // Mirando al frente de la cabina.
             pitch = 0f;
-            Teleport(newSeat.Position, Quaternion.identity);
+            IsPeriscopeBelow = false;
+            Teleport(newSeat.Position, newSeat.Rotation);
             if (newSeat == Crew.Vessel.RadarSeat)
             {
                 Crew.Radar.TakeControls();
@@ -428,16 +464,32 @@ namespace Submarine.Player
 
         // Dibujo, desde Crew
 
-        /// <summary>Coloca la cabeza y el cuerpo donde se ven: a bordo, dentro del casco.</summary>
-        public void PlaceBody(Vessel vessel, bool isVisible)
+        /// <summary>Coloca la cabeza y el cuerpo donde se ven: a bordo, dentro del casco. Los ojos de quien usa el periscopio, en él.</summary>
+        /// <param name="isViewer">Por sus ojos se mira en este equipo.</param>
+        public void PlaceBody(Vessel vessel, bool isViewer, bool isVisible)
         {
             visuals.SetActive(isVisible);
+
+            var hasHarpoon = IsAlive && Water.IsInOpenWater(transform.position);
+            handHarpoon.SetActive(hasHarpoon);
+            viewHarpoon.SetActive(hasHarpoon);
 
             // La copia de la cabina está fuera del agua: a bordo también se apaga.
             glow.enabled = IsAlive && Water.IsInWater(transform.position);
 
-            // De los vivos, el único que no se dibuja es aquel por cuyos ojos se mira. En una base quemaría las paredes.
-            farGlow.enabled = glow.enabled && !isVisible && !WorldInteriors.IsInside(transform.position);
+            // Solo la de quien mira. En una base quemaría las paredes.
+            farGlow.enabled = glow.enabled && isViewer && !WorldInteriors.IsInside(transform.position);
+
+            if (isVisible)
+            {
+                var isSeated = Vessel.IsInCabin(transform.position)
+                    && vessel.FindSeat(OwnerClientId) is Seat place && place != vessel.PeriscopeSeat;
+                diverAnimation.Show(transform.position, transform.forward, isSeated);
+            }
+            else
+            {
+                diverAnimation.Stop();
+            }
 
             // La cámara de quien no está vivo no sigue a su avatar.
             if (!IsAlive)
@@ -454,7 +506,13 @@ namespace Submarine.Player
             }
 
             visuals.transform.SetPositionAndRotation(position, rotation);
-            head.transform.SetPositionAndRotation(position + rotation * headOffset,
+
+            // En la mano, pero hacia delante: la muñeca se mueve con la animación.
+            handHarpoon.transform.rotation = rotation;
+            var eyes = IsAtPeriscope
+                ? vessel.transform.TransformPoint(vessel.Settings.PeriscopeEye(IsPeriscopeBelow))
+                : position + rotation * headOffset;
+            head.transform.SetPositionAndRotation(eyes,
                 rotation * Quaternion.Euler(pitch, 0f, 0f));
         }
 

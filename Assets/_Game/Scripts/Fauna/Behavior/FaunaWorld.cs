@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Submarine.Player;
 using UnityEngine;
 
 namespace Submarine.Fauna
@@ -38,6 +39,9 @@ namespace Submarine.Fauna
 
         /// <summary>Por fuera de la puerta de cada base con tesoro que tiene a alguien dentro. Atrae como un nadador, pero no se ataca.</summary>
         public List<Vector3> Doors { get; } = new List<Vector3>();
+
+        /// <summary>Los cebos que aún duran.</summary>
+        public List<BaitEntry> Baits { get; } = new List<BaitEntry>();
 
         /// <summary>Del centro del submarino.</summary>
         public Vector3 Hull { get; set; }
@@ -108,6 +112,22 @@ namespace Submarine.Fauna
             }
 
             return nearest;
+        }
+
+        /// <returns>Falso si se ha acabado.</returns>
+        public bool TryFindBait(ushort id, out Vector3 position)
+        {
+            foreach (var bait in Baits)
+            {
+                if (bait.Id == id)
+                {
+                    position = bait.Position;
+                    return true;
+                }
+            }
+
+            position = default;
+            return false;
         }
 
         /// <returns>Falso si ha muerto, ha salido del agua o se ha ido.</returns>

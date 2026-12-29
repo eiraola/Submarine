@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Submarine.Loot;
 using Submarine.Piloting;
+using Submarine.World;
 using UnityEngine;
 
 namespace Submarine.Player
@@ -29,6 +30,11 @@ namespace Submarine.Player
         [SerializeField] HullEffects hullEffects;
         [SerializeField] Repairs repairs;
         [SerializeField] RepairView repairView;
+        [SerializeField] Baits baits;
+        [SerializeField] Dressing dressing;
+
+        // Metros a los lados, por encima y por debajo de las salas en los que un buceador asomaría dentro.
+        const float DiverMargin = 0.5f;
 
         // Los avatares se registran al aparecer, a veces antes que el submarino en la red.
         readonly List<PlayerAvatar> avatars = new List<PlayerAvatar>();
@@ -54,6 +60,7 @@ namespace Submarine.Player
         public EnergyPanel EnergyPanel => energyPanel;
         public Hull Hull => hull;
         public Repairs Repairs => repairs;
+        public Baits Baits => baits;
         public IReadOnlyList<PlayerAvatar> Avatars => avatars;
 
         /// <summary>Por los ojos de quién ve el jugador de este equipo si no está vivo. Null si no mira por nadie.</summary>
@@ -61,6 +68,12 @@ namespace Submarine.Player
 
         /// <summary>Si la cámara está en la cabina. Sin nadie a quien mirar se queda donde estaba.</summary>
         public bool IsViewAboard { get; private set; }
+
+        /// <summary>El jugador de este equipo mira por el periscopio. Sigue a bordo, pero ve lo de fuera.</summary>
+        public bool IsPeriscopeView { get; private set; }
+
+        /// <summary>Si se dibujan la cabina y lo que contiene.</summary>
+        public bool IsInteriorDrawn => IsViewAboard && !IsPeriscopeView;
 
         /// <summary>Nombre de quien ocupa el asiento, o vacío si no hay nadie.</summary>
         public string NameOf(Seat seat)
@@ -135,9 +148,15 @@ namespace Submarine.Player
         {
             var local = FindLocal();
             Observed = local == null || local.IsAlive ? null : ChooseObserved(local);
+            IsPeriscopeView = local != null && local.IsAlive && local.IsAtPeriscope;
             foreach (var avatar in avatars)
             {
-                avatar.PlaceBody(vessel, isVisible: avatar.IsAlive && avatar != local && avatar != Observed);
+                var isViewer = avatar == local || avatar == Observed;
+
+                // Desde fuera, los de a bordo asomarían por la popa, más estrecha que las salas.
+                // Desde dentro, los de fuera asomarían por las salas, más anchas que la caja de choque.
+                var isHidden = Vessel.IsInCabin(avatar.transform.position) ? !IsInteriorDrawn : IsInteriorDrawn && IsInRooms(avatar.transform.position);
+                avatar.PlaceBody(vessel, isViewer, isVisible: avatar.IsAlive && !isViewer && !isHidden);
             }
 
             // Después de colocar a todos.
@@ -170,17 +189,25 @@ namespace Submarine.Player
             else if (IsViewAboard)
             {
                 // Sin nadie a quien mirar, la cámara se queda quieta y el casco puede irse sin ella.
-                IsViewAboard = new Bounds(Vector3.zero, Vessel.Settings.HullSize).Contains(Vessel.ToLocal(viewer.transform.position));
+                IsViewAboard = Vessel.Settings.Interior.Contains(Vessel.ToLocal(viewer.transform.position));
             }
 
             hullEffects.ShowLights();
 
-            hullView.Show(IsViewAboard);
-            waterView.Show(viewer, IsViewAboard);
+            hullView.Show(isExteriorDrawn: !IsViewAboard, isInteriorDrawn: IsInteriorDrawn);
+            waterView.Show(viewer, IsInteriorDrawn);
+            dressing.Boarded = IsInteriorDrawn ? vessel : null;
             foreach (var avatar in avatars)
             {
                 avatar.ShowName(viewer.transform, waterView.Visibility);
             }
+        }
+
+        bool IsInRooms(Vector3 position)
+        {
+            var rooms = Vessel.Settings.Interior;
+            rooms.Expand(new Vector3(2f * DiverMargin, 2f * DiverMargin, 0f));
+            return rooms.Contains(Vessel.ToLocal(position));
         }
 
         PlayerAvatar FindLocal()

@@ -53,20 +53,24 @@ namespace Submarine.Player
         }
 
         /// <summary>Un crujido metálico grave cada 2 s. En bucle.</summary>
-        public static AudioClip CreateDentLoop()
-        {
-            const float CreakTime = 0.7f;
+        public static AudioClip CreateDentLoop() => CreateCreak("Abolladura", 2f, 0.7f, 95f);
 
+        /// <summary>El casco se queja de la presión: largo y más grave.</summary>
+        public static AudioClip CreatePressureCreak() => CreateCreak("Crujido del casco", 1.8f, 1.8f, 60f);
+
+        /// <param name="creakTime">Segundos que suena. El resto del clip, silencio.</param>
+        static AudioClip CreateCreak(string clipName, float duration, float creakTime, float frequency)
+        {
             var phase = 0f;
-            return Create("Abolladura", 2f, time =>
+            return Create(clipName, duration, time =>
             {
-                if (time >= CreakTime)
+                if (time >= creakTime)
                 {
                     return 0f;
                 }
 
-                var progress = time / CreakTime;
-                phase += (95f + 30f * Mathf.Sin(9f * progress)) / SampleRate;
+                var progress = time / creakTime;
+                phase += (frequency + 30f * Mathf.Sin(9f * progress)) / SampleRate;
                 var angle = 2f * Mathf.PI * phase;
                 var tone = Mathf.Sin(angle) + 0.6f * Mathf.Sin(2.76f * angle) + 0.4f * Mathf.Sin(5.4f * angle);
                 return 0.5f * tone * Mathf.Sin(Mathf.PI * progress);
@@ -166,6 +170,25 @@ namespace Submarine.Player
 
         /// <summary>Seco y apagado por el agua: el morro contra un cuerpo.</summary>
         public static AudioClip CreateSharkHit() => CreateThud("Golpe del tiburón", 0.25f, 140f, 60f, 1200f);
+
+        /// <summary>Chasquido y un soplo corto.</summary>
+        public static AudioClip CreateHarpoonShot() => CreateThud("Disparo del arpón", 0.3f, 320f, 90f, 3500f);
+
+        /// <summary>El arpón se clava.</summary>
+        public static AudioClip CreateHarpoonHit() => CreateThud("Impacto del arpón", 0.15f, 220f, 120f, 1800f);
+
+        /// <summary>Clic doble y agudo: el arpón vuelve a estar listo.</summary>
+        public static AudioClip CreateHarpoonReady()
+        {
+            const float ClickTime = 0.07f;
+
+            return Create("Arpón listo", 2f * ClickTime, time =>
+            {
+                var frequency = time < ClickTime ? 700f : 1050f;
+                var progress = time % ClickTime / ClickTime;
+                return 0.35f * Mathf.Sin(2f * Mathf.PI * frequency * time) * Mathf.Sin(Mathf.PI * progress);
+            });
+        }
 
         // De -1 a 1.
         static float Noise(System.Random random) => (float)random.NextDouble() * 2f - 1f;

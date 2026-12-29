@@ -1,0 +1,27 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Los estilos los carga MainMenu.uxml. El código oculta lineCost en las seis filas. -->
+    <ui:Template name="StationLine" src="StationLine.uxml" />
+    <ui:VisualElement name="kitchenScreen" class="screen screen--store hidden">
+        <ui:VisualElement class="row station-header">
+            <ui:Label text="Cocina" class="heading grow" />
+        </ui:VisualElement>
+        <ui:Instance template="StationLine" name="recipeBait1" class="station-line" />
+        <ui:Instance template="StationLine" name="recipeBait2" class="station-line" />
+        <ui:Instance template="StationLine" name="recipeBait3" class="station-line" />
+        <ui:Instance template="StationLine" name="recipeGuard" class="station-line" />
+        <ui:Instance template="StationLine" name="recipeSwim1" class="station-line" />
+        <ui:Instance template="StationLine" name="recipeSwim2" class="station-line" />
+        <ui:VisualElement class="grow">
+            <ui:VisualElement name="cookingPanel" class="hidden">
+                <ui:Label name="cookingText" text="Cocinando: Cebo 30 s. Si cierras, se cancela." />
+                <ui:VisualElement class="bar">
+                    <ui:VisualElement name="cookingFill" class="bar-fill" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="row station-footer">
+            <ui:Label name="kitchenMessage" text="No te quedan espacios" class="grow hidden" />
+            <ui:Button name="kitchenCloseButton" text="Cerrar (E o Esc)" class="button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

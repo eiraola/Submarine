@@ -109,7 +109,7 @@ namespace Submarine.World.Editor
                 var target = plan.Layers[layer];
                 for (var i = 0; i < target.Places.Count; i++)
                 {
-                    Place.Create(target.Settings.Places[i].Prefab, target.Places[i], terrain.GetLayerRoot(layer));
+                    Place.Create(target.PrefabOf(i), target.Places[i], terrain.GetLayerRoot(layer));
                 }
             }
         }
@@ -121,8 +121,8 @@ namespace Submarine.World.Editor
             try
             {
                 var terrain = CreateTerrain(seed, scene);
-                var interiors = Interior.CreateMaps(WorldPlanner.Create(seed, LoadSettings()));
-                return WorldMap.ComputeCheck(LoadSettings(), terrain.Heights, AddDressing(terrain, seed), interiors);
+                var plan = WorldPlanner.Create(seed, LoadSettings());
+                return WorldMap.ComputeCheck(plan, terrain.Heights, AddDressing(terrain, seed), Interior.CreateMaps(plan));
             }
             finally
             {

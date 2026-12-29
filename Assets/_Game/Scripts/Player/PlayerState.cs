@@ -17,6 +17,7 @@ namespace Submarine.Player
         /// <summary>En segundos.</summary>
         public float Oxygen;
         public Inventory Items;
+        public SuitLevels Suit;
 
         /// <summary>Viene de la partida guardada y no se ha conectado desde que se continuó: no se le espera.</summary>
         public bool IsFromDisk;

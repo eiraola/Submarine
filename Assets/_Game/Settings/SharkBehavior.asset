@@ -31,6 +31,14 @@ MonoBehaviour:
     - rid: 9150040681805775057
     actions:
     - rid: 9150040681805775058
+  - name: Ir al cebo
+    isInterruptible: 1
+    isUrgent: 1
+    conditions:
+    - rid: 9150040681805775111
+    - rid: 9150040681805775112
+    actions:
+    - rid: 9150040681805775113
   - name: Atacar
     isInterruptible: 0
     conditions:
@@ -48,6 +56,25 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: 9150040681805775111
+      type: {class: ChargesSpent, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        count: 3
+        isInverted: 1
+    - rid: 9150040681805775112
+      type: {class: BaitNear, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        distance: 40
+    - rid: 9150040681805775113
+      type: {class: CircleBait, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 0
+        speed: 4
+        distance: 5
+        spacing: 1.5
+        radius: 1
+        legDistance: 8
+        legAngle: 45
     - rid: 9150040681805775057
       type: {class: ChargesSpent, ns: Submarine.Fauna, asm: Submarine.Fauna}
       data:

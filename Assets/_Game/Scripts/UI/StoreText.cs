@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Submarine.Piloting;
 using Submarine.Player;
 
 namespace Submarine.UI
@@ -22,13 +23,36 @@ namespace Submarine.UI
                 : $"Llevas {cogs} ruedas: déjalas en el baúl para venderlas";
         }
 
-        /// <param name="level">El que se compra.</param>
-        public static string Upgrade(int level, float currentKmh, float nextKmh, int price)
+        /// <summary>El nombre, el efecto y lo que se lee en lugar del precio si ya no queda nada que comprar.</summary>
+        /// <param name="level">El actual. En una estación, 0 si no está comprada.</param>
+        public static (string name, string value, string done) Line(Upgrade upgrade, int level, VesselSettings settings)
         {
-            return $"{Speed(level)} · {currentKmh:0} → {nextKmh:0} km/h al 100 % de energía · Precio: {price}";
+            switch (upgrade)
+            {
+                case Upgrade.Depth:
+                    var depths = settings.DepthLevels;
+                    var depth = $"Profundidad: {depths[level - 1].MaxDepth:0}";
+                    return level < depths.Count
+                        ? ($"{depth} → {depths[level].MaxDepth:0} m", "Necesaria para la segunda capa", string.Empty)
+                        : ($"{depth} m", MaxLevel(level), "Máximo");
+                case Upgrade.Speed:
+                    var speeds = settings.SpeedLevels;
+                    var speed = $"Velocidad: {speeds[level - 1].MaxSpeedKmh:0}";
+                    return level < speeds.Count
+                        ? ($"{speed} → {speeds[level].MaxSpeedKmh:0} km/h", $"Nivel {level + 1}, con toda la energía", string.Empty)
+                        : ($"{speed} km/h", MaxLevel(level), "Máximo");
+                case Upgrade.SuitStation:
+                    return ("Estación de trajes", level == 0 ? "Mejora el traje de cada uno" : "Ya está en la sala de carga", "Comprada");
+                case Upgrade.Kitchen:
+                    return ("Cocina", level == 0 ? "Prepara cebos y platos" : "Ya está en su sala", "Comprada");
+                case Upgrade.Periscope:
+                    return ("Periscopio", level == 0 ? "Mira fuera desde la cabina" : "Ya está en la cabina", "Comprado");
+                default:
+                    return default;
+            }
         }
 
-        public static string MaxUpgrade(int level, float kmh) => $"{Speed(level)} · {kmh:0} km/h al 100 % de energía · Máximo disponible";
+        static string MaxLevel(int level) => $"Nivel {level}, el mayor disponible";
 
         public static string Missing(int amount) => $"Faltan {amount}";
 
@@ -39,6 +63,7 @@ namespace Submarine.UI
             {
                 case StoreAnswer.TrunkEmpty: return "El baúl está vacío";
                 case StoreAnswer.AlreadyBought: return "Ya está comprado";
+                case StoreAnswer.NoMoney: return "No queda dinero suficiente";
                 case StoreAnswer.Closed: return "La tienda está cerrada";
                 default: return string.Empty;
             }
@@ -49,7 +74,7 @@ namespace Submarine.UI
             switch (notice.Kind)
             {
                 case CrewNoticeKind.Sold: return $"{notice.PlayerName} ha vendido {Cogs(notice.Cogs)} por {notice.Amount}";
-                case CrewNoticeKind.Bought: return $"{notice.PlayerName} ha comprado Velocidad, nivel {notice.SpeedLevel}";
+                case CrewNoticeKind.Bought: return $"{notice.PlayerName} {Bought(notice.Upgrade, notice.Level)}";
                 case CrewNoticeKind.CogsInTrunk: return $"Las ruedas de {notice.PlayerName} están en el baúl";
                 case CrewNoticeKind.CogsInWater: return $"Las ruedas de {notice.PlayerName} han quedado en el agua";
                 case CrewNoticeKind.SaveFailed: return "No se ha podido guardar";
@@ -59,8 +84,22 @@ namespace Submarine.UI
                     return $"No se ha llegado a tiempo: {notice.PlayerName} volverá en el muelle";
                 case CrewNoticeKind.Revived: return $"{notice.PlayerName} ha reanimado a {notice.OtherName}";
                 case CrewNoticeKind.Fault: return RepairText.FaultOpened(notice.FaultLevel, notice.Amount);
-                case CrewNoticeKind.MapChanged: return "El Foso ha cambiado. Conserváis el dinero, la mejora y la carga";
+                case CrewNoticeKind.Pressure: return ExpeditionHudText.PressureHit(ExpeditionHudText.RoundUp(notice.HullLoss));
+                case CrewNoticeKind.MapChanged: return "El Foso ha cambiado. Conserváis el dinero, las mejoras y la carga";
                 default: return string.Empty;
+            }
+        }
+
+        static string Bought(Upgrade upgrade, int level)
+        {
+            switch (upgrade)
+            {
+                case Upgrade.Depth: return $"ha comprado Profundidad, nivel {level}";
+                case Upgrade.Speed: return $"ha comprado Velocidad, nivel {level}";
+                case Upgrade.SuitStation: return "ha comprado la estación de trajes";
+                case Upgrade.Kitchen: return "ha comprado la cocina";
+                case Upgrade.Periscope: return "ha comprado el periscopio";
+                default: return $"ha mejorado su traje: {SuitText.Name(upgrade)}, nivel {level}";
             }
         }
 

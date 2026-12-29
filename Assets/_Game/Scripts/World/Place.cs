@@ -20,8 +20,18 @@ namespace Submarine.World
         public IReadOnlyList<Transform> GetPoints(int item) => loot[item].Points;
 
         /// <summary>Altura del centro de cada objeto sobre el suelo, en el orden de LootSettings.</summary>
-        public static float GetLootHeight(int item) =>
-            item == LootSettings.Cog || item == LootSettings.Treasure ? 0.35f : item == 1 ? 0.4f : 0.5f;
+        public static float GetLootHeight(int item)
+        {
+            switch (item)
+            {
+                case LootSettings.Cog:
+                case LootSettings.Treasure: return 0.35f;
+                case 1: return 0.4f;
+                case LootSettings.Seaweed:
+                case LootSettings.Shell: return 0.3f;
+                default: return 0.5f;
+            }
+        }
 
         /// <summary>En su sitio del mapa.</summary>
         public static Place Create(Place prefab, WorldSite site, Transform parent)

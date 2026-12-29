@@ -71,6 +71,28 @@ namespace Submarine.Piloting
         [Tooltip("Unidades de energía que quedan siempre.")]
         [SerializeField, Min(0)] int minEnergy = 3;
 
+        [Header("Presión")]
+        [Tooltip("Segundos entre golpes, y los que hay que pasar fuera del exceso para que la cuenta vuelva a cero.")]
+        [SerializeField, Min(0.1f)] float pressureInterval = 15f;
+
+        [Tooltip("Metros por debajo del límite que aún no dañan.")]
+        [SerializeField, Min(0f)] float pressureMargin = 5f;
+
+        [Tooltip("Vida que quita cada golpe en el mismo límite.")]
+        [SerializeField, Min(0f)] float pressureDamage = 5f;
+
+        [Tooltip("Vida de más por cada 100 m de exceso.")]
+        [SerializeField, Min(0f)] float pressureDamagePerHundred = 5f;
+
+        [Tooltip("Metros de exceso de cada fila de Fault Odds.")]
+        [SerializeField, Min(1f)] float pressureMetersPerRow = 50f;
+
+        [Tooltip("Metros antes del límite a los que se avisa.")]
+        [SerializeField, Min(0f)] float limitWarning = 50f;
+
+        [Tooltip("Metros que hay que subir desde el aviso para que vuelva a darse.")]
+        [SerializeField, Min(0f)] float limitWarningReset = 10f;
+
         [Header("Reparación")]
         [Tooltip("Segundos de cada paso.")]
         [SerializeField, Min(0.1f)] float stepTime = 2f;
@@ -99,6 +121,13 @@ namespace Submarine.Piloting
         /// <summary>La posición 0 es el nivel 1.</summary>
         public IReadOnlyList<int> FaultEnergy => faultEnergy;
         public int MinEnergy => minEnergy;
+        public float PressureInterval => pressureInterval;
+        public float PressureMargin => pressureMargin;
+        public float PressureDamage => pressureDamage;
+        public float PressureDamagePerHundred => pressureDamagePerHundred;
+        public float PressureMetersPerRow => pressureMetersPerRow;
+        public float LimitWarning => limitWarning;
+        public float LimitWarningReset => limitWarningReset;
         public float StepTime => stepTime;
         public int HammerBlows => hammerBlows;
         public float BlowInterval => blowInterval;

@@ -1,0 +1,113 @@
+/* Estaciones de F11. Usa las variables y clases de Main.uss: cargarlo siempre después. */
+
+/* En cada Instance de una pantalla, para que .screen quede centrada como las demás. */
+.station-layer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+/* La cocina se usa navegando: pegada abajo, deja libres los avisos de profundidad, oxígeno y presión. */
+.station-layer--low {
+    justify-content: flex-end;
+    padding-bottom: var(--space-large);
+}
+
+.screen .station-header .heading {
+    margin-bottom: 0;
+}
+
+/* El botón no se mueve cuando el mensaje está oculto. */
+.station-footer {
+    justify-content: flex-end;
+    margin-bottom: 0;
+}
+
+.station-footer .unity-label {
+    -unity-font-style: bold;
+}
+
+/* Fila de 72 px con el margen. De los 704 útiles: 394 de texto, 144 de precio y 166 de botón. */
+.station-line {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: var(--control-height);
+    margin-bottom: 8px;
+}
+
+.station-info {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+}
+
+.station-cost {
+    flex-shrink: 0;
+    width: 144px;
+    align-items: flex-end;
+}
+
+.screen .station-line .unity-label {
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+.screen .station-line .button,
+.screen .station-line .button:hover:enabled,
+.screen .station-line .button:active:enabled,
+.screen .station-line .button:focus:enabled {
+    width: 150px;
+    margin: 0 0 0 16px;
+    padding: 8px;
+}
+
+/* Hueco redondo de 980 px. El borde llega a las esquinas de una pantalla 32:9. */
+.periscope-frame {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4180px;
+    height: 4180px;
+    translate: -50% -50%;
+    border-width: 1600px;
+    border-radius: 2090px;
+    border-color: #000000;
+}
+
+.harpoon-reticle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 64px;
+    height: 64px;
+    translate: -50% -50%;
+    align-items: center;
+    justify-content: center;
+}
+
+.harpoon-ring {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    color: var(--color-text);
+
+    /* El del aro entero de debajo. Sin ancho: solo lo lee el código. */
+    border-color: var(--color-background);
+}
+
+/* Punto claro con borde oscuro: se ve sobre agua clara y oscura. */
+.harpoon-dot {
+    width: 12px;
+    height: 12px;
+    border-width: 2px;
+    border-radius: 6px;
+    border-color: var(--color-background);
+    background-color: var(--color-text);
+}

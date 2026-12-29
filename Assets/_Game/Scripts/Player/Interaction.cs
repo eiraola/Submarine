@@ -32,11 +32,8 @@ namespace Submarine.Player
         AlreadyCarrying,
         PutDownBody,
 
-        /// <summary>Un cuerpo del suelo de la cabina.</summary>
+        /// <summary>Un cuerpo del suelo de la enfermería, con su dueño conectado.</summary>
         Revive,
-
-        /// <summary>Igual, pero su dueño está desconectado.</summary>
-        BodyOffline,
         DefibrillatorInUse,
         TakeTool,
 
@@ -47,6 +44,19 @@ namespace Submarine.Player
         ReturnTool,
 
         /// <summary>El hueco de la que lleva otro.</summary>
-        ToolTaken
+        ToolTaken,
+
+        /// <summary>La estación de trajes, ya comprada.</summary>
+        OpenSuits,
+
+        /// <summary>La estación de trajes, con una inmersión en curso.</summary>
+        SuitsClosed,
+
+        /// <summary>La cocina, ya comprada. También navegando.</summary>
+        OpenKitchen,
+
+        /// <summary>El periscopio, libre. Se usa con el clic izquierdo, no con la tecla.</summary>
+        UsePeriscope,
+        PeriscopeTaken
     }
 }

@@ -40,6 +40,16 @@ Shader "Submarine/SeaFloor"
             half _RockAngle;
         CBUFFER_END
 
+        // Los pone WaterView: la caja del casco y, a bordo, de las salas, que se meten en la roca por popa.
+        float4x4 _HullWorldToLocal;
+        float4 _HullHalfSize;
+
+        void ClipHull(float3 positionWS)
+        {
+            float3 fromHull = abs(mul(_HullWorldToLocal, float4(positionWS, 1)).xyz);
+            clip(all(fromHull < _HullHalfSize.xyz) ? -1 : 1);
+        }
+
         struct Attributes
         {
             float3 positionOS : POSITION;
@@ -138,6 +148,7 @@ Shader "Submarine/SeaFloor"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                ClipHull(input.positionWS);
                 half3 normalWS = normalize(input.normalWS);
                 half3 sandNormal, rockNormal;
                 half3 rock = SampleRock(input.positionWS, normalWS, rockNormal);
@@ -181,6 +192,7 @@ Shader "Submarine/SeaFloor"
 
             half Frag(Varyings input) : SV_Target
             {
+                ClipHull(input.positionWS);
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -200,6 +212,7 @@ Shader "Submarine/SeaFloor"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                ClipHull(input.positionWS);
                 return half4(PackNormalWSToTexture(normalize(input.normalWS)), 0);
             }
             ENDHLSL

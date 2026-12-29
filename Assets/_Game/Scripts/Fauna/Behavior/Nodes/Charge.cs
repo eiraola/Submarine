@@ -19,6 +19,8 @@ namespace Submarine.Fauna
         [Tooltip("Metros. El del jugador: con uno mayor, pegarse a una pared lo salvaría.")]
         [SerializeField, Min(0.05f)] float radius = 0.3f;
 
+        public override bool CanBeCut => false;
+
         public override void Begin(FishContext fish)
         {
             fish.Charges++;

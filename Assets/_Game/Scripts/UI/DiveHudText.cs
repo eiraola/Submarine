@@ -32,6 +32,9 @@ namespace Submarine.UI
             return meters == 0 ? "Submarino en la superficie" : $"Profundidad del submarino: {meters} m";
         }
 
+        /// <summary>Cerca de su límite.</summary>
+        public static string DepthNearLimit(int meters, float limit) => $"Submarino: {meters} m · Límite: {limit:0} m";
+
         public static string Speed(int kmh)
         {
             return kmh == 0 ? "Parado" : $"{(kmh > 0 ? "Adelante" : "Atrás")} {Mathf.Abs(kmh)} km/h";
@@ -68,12 +71,25 @@ namespace Submarine.UI
                 case Interaction.StandUp: return "E: levantarse";
                 case Interaction.OpenStore: return "E: abrir la tienda";
                 case Interaction.StoreClosed: return "La tienda abre cuando el submarino llegue al muelle";
+                case Interaction.OpenSuits: return "E: mejorar el traje";
+                case Interaction.SuitsClosed: return SuitText.Closed;
+                case Interaction.OpenKitchen: return "E: cocinar";
+                case Interaction.UsePeriscope: return "Clic izquierdo: mirar por el periscopio";
                 case Interaction.DefibrillatorInUse: return "Desfibrilador en uso";
                 default: return string.Empty;
             }
         }
 
         public static string SeatTaken(string occupantName) => $"Asiento ocupado por {occupantName}";
+
+        public static string PeriscopeTaken(string occupantName) => $"Lo está usando {occupantName}";
+
+        public static string PeriscopeView(bool isBelow) => isBelow ? "Vista inferior" : "Vista superior";
+
+        public static string PeriscopeKeys(bool isBelow)
+        {
+            return $"F: ver por {(isBelow ? "encima" : "debajo")} · Ratón: girar · E o clic derecho: salir";
+        }
 
         public static string Notice(DiveNotice notice)
         {

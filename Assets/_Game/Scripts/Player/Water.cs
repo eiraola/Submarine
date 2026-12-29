@@ -1,3 +1,4 @@
+using Submarine.World;
 using UnityEngine;
 
 namespace Submarine.Player
@@ -13,6 +14,9 @@ namespace Submarine.Player
         public const float FloatingFeet = Height + 0.3f - EyeHeight;
 
         public static bool IsInWater(Vector3 feet) => feet.y < Height;
+
+        /// <summary>En el agua y fuera de las bases, que están bajo ella.</summary>
+        public static bool IsInOpenWater(Vector3 feet) => IsInWater(feet) && !WorldInteriors.IsInside(feet);
 
         public static bool AreEyesUnder(Vector3 feet) => feet.y + EyeHeight < Height;
     }

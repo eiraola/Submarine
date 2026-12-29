@@ -146,6 +146,25 @@ namespace Submarine.World
         [Tooltip("Lo que puede subir el suelo de un naufragio por metro que se aleja de un camino o llano. 10 son unos 84 grados.")]
         [SerializeField, Min(0f)] float ledgeSlope = 10f;
 
+        [Header("Algas y conchas. No cambian el mapa ni los guardados")]
+        [Tooltip("De cada una, junto a cada lugar.")]
+        [SerializeField, Min(0)] int foragePerPlace = 2;
+
+        [Tooltip("Lo más lejos que quedan del centro de su lugar.")]
+        [SerializeField, Min(0f)] float forageReach = 40f;
+
+        [Tooltip("De cada una, sueltas por cada capa.")]
+        [SerializeField, Min(0)] int foragePerLayer = 6;
+
+        [Tooltip("Metros que sube el suelo por metro, como mucho. 0,268 son 15 grados.")]
+        [SerializeField, Min(0f)] float forageSlope = 0.268f;
+
+        [Tooltip("Entre sí, al botín y a lo construido.")]
+        [SerializeField, Min(0f)] float forageSpacing = 1.5f;
+
+        [Tooltip("En horizontal. No menos que el margen de los portales con el botín, o anularían el suyo.")]
+        [SerializeField, Min(0f)] float forageToPortal = 15f;
+
         [Header("Capas, de arriba abajo")]
         [SerializeField] WorldLayerSettings[] layers;
 
@@ -195,6 +214,12 @@ namespace Submarine.World
         public float MountainFade => mountainFade;
         public float MountainCeiling => mountainCeiling;
         public float LedgeSlope => ledgeSlope;
+        public int ForagePerPlace => foragePerPlace;
+        public float ForageReach => forageReach;
+        public int ForagePerLayer => foragePerLayer;
+        public float ForageSlope => forageSlope;
+        public float ForageSpacing => forageSpacing;
+        public float ForageToPortal => forageToPortal;
         public IReadOnlyList<WorldLayerSettings> Layers => layers;
 
         /// <summary>De un llano de un cañón al centro de su pared. Una celda de más, para que ningún triángulo de ella lo pise.</summary>
@@ -284,8 +309,8 @@ namespace Submarine.World
     {
         [SerializeField] string name;
 
-        [Tooltip("Mira hacia delante y su suelo está en 0.")]
-        [SerializeField] Place prefab;
+        [Tooltip("Miran hacia delante y su suelo está en 0. Con varios, la semilla elige cuál sale.")]
+        [SerializeField] Place[] prefabs;
 
         [Tooltip("Ancho en el radar.")]
         [SerializeField, Min(0f)] float width;
@@ -307,7 +332,7 @@ namespace Submarine.World
         [SerializeField] InteriorSettings interior;
 
         public string Name => name;
-        public Place Prefab => prefab;
+        public IReadOnlyList<Place> Prefabs => prefabs;
         public float Width => width;
         public float FlatRadius => flatRadius;
         public float BuiltRadius => builtRadius;

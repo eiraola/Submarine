@@ -7,10 +7,21 @@ namespace Submarine.World
     /// <summary>Un interior en su sitio, lejos del mapa. Su origen es el suelo de la entrada, y la salida queda en −Z.</summary>
     public sealed class Interior
     {
-        // Metros. Los paneles van por dentro de la celda.
-        public const float CellSize = 5f;
+        // Metros. Las piezas van por dentro de la celda, con el centro de su suelo como origen.
+        public const float CellSize = 6f;
         public const float WallThickness = 0.15f;
-        public const float HoleSize = 2.4f;
+
+        /// <summary>De un suelo al del piso siguiente, con el grosor del techo y del suelo.</summary>
+        public const float CellHeight = 3.35f;
+
+        /// <summary>Del suelo al techo.</summary>
+        public const float RoomHeight = 3f;
+
+        public const float DoorWidth = 1.5f;
+        public const float DoorTop = 2.4f;
+
+        /// <summary>Lado del hueco entre pisos.</summary>
+        public const float ShaftSize = 3f;
 
         /// <summary>Del suelo al centro de una puerta, dentro y fuera.</summary>
         public const float DoorHeight = 1.45f;
@@ -20,13 +31,13 @@ namespace Submarine.World
 
         const int Task = 202;
         const float PositionX = 1500f;
-        const float Spacing = 400f;
+        const float Spacing = 450f;
 
-        // El del centro. Con cinco bases, de −800 a 800 m.
+        // El del centro. Con cinco bases, de −900 a 900 m.
         const int MiddleIndex = 2;
 
-        // Del centro de la celda a cada punto de botín: fuera del hueco del suelo y con sitio para un nadador.
-        const float LootOffset = 1.8f;
+        // Del centro de la celda a cada punto de botín: el anillo que los muebles dejan libre, fuera del hueco del suelo.
+        const float LootOffset = 1.65f;
 
         static readonly Vector3[] LootOffsets = CreateLootOffsets();
 
@@ -90,7 +101,7 @@ namespace Submarine.World
         public Vector3 GetFloor(InteriorCell cell)
         {
             var offset = cell - Map.Rooms[0].Cells[0];
-            return new Vector3(offset.X, offset.Floor, offset.Z) * CellSize;
+            return new Vector3(offset.X * CellSize, offset.Floor * CellHeight, offset.Z * CellSize);
         }
 
         public Vector3 ToWorld(Vector3 local) => origin + rotation * local;
@@ -132,10 +143,10 @@ namespace Submarine.World
 
             foreach (var decor in map.Decor)
             {
-                check = WorldRandom.Hash(check, (int)decor.Kind, decor.Stage);
+                check = WorldRandom.Hash(check, (int)decor.Kind, decor.Stage, decor.Variant);
                 foreach (var prop in decor.Props)
                 {
-                    check = AddCell(WorldRandom.Hash(check, (int)prop.Part, prop.Turn), prop.Cell);
+                    check = AddCell(WorldRandom.Hash(check, (int)prop.Part, prop.Turn, prop.Variant), prop.Cell);
                 }
             }
 
@@ -146,7 +157,8 @@ namespace Submarine.World
                 check = AddVector(check, offset);
             }
 
-            check = AddVector(check, new Vector3(CellSize, WallThickness, HoleSize));
+            check = AddVector(check, new Vector3(CellSize, CellHeight, RoomHeight));
+            check = AddVector(check, new Vector3(DoorWidth, DoorTop, ShaftSize));
             return AddVector(check, new Vector3(PositionX, DoorHeight, Spacing));
         }
 

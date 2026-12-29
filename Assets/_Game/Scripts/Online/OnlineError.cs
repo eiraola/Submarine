@@ -40,7 +40,7 @@ namespace Submarine.Online
                 case OnlineError.SessionNotFound: return "Esa partida ya no existe o el código no es correcto.";
                 case OnlineError.SessionFull: return "La partida está llena.";
                 case OnlineError.VersionMismatch: return "Tu versión del juego no coincide con la del anfitrión.";
-                case OnlineError.PreviousConnectionOpen: return "Tu conexión anterior se está cerrando. Espera unos segundos.";
+                case OnlineError.PreviousConnectionOpen: return "Tu conexión anterior aún se está cerrando. Vuelve a intentarlo en unos segundos.";
                 case OnlineError.TooManyRequests: return "Espera un momento antes de reintentar.";
                 case OnlineError.ConnectionFailed: return "No se pudo conectar con el anfitrión.";
                 case OnlineError.HostLeft: return "El anfitrión ha cerrado la partida.";

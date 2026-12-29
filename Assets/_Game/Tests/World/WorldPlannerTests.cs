@@ -39,6 +39,38 @@ namespace Submarine.World.Tests
             }
         }
 
+        [Test]
+        public void TheBasesOfOneSizeNeverLookTheSameInAMap()
+        {
+            var large = new HashSet<int>();
+            for (var seed = 1; seed <= 40; seed++)
+            {
+                var seen = new HashSet<Place>();
+                var plan = WorldPlanner.Create(seed, settings);
+                var again = WorldPlanner.Create(seed, settings);
+                for (var layer = 0; layer < plan.Layers.Length; layer++)
+                {
+                    for (var i = 0; i < plan.Layers[layer].Places.Count; i++)
+                    {
+                        var type = plan.Layers[layer].Settings.Places[i];
+                        var prefab = plan.Layers[layer].PrefabOf(i);
+                        Assert.AreSame(prefab, again.Layers[layer].PrefabOf(i), $"Semilla {seed}, {type.Name}");
+                        if (type.HasInterior)
+                        {
+                            Assert.IsTrue(seen.Add(prefab), $"Semilla {seed}, {type.Name} repetida");
+                        }
+
+                        if (type.Name == "Base grande")
+                        {
+                            large.Add(plan.Layers[layer].Places[i].Variant);
+                        }
+                    }
+                }
+            }
+
+            Assert.AreEqual(2, large.Count, "Siempre sale la misma base grande");
+        }
+
         // Mil tardan más de un minuto: se piden a mano al cambiar un número del mapa.
         [TestCase(200)]
         [TestCase(1000, Explicit = true)]

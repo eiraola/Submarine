@@ -10,8 +10,8 @@ namespace Submarine.Fauna
     public sealed class FishBehavior : ScriptableObject
     {
         [Header("Grupo")]
-        [Tooltip("1, un pez solo.")]
-        [SerializeField, Min(1)] int groupSize = 5;
+        [Tooltip("1, un pez solo. 8 como mucho: la red lleva un bit por pez.")]
+        [SerializeField, Range(1, 8)] int groupSize = 5;
 
         [Tooltip("Metros entre dos vecinos.")]
         [SerializeField, Min(0f)] float spacing = 2.4f;

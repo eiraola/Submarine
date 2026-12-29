@@ -1,6 +1,5 @@
 using System.Reflection;
 using NUnit.Framework;
-using Submarine.Loot;
 using Submarine.Player;
 using UnityEditor;
 using UnityEngine;
@@ -59,13 +58,16 @@ namespace Submarine.Piloting.Tests
             Assert.IsTrue(body.Equals(body));
         }
 
-        [Test]
-        public void WeighsThirtyEightOfFifty()
+        // Lo que queda libre con cada nivel de carga: 12, 15, 17, 20 y 22.
+        [TestCase(1, 38)]
+        [TestCase(2, 45)]
+        [TestCase(3, 53)]
+        [TestCase(4, 60)]
+        [TestCase(5, 68)]
+        public void WeighsThreeQuartersOfWhatTheSuitCarries(int level, int expected)
         {
             var diver = AssetDatabase.LoadAssetAtPath<DiverSettings>("Assets/_Game/Settings/DiverSettings.asset");
-            var loot = AssetDatabase.LoadAssetAtPath<LootSettings>("Assets/_Game/Settings/LootSettings.asset");
-            Assert.AreEqual(50, loot.MaxWeight);
-            Assert.AreEqual(38, diver.BodyWeightOf(loot.MaxWeight));
+            Assert.AreEqual(expected, diver.BodyWeightOf(diver.SuitWeights[level - 1]));
             Assert.AreEqual(600f, diver.BodyTime);
         }
     }

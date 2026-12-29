@@ -127,14 +127,14 @@ namespace Submarine.Player
             {
                 var inside = Interiors.Find(eyes);
                 point = default;
-                return inside != null && IsAtBaseDoor(inside.InsideDoor, eyes, margin, out point) ? inside : null;
+                return inside != null && IsAtBaseDoor(inside.InsideDoor, true, eyes, margin, out point) ? inside : null;
             }
 
             // Están muy lejos unas de otras: solo puede haber una al alcance.
             var interiors = Interiors.ByPlace;
             for (var i = 0; i < interiors.Count; i++)
             {
-                if (interiors[i] != null && IsAtBaseDoor(OutsideDoorOf(interiors[i]), eyes, margin, out point))
+                if (interiors[i] != null && IsAtBaseDoor(OutsideDoorOf(interiors[i]), false, eyes, margin, out point))
                 {
                     return interiors[i];
                 }
@@ -144,18 +144,20 @@ namespace Submarine.Player
             return null;
         }
 
-        bool IsAtBaseDoor(Pose door, Vector3 eyes, float margin, out Vector3 point)
+        bool IsAtBaseDoor(Pose door, bool isInside, Vector3 eyes, float margin, out Vector3 point)
         {
-            point = AtEyeHeight(door.position, Interior.HoleSize / 2f, eyes);
-            return IsWithinReach(eyes, point, margin) && IsInFrontOfBaseDoor(door, eyes);
+            point = AtEyeHeight(door.position, Interior.DoorTop / 2f, eyes);
+            return IsWithinReach(eyes, point, margin) && IsInFrontOfBaseDoor(door, isInside, eyes);
         }
 
-        /// <summary>Delante de la puerta y sin salirse de su celda: ni a través de la pared, ni desde la sala de al lado o la de abajo.</summary>
+        /// <summary>Delante de la puerta y sin salirse de su celda: ni a través de la pared, ni desde la sala de al lado, la de arriba o la de abajo.</summary>
         /// <param name="door">Con el frente hacia donde se aparece.</param>
-        public static bool IsInFrontOfBaseDoor(Pose door, Vector3 eyes)
+        /// <param name="isInside">Es la de salir, y tiene techo.</param>
+        public static bool IsInFrontOfBaseDoor(Pose door, bool isInside, Vector3 eyes)
         {
             var local = Quaternion.Inverse(door.rotation) * (eyes - door.position);
-            return local.z > 0f && Mathf.Abs(local.x) < Interior.InnerSize / 2f && local.y > -Interior.DoorHeight;
+            return local.z > 0f && Mathf.Abs(local.x) < Interior.InnerSize / 2f && local.y > -Interior.DoorHeight
+                && (!isInside || local.y < Interior.RoomHeight - Interior.DoorHeight);
         }
 
         static Pose OutsideDoorOf(Interior interior) => new Pose(interior.OutsideDoor.position, interior.OutsideDoor.rotation);

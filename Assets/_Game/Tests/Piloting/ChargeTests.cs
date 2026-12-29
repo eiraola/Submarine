@@ -56,7 +56,7 @@ namespace Submarine.Piloting.Tests
         float? Charge(FishEntry leg, Vector3 body, float fps, float delay, Vector3 direction)
         {
             var tracker = new ChargeTracker();
-            var velocity = delay < 0f ? diver.SwimSpeed : 0f;
+            var velocity = delay < 0f ? diver.SuitSwimSpeeds[0] : 0f;
             float? passed = null;
             var frame = 1f / fps;
             for (var time = 0f; time < leg.Duration + 1f; time += frame)
@@ -64,7 +64,7 @@ namespace Submarine.Piloting.Tests
                 // El fotograma anterior ya ha nadado hasta ahora. Al empezar aún no se ha movido.
                 if (time > 0f && time - frame > delay - frame / 2f)
                 {
-                    velocity = Mathf.MoveTowards(velocity, diver.SwimSpeed, diver.SwimAcceleration * frame);
+                    velocity = Mathf.MoveTowards(velocity, diver.SuitSwimSpeeds[0], diver.SwimAcceleration * frame);
                     body += direction * (velocity * frame);
                 }
 
@@ -233,11 +233,19 @@ namespace Submarine.Piloting.Tests
         {
             player = new GameObject("Player") { hideFlags = HideFlags.HideAndDontSave };
             var vitals = player.AddComponent<PlayerVitals>();
-            var fields = new SerializedObject(vitals);
-            fields.FindProperty("settings").objectReferenceValue = diver;
-            fields.ApplyModifiedPropertiesWithoutUndo();
+            var suit = player.AddComponent<PlayerSuit>();
+            Set(suit, "settings", diver);
+            Set(vitals, "settings", diver);
+            Set(vitals, "suit", suit);
             vitals.AddOxygen(1f);
             return vitals;
+        }
+
+        static void Set(Object target, string field, Object value)
+        {
+            var fields = new SerializedObject(target);
+            fields.FindProperty(field).objectReferenceValue = value;
+            fields.ApplyModifiedPropertiesWithoutUndo();
         }
 
         [Test]
@@ -246,7 +254,7 @@ namespace Submarine.Piloting.Tests
             var vitals = CreateVitals();
             Assert.IsFalse(vitals.IsProtected);
             Assert.IsFalse(vitals.TakeHit(shark.OxygenLoss, shark.ProtectionTime));
-            Assert.AreEqual(diver.OxygenTime - 60f, vitals.Oxygen, 0.001f);
+            Assert.AreEqual(diver.SuitOxygenTimes[0] - 60f, vitals.Oxygen, 0.001f);
             Assert.IsTrue(vitals.IsProtected);
             Assert.IsFalse(vitals.WasKilledByShark);
         }

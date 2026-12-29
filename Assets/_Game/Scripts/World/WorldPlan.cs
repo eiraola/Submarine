@@ -68,6 +68,9 @@ namespace Submarine.World
         public List<WorldSite> Places { get; } = new List<WorldSite>();
         public List<WorldSite> Portals { get; } = new List<WorldSite>();
 
+        /// <summary>El de un lugar en este mapa.</summary>
+        public Place PrefabOf(int place) => Settings.Places[place].Prefabs[Places[place].Variant];
+
         /// <summary>Todo lo que allana el terreno, menos los caminos: muelle, brechas, depresiones y lugares. También, sin allanarlo, el sitio del flotador.</summary>
         public List<WorldSite> Flats { get; } = new List<WorldSite>();
         public List<WorldPath> Paths { get; } = new List<WorldPath>();
@@ -119,6 +122,9 @@ namespace Submarine.World
         /// <summary>Hacia dónde mira, con largo 1. Solo en los lugares.</summary>
         public double DirectionX { get; internal set; }
         public double DirectionZ { get; internal set; }
+
+        /// <summary>Cuál de los prefabs de su tipo le toca. Solo en los lugares.</summary>
+        public int Variant { get; internal set; }
 
         /// <summary>Metros que ha habido que bajar sus separaciones para que cupiera.</summary>
         public int Reduction { get; internal set; }

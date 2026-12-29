@@ -49,17 +49,29 @@ namespace Submarine.UI
                 : $"Oxígeno bajo: {seconds} s. Vuelve o usa una bombona.";
         }
 
+        // Presión
+
+        public static string LimitNear(float limit) => $"Límite del casco: {limit:0} m";
+
+        public static string Pressure(int seconds) => $"¡Presión! Golpe en {seconds} s";
+
+        /// <param name="loss">Redondeada como la vida del casco.</param>
+        public static string PressureHit(int loss) => $"La presión rompe el casco: {loss} de vida";
+
         // Objetos
 
         /// <summary>«Rueda dentada ×10», o solo el nombre si hay uno.</summary>
         public static string Item(string name, int count) => count > 1 ? $"{name} ×{count}" : name;
 
-        /// <param name="number">Del 1 al 6.</param>
+        /// <param name="number">Del 1 al 10, que se usa con la tecla 0.</param>
         /// <param name="item">Vacío si no hay nada.</param>
         public static string Slot(int number, string item)
         {
-            return $"{number} · {(string.IsNullOrEmpty(item) ? "Vacío" : item)}";
+            return $"{number % 10} · {(string.IsNullOrEmpty(item) ? "Vacío" : item)}";
         }
+
+        /// <param name="slots">Los que tiene.</param>
+        public static string SlotKeys(int slots) => slots == 10 ? "Teclas 1 a 9 y 0: usar" : $"Teclas 1 a {slots}: usar";
 
         public static string Weight(int weight, int maxWeight) => $"Peso: {weight} de {maxWeight}";
 
@@ -77,7 +89,16 @@ namespace Submarine.UI
                 + AppendCount(list, dropped.CountOf(LootSettings.Cog), "rueda", "ruedas")
                 + AppendCount(list, dropped.CountOf(3), "bombona grande", "bombonas grandes")
                 + AppendCount(list, dropped.CountOf(2), "bombona mediana", "bombonas medianas")
-                + AppendCount(list, dropped.CountOf(1), "bombona pequeña", "bombonas pequeñas");
+                + AppendCount(list, dropped.CountOf(1), "bombona pequeña", "bombonas pequeñas")
+                + AppendCount(list, dropped.CountOf(LootSettings.Tuna), "atún", "atunes")
+                + AppendCount(list, dropped.CountOf(LootSettings.Seaweed), "alga", "algas")
+                + AppendCount(list, dropped.CountOf(LootSettings.Shell), "concha", "conchas")
+                + AppendCount(list, dropped.CountOf(8), "cebo de 30 s", "cebos de 30 s")
+                + AppendCount(list, dropped.CountOf(9), "cebo de 75 s", "cebos de 75 s")
+                + AppendCount(list, dropped.CountOf(10), "cebo de 3 min", "cebos de 3 min")
+                + AppendCount(list, dropped.CountOf(11), "plato de resistencia", "platos de resistencia")
+                + AppendCount(list, dropped.CountOf(12), "plato de nado de 30 s", "platos de nado de 30 s")
+                + AppendCount(list, dropped.CountOf(13), "plato de nado de 90 s", "platos de nado de 90 s");
             return $"{(total == 1 ? "Se te ha caído" : "Se te han caído")}: {list}";
         }
 
@@ -115,8 +136,6 @@ namespace Submarine.UI
             return isHolding ? $"Reanimando a {name}" : $"Mantén E: reanimar a {name}";
         }
 
-        public static string BodyOffline(string name) => $"{name} está sin conexión";
-
         /// <summary>Lo primero de su línea. Lo sigue <see cref="RescueTime"/> o <see cref="Aboard"/>.</summary>
         public static string RescueName(string name, bool isRescued) => isRescued ? $"{name}:" : name;
 
@@ -148,6 +167,11 @@ namespace Submarine.UI
                 case ActionNotice.TreasureStored: return $"Tesoro guardado: +{treasureCogs} ruedas";
                 case ActionNotice.OnlyCargo: return "Aquí solo se guarda botín";
                 case ActionNotice.ExitBlocked: return "Salida bloqueada";
+                case ActionNotice.SuitsClosed: return SuitText.Closed;
+                case ActionNotice.EatInWater: return "Úsala en el agua";
+                case ActionNotice.LongerEffect: return "Ya tienes un efecto más largo";
+                case ActionNotice.BaitInWater: return "Úsalo en el agua";
+                case ActionNotice.NoRoomForTuna: return "No te cabe un atún";
                 default: return string.Empty;
             }
         }

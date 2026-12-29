@@ -19,6 +19,9 @@ namespace Submarine.Fauna
     [Serializable]
     public abstract class FishAction
     {
+        /// <summary>Si una rama urgente puede cortarla.</summary>
+        public virtual bool CanBeCut => true;
+
         public virtual void Begin(FishContext fish) { }
 
         /// <summary>Cada 0,1 s y en cuanto acaba un tramo. También justo después de <see cref="Begin"/>.</summary>

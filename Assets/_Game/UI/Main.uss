@@ -289,56 +289,27 @@
     white-space: nowrap;
 }
 
-/* En los asientos, el HUD deja libre la pantalla del radar: 1012 px desde el borde en 16:10. */
+/* En los asientos no se ve el inventario. */
 .root--pilot .hud-side--right,
 .root--radar .hud-side--right {
     display: none;
 }
 
-.root--pilot .hud-top {
-    left: 448px;
+/* El radarista deja libre su pantalla, en el centro: desde 548 px en 16:10. Debajo de .hud. */
+.root--radar .hud-top {
+    top: 168px;
     right: auto;
     width: 548px;
 }
 
-.root--radar .hud-top {
-    left: auto;
-    right: 448px;
-    width: 548px;
-}
-
-.root--pilot .hud-top .hud-box,
 .root--radar .hud-top .hud-box {
     max-width: 548px;
 }
 
-/* En los 548 px del asiento, con 16 px de margen interior no cabe en una línea. */
-.root--pilot .hud-layer .hud-top .warning--critical,
+/* En 548 px, con 16 px de margen interior no cabe en una línea. */
 .root--radar .hud-layer .hud-top .warning--critical {
     padding-left: 4px;
     padding-right: 4px;
-}
-
-.root--pilot .hud-bottom {
-    left: var(--space-large);
-    right: auto;
-    width: 962px;
-}
-
-.root--pilot .pilot-column {
-    width: 310px;
-}
-
-.root--radar .hud-bottom {
-    left: auto;
-    right: 368px;
-    width: 628px;
-}
-
-/* Encima de interactPrompt, que se ensancha al poder embarcar, y a la izquierda del radar. */
-.root--pilot .hud-side--left {
-    left: 656px;
-    bottom: 352px;
 }
 
 /* En el sitio del inventario. */

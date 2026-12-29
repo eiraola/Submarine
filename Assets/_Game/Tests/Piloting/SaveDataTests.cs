@@ -28,9 +28,13 @@ namespace Submarine.Piloting.Tests
             Invalid("baúl negativo", data => data.Cogs = -1),
             Invalid("nivel 0", data => data.SpeedLevel = 0),
             Invalid("nivel fuera de la tabla", data => data.SpeedLevel = 3),
+            Invalid("profundidad negativa", data => data.DepthLevel = -1),
+            Invalid("profundidad fuera de la tabla", data => data.DepthLevel = 3),
+            Invalid("estación desconocida", data => data.Stations = 8),
+            Invalid("traje fuera de la tabla", data => data.Players[0].Suit = data.Players[0].Suit.With(Upgrade.Fins, 6)),
             Invalid("sin lista de botín", data => data.Loot = null),
             Invalid("botín vacío", data => ChangeLoot(data, new ItemStack(LootSettings.Cog, 0), Vector3.zero)),
-            Invalid("botín desconocido", data => ChangeLoot(data, new ItemStack(5, 1), Vector3.zero)),
+            Invalid("botín desconocido", data => ChangeLoot(data, new ItemStack(14, 1), Vector3.zero)),
             Invalid("botín sin sitio", data => ChangeLoot(data, new ItemStack(LootSettings.Cog, 1), new Vector3(0f, float.NaN, 0f))),
             Invalid("sin lista de jugadores", data => data.Players = null),
             Invalid("jugador sin identificador", data => data.Players[0].Id = string.Empty),
@@ -41,8 +45,8 @@ namespace Submarine.Piloting.Tests
             Invalid("oxígeno negativo", data => data.Players[0].Oxygen = -1f),
             Invalid("oxígeno no finito", data => data.Players[0].Oxygen = float.NaN),
             Invalid("sin inventario", data => data.Players[0].Items = null),
-            Invalid("inventario de otro tamaño", data => data.Players[0].Items = new ItemStack[5]),
-            Invalid("objeto desconocido", data => data.Players[0].Items[2] = new ItemStack(5, 1))
+            Invalid("inventario de otro tamaño", data => data.Players[0].Items = new ItemStack[11]),
+            Invalid("objeto desconocido", data => data.Players[0].Items[2] = new ItemStack(14, 1))
         };
 
         LootSettings loot;
@@ -65,6 +69,8 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual(original.SavedAtUtc, copy.SavedAtUtc);
             Assert.AreEqual(original.Money, copy.Money);
             Assert.AreEqual(original.SpeedLevel, copy.SpeedLevel);
+            Assert.AreEqual(original.DepthLevel, copy.DepthLevel);
+            Assert.AreEqual(original.Stations, copy.Stations);
             Assert.AreEqual(original.Cogs, copy.Cogs);
             CollectionAssert.AreEqual(original.Loot, copy.Loot);
             Assert.AreEqual(original.MapSeed, copy.MapSeed);
@@ -82,6 +88,7 @@ namespace Submarine.Piloting.Tests
                 Assert.AreEqual(before.Rotation, after.Rotation);
                 Assert.AreEqual(before.Oxygen, after.Oxygen);
                 CollectionAssert.AreEqual(before.Items, after.Items);
+                Assert.AreEqual(before.Suit, after.Suit);
             }
 
             Assert.IsTrue(copy.IsValid(loot, vessel));
@@ -116,6 +123,27 @@ namespace Submarine.Piloting.Tests
             Assert.IsTrue(vessel.IsEnergyValid(data.Energy, data.SpeedLevel));
             Assert.AreEqual(0, data.MapSeed);
             Assert.AreEqual(0, data.MapCheck);
+        }
+
+        // Sin traje, estaciones ni profundidad, y con seis espacios.
+        [Test]
+        public void AcceptsAGameFromBeforeTheSuits()
+        {
+            var json = JsonUtility.ToJson(CreateData());
+            json = System.Text.RegularExpressions.Regex.Replace(json, ",\"(Suit\":\\{[^}]*\\}|DepthLevel\":\\d+|Stations\":\\d+)", string.Empty);
+            StringAssert.DoesNotContain("Suit", json);
+            StringAssert.DoesNotContain("Stations", json);
+            StringAssert.DoesNotContain("DepthLevel", json);
+            var data = JsonUtility.FromJson<SaveData>(json);
+            System.Array.Resize(ref data.Players[0].Items, 6);
+
+            Assert.IsTrue(data.IsValid(loot, vessel));
+            Assert.AreEqual(0, data.DepthLevel);
+            Assert.AreEqual(0, data.Stations);
+            var player = data.Players[0].ToState();
+            Assert.AreEqual(default(SuitLevels), player.Suit);
+            Assert.AreEqual(new ItemStack(LootSettings.Cog, 7), player.Items[1]);
+            Assert.IsTrue(player.Items[9].IsEmpty);
         }
 
         [Test]
@@ -165,6 +193,7 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual(state.Position, copy.Position);
             Assert.AreEqual(state.Rotation, copy.Rotation);
             Assert.AreEqual(state.Oxygen, copy.Oxygen);
+            Assert.AreEqual(state.Suit, copy.Suit);
             Assert.IsTrue(copy.IsFromDisk);
             for (var i = 0; i < Inventory.SlotCount; i++)
             {
@@ -201,8 +230,10 @@ namespace Submarine.Piloting.Tests
                 Oxygen = 61.5f,
                 Items = new Inventory(new[]
                 {
-                    default, new ItemStack(LootSettings.Cog, 7), default, new ItemStack(SmallTank, 1), default, default
-                })
+                    default, new ItemStack(LootSettings.Cog, 7), default, new ItemStack(SmallTank, 1), default, default,
+                    default, default, default, new ItemStack(LootSettings.Cog, 2)
+                }),
+                Suit = default(SuitLevels).With(Upgrade.Cargo, 5).With(Upgrade.Armor, 3)
             };
         }
 
@@ -215,6 +246,8 @@ namespace Submarine.Piloting.Tests
                 SavedAtUtc = new DateTime(2026, 12, 23, 12, 0, 0, DateTimeKind.Utc).Ticks,
                 Money = 500,
                 SpeedLevel = 2,
+                DepthLevel = 2,
+                Stations = 5,
                 Cogs = 3,
                 Loot = new List<LootEntry>
                 {

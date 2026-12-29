@@ -2,10 +2,12 @@
     "name": "Submarine.Fauna",
     "rootNamespace": "Submarine.Fauna",
     "references": [
+        "Submarine.Loot",
         "Submarine.Piloting",
         "Submarine.Player",
         "Unity.Netcode.Runtime",
-        "Unity.Collections"
+        "Unity.Collections",
+        "Unity.InputSystem"
     ],
     "autoReferenced": false
 }

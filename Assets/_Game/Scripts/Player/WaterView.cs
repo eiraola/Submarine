@@ -40,7 +40,7 @@ namespace Submarine.Player
         [SerializeField, Min(0.1f)] float layerBlend = 5f;
 
         [Header("Interiores")]
-        [Tooltip("Las salas se encienden a 30 m: tiene que verse menos.")]
+        [Tooltip("Las salas se encienden a 24 m: tiene que verse menos.")]
         [SerializeField, Min(1f)] float insideVisibility = 20f;
         [SerializeField] Color insideColor = new Color(0.02f, 0.07f, 0.075f);
 
@@ -58,7 +58,7 @@ namespace Submarine.Player
         [SerializeField, Range(0f, 1f)] float sunShare = 0.15f;
         [SerializeField, Range(0f, 1f)] float reflections = 0.2f;
 
-        // Los leen BreachBeam.shader y Portal.shader para no dibujar dentro del casco.
+        // Los leen BreachBeam.shader, Portal.shader y SeaFloor.shader para no dibujar dentro del casco. La matriz lleva al centro de la caja.
         static readonly int HullWorldToLocal = Shader.PropertyToID("_HullWorldToLocal");
         static readonly int HullHalfSize = Shader.PropertyToID("_HullHalfSize");
 
@@ -79,11 +79,11 @@ namespace Submarine.Player
         void OnDisable() => SetUnder(false);
 
         /// <summary>Con la cámara ya en su sitio.</summary>
+        /// <param name="isAboard">Ve la cabina. Por el periscopio, como si nadara.</param>
         public void Show(Camera camera, bool isAboard)
         {
             viewer = camera;
-            Shader.SetGlobalMatrix(HullWorldToLocal, vessel.transform.worldToLocalMatrix);
-            Shader.SetGlobalVector(HullHalfSize, vessel.Settings.HullSize / 2f);
+            ShareHullBox(isAboard);
 
             var eyesDepth = Water.Height - viewer.transform.position.y;
             SetUnder(isAboard ? vessel.Depth > 0f : eyesDepth > 0f);
@@ -107,6 +107,19 @@ namespace Submarine.Player
             ShowWater(Color.Lerp(firstColor, secondColor, share), Mathf.Lerp(firstVisibility, secondVisibility, share),
                 isAboard ? fogStartAboard : 0f, ambient, Color.Lerp(ambient, abyssAmbient, 0.35f), abyssAmbient,
                 Mathf.Lerp(firstVolumeWeight, 1f, share));
+        }
+
+        // A bordo, también las salas de popa, que salen de la caja de choque.
+        void ShareHullBox(bool isAboard)
+        {
+            var box = new Bounds(Vector3.zero, vessel.Settings.HullSize);
+            if (isAboard)
+            {
+                box.Encapsulate(vessel.Settings.Interior);
+            }
+
+            Shader.SetGlobalMatrix(HullWorldToLocal, Matrix4x4.Translate(-box.center) * vessel.transform.worldToLocalMatrix);
+            Shader.SetGlobalVector(HullHalfSize, box.extents);
         }
 
         void ShowWater(Color color, float visibility, float fogStart, Color sky, Color equator, Color ground, float volumeWeight)

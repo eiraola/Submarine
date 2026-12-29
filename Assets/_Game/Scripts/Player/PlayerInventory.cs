@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 namespace Submarine.Player
 {
     /// <summary>
-    /// Lo que lleva el jugador. Lo escribe el anfitrión y solo lo lee también su dueño, que pide recoger, depositar y usar.
+    /// Lo que lleva el jugador. Lo escribe el anfitrión y solo lo lee también su dueño, que pide recoger, depositar, usar y cocinar.
     /// Los tiempos los mide el dueño; el anfitrión comprueba lo demás.
     /// </summary>
     public sealed class PlayerInventory : NetworkBehaviour
@@ -23,8 +23,14 @@ namespace Submarine.Player
         public Inventory Items => items.Value;
         public LootSettings Settings => settings;
 
+        /// <summary>Espacios que le da el traje.</summary>
+        public int Slots => avatar.Suit.Slots;
+
+        /// <summary>De los objetos y el cuerpo.</summary>
+        public int MaxWeight => avatar.Suit.MaxWeight;
+
         /// <summary>Lo que ocupa el cuerpo que lleva. 0 si no lleva ninguno.</summary>
-        public int BodyWeight => Bodies.IsCarrying(OwnerClientId) ? Bodies.Weight : 0;
+        public int BodyWeight => Bodies.IsCarrying(OwnerClientId) ? Bodies.WeightFor(MaxWeight) : 0;
 
         /// <summary>Los objetos y el cuerpo.</summary>
         public int TotalWeight => items.Value.Weight(settings) + BodyWeight;
@@ -34,6 +40,9 @@ namespace Submarine.Player
 
         /// <summary>Lo que se le ha caído al coger un cuerpo. Solo en el propietario.</summary>
         public event Action<Inventory> CargoDropped;
+
+        /// <summary>La respuesta del anfitrión al cocinar: la receta y si ha salido. Solo en el propietario.</summary>
+        public event Action<int, bool> Cooked;
 
         Bodies Bodies => avatar.Crew.Bodies;
 
@@ -69,14 +78,14 @@ namespace Submarine.Player
         void OnSlotPressed(InputAction.CallbackContext context)
         {
             var slot = Array.IndexOf(slotActions, context.action);
-            if (!avatar.IsAlive || ShareInSlot(slot) == 0f)
+            if (!avatar.IsAlive || !TryFindUsable(slot, out var item) || IsRepeatedMeal(item))
             {
                 return;
             }
 
-            if (avatar.Vitals.IsFull)
+            if (FindRefusal(item, transform.position) is ActionNotice refusal)
             {
-                Noticed?.Invoke(ActionNotice.OxygenFull);
+                Noticed?.Invoke(refusal);
             }
             else
             {
@@ -84,28 +93,119 @@ namespace Submarine.Player
             }
         }
 
-        // 0 si no es una bombona.
-        float ShareInSlot(int slot)
+        /// <summary>Cuántos caben de estos, con lo que ya lleva.</summary>
+        /// <param name="block">Si no caben todos, el motivo.</param>
+        public int RoomFor(ItemStack stack, out PickupBlock block) =>
+            items.Value.RoomFor(stack, settings, Slots, MaxWeight - BodyWeight, out block);
+
+        // Las bombonas y lo cocinado.
+        bool TryFindUsable(int slot, out LootItem item)
         {
             var stack = items.Value[slot];
-            return stack.IsEmpty ? 0f : settings.Items[stack.Item].OxygenShare;
+            item = settings.Items[stack.Item];
+            return !stack.IsEmpty && (item.OxygenShare > 0f || item.Effect != ItemEffect.None);
         }
 
-        /// <summary>Gasta la bombona de este espacio.</summary>
+        // La segunda pulsación seguida: no gasta nada ni avisa.
+        bool IsRepeatedMeal(LootItem item) =>
+            (item.Effect == ItemEffect.Swim || item.Effect == ItemEffect.Resistance)
+            && PlayerEffects.HasJustBegun(avatar.Effects.SecondsLeft(item.Effect), item.EffectTime);
+
+        /// <summary>Por qué no se puede usar ahora. Null si se puede.</summary>
+        ActionNotice? FindRefusal(LootItem item, Vector3 feet)
+        {
+            if (item.OxygenShare > 0f)
+            {
+                return avatar.Vitals.IsFull ? ActionNotice.OxygenFull : null;
+            }
+
+            if (item.Effect == ItemEffect.Bait)
+            {
+                return Water.IsInOpenWater(feet) ? null : ActionNotice.BaitInWater;
+            }
+
+            if (!Water.IsInWater(feet))
+            {
+                return ActionNotice.EatInWater;
+            }
+
+            return avatar.Effects.SecondsLeft(item.Effect) > item.EffectTime ? ActionNotice.LongerEffect : null;
+        }
+
+        /// <summary>Gasta la bombona, el plato o el cebo de este espacio.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         public void UseSlotRpc(byte slot)
         {
-            var share = ShareInSlot(slot);
-            if (!avatar.IsAlive || share == 0f || avatar.Vitals.IsFull)
+            if (!avatar.IsAlive || !TryFindUsable(slot, out var item) || IsRepeatedMeal(item)
+                || FindRefusal(item, avatar.HostPosition).HasValue)
             {
                 return;
             }
 
             var inventory = items.Value;
-            inventory.RemoveAt(slot);
+            inventory.RemoveOneAt(slot);
             items.Value = inventory;
-            avatar.Vitals.AddOxygen(share);
+            if (item.OxygenShare > 0f)
+            {
+                avatar.Vitals.AddOxygen(item.OxygenShare);
+            }
+            else if (item.Effect == ItemEffect.Bait)
+            {
+                avatar.Crew.Baits.Add(avatar.HostPosition + Vector3.up * (Water.EyeHeight / 2f), item.EffectTime);
+            }
+            else
+            {
+                avatar.Effects.Begin(item.Effect, item.EffectTime);
+            }
         }
+
+        // Cocina
+
+        /// <summary>Lleva los ingredientes y le cabe el resultado.</summary>
+        public bool CanCook(Recipe recipe) => TryCook(recipe, out _);
+
+        bool TryCook(Recipe recipe, out Inventory result) =>
+            items.Value.TryCook(recipe, settings, Slots, MaxWeight - BodyWeight, out result);
+
+        /// <summary>Al terminar de cocinar: cambia los ingredientes por el resultado, de una vez.</summary>
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        public void CookRpc(byte recipe)
+        {
+            var vessel = avatar.Crew.Vessel;
+            if (!avatar.IsAlive || !avatar.IsAboard || recipe >= settings.Recipes.Count || !vessel.HasStation(Station.Kitchen)
+                || !IsWithinReach(vessel.PointOf(Station.Kitchen), settings.CookReach))
+            {
+                return;
+            }
+
+            var isDone = TryCook(settings.Recipes[recipe], out var inventory);
+            if (isDone)
+            {
+                items.Value = inventory;
+            }
+
+            CookedRpc(recipe, isDone);
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        void CookedRpc(byte recipe, bool isDone) => Cooked?.Invoke(recipe, isDone);
+
+        /// <summary>Solo en el anfitrión. Le da uno de estos.</summary>
+        /// <returns>Falso si no le cabe.</returns>
+        public bool TryGive(int item)
+        {
+            var inventory = items.Value;
+            if (inventory.Add(new ItemStack(item, 1), settings, Slots, MaxWeight - BodyWeight) == 0)
+            {
+                return false;
+            }
+
+            items.Value = inventory;
+            return true;
+        }
+
+        /// <summary>El arpón no puede disparar porque no le cabe lo que pesque.</summary>
+        public void WarnNoRoomForTuna() => Noticed?.Invoke(ActionNotice.NoRoomForTuna);
 
         /// <summary>Solo en el anfitrión. Lo vacía y devuelve lo que había.</summary>
         public Inventory TakeAll()
@@ -136,7 +236,7 @@ namespace Submarine.Player
             }
 
             var inventory = items.Value;
-            var added = inventory.Add(entry.Stack, settings, BodyWeight);
+            var added = inventory.Add(entry.Stack, settings, Slots, MaxWeight - BodyWeight);
             if (added > 0)
             {
                 items.Value = inventory;
@@ -147,11 +247,11 @@ namespace Submarine.Player
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         void PickUpFailedRpc() => Noticed?.Invoke(ActionNotice.AlreadyTaken);
 
-        /// <summary>Se carga el cuerpo a la espalda. Lo que ya no puede llevar cae a su alrededor.</summary>
+        /// <summary>Se carga el cuerpo a la espalda. Fuera, lo que ya no puede llevar cae a su alrededor; a bordo no cae nada.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         public void CarryBodyRpc(ushort id)
         {
-            if (!avatar.IsAlive || avatar.IsAboard || !avatar.Crew.Dive.IsDiveActive || Bodies.IsCarrying(OwnerClientId))
+            if (!avatar.IsAlive || !avatar.Crew.Dive.IsDiveActive || Bodies.IsCarrying(OwnerClientId))
             {
                 return;
             }
@@ -162,14 +262,19 @@ namespace Submarine.Player
                 return;
             }
 
-            if (Vessel.IsInCabin(body.Position) || !IsWithinReach(body.Center))
+            if (Vessel.IsInCabin(body.Position) != avatar.IsAboard || !IsWithinReach(body.Center))
             {
                 return;
             }
 
             Bodies.Carry(id, OwnerClientId);
+            if (avatar.IsAboard)
+            {
+                return;
+            }
+
             var inventory = items.Value;
-            var dropped = inventory.TakeExcess(settings.MaxWeight - Bodies.Weight, settings);
+            var dropped = inventory.TakeExcess(MaxWeight - Bodies.WeightFor(MaxWeight), settings);
             if (!dropped.Equals(default))
             {
                 items.Value = inventory;
@@ -218,10 +323,12 @@ namespace Submarine.Player
         void TreasureStoredRpc() => Noticed?.Invoke(ActionNotice.TreasureStored);
 
         /// <summary>Solo en el anfitrión. Ve al jugador con retraso: de ahí el margen.</summary>
-        public bool IsWithinReach(Vector3 target)
+        public bool IsWithinReach(Vector3 target) => IsWithinReach(target, settings.HoldReach);
+
+        bool IsWithinReach(Vector3 target, float reach)
         {
             var eyes = avatar.HostPosition + Vector3.up * Water.EyeHeight;
-            return Vector3.Distance(eyes, target) <= settings.HoldReach + avatar.Crew.Vessel.Settings.LatencyMargin;
+            return Vector3.Distance(eyes, target) <= reach + avatar.Crew.Vessel.Settings.LatencyMargin;
         }
     }
 }

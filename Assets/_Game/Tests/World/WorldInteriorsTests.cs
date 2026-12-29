@@ -19,9 +19,15 @@ namespace Submarine.World.Tests
         const int SeedsPerCase = 5;
         const int InteriorCount = 5;
 
-        // Lo que ocupa un nadador, de pie.
-        const float BodyRadius = 0.5f;
+        // Lo que ocupa un nadador, de pie, con su margen.
+        const float BodyRadius = 0.38f;
         const float BodyHeight = 1.8f;
+
+        // Por el centro del paso, con algo más.
+        const float CrossingRadius = 0.4f;
+
+        // Lo libre alrededor del botín, 0,3 menos un roce: el anillo entre muebles es más estrecho que un nadador.
+        const float LootRadius = 0.29f;
 
         static readonly InteriorCell[] Steps =
         {
@@ -77,16 +83,20 @@ namespace Submarine.World.Tests
         [TestCase(46)]
         public void ASwimmerCrossesEveryDoorAndShaft(int firstSeed) => ForEachInterior(firstSeed, (interior, message) =>
         {
-            var half = Vector3.up * (BodyHeight / 2f - BodyRadius);
+            var half = Vector3.up * (BodyHeight / 2f - CrossingRadius);
             foreach (var door in interior.Map.Doors)
             {
-                // En los dos sentidos: una consulta no ve el lado de atrás de lo que ya toca.
-                var a = GetCenter(interior, door.CellA);
-                var b = GetCenter(interior, door.CellB);
+                // A la altura del centro de la puerta y de un anillo de botín al otro. En los dos sentidos:
+                // una consulta no ve el lado de atrás de lo que ya toca.
+                var a = interior.GetFloor(door.CellA) + Vector3.up * (Interior.DoorTop / 2f);
+                var b = interior.GetFloor(door.CellB) + Vector3.up * (Interior.DoorTop / 2f);
+                var inset = door.IsShaft ? Vector3.zero : (b - a).normalized * 1.65f;
+                a = interior.ToWorld(a + inset);
+                b = interior.ToWorld(b - inset);
                 foreach (var (from, to) in new[] { (a, b), (b, a) })
                 {
-                    Assert.IsFalse(scene.GetPhysicsScene().CapsuleCast(from - half, from + half, BodyRadius, (to - from).normalized,
-                        out _, Interior.CellSize), $"{message}: puerta de {door.RoomA} a {door.RoomB} tapada");
+                    Assert.IsFalse(scene.GetPhysicsScene().CapsuleCast(from - half, from + half, CrossingRadius, (to - from).normalized,
+                        out _, (to - from).magnitude), $"{message}: puerta de {door.RoomA} a {door.RoomB} tapada");
                 }
             }
         });
@@ -110,9 +120,9 @@ namespace Submarine.World.Tests
                 foreach (var point in points)
                 {
                     // Un poco por encima, para no tocar el suelo.
-                    var bottom = point + Vector3.up * (BodyRadius + 0.02f);
-                    Assert.AreEqual(0, scene.GetPhysicsScene().OverlapCapsule(bottom, bottom + Vector3.up * (BodyHeight - 2f * BodyRadius),
-                        BodyRadius, new Collider[1], Physics.AllLayers, QueryTriggerInteraction.Ignore), $"{message}: punto tapado");
+                    var bottom = point + Vector3.up * (LootRadius + 0.02f);
+                    Assert.AreEqual(0, scene.GetPhysicsScene().OverlapCapsule(bottom, bottom + Vector3.up * (BodyHeight - 2f * LootRadius),
+                        LootRadius, new Collider[1], Physics.AllLayers, QueryTriggerInteraction.Ignore), $"{message}: punto tapado");
                     Assert.IsTrue(scene.GetPhysicsScene().Raycast(point + Vector3.up * 0.1f, Vector3.down, 0.11f), $"{message}: punto en el aire");
                 }
             }
@@ -215,10 +225,10 @@ namespace Submarine.World.Tests
             for (var i = 0; i < root.childCount; i++)
             {
                 var distance = GetDistance(i);
-                Assert.AreEqual(distance < 30f, root.GetChild(i).gameObject.activeSelf, $"Sala {i}, a {distance} m");
+                Assert.AreEqual(distance < 24f, root.GetChild(i).gameObject.activeSelf, $"Sala {i}, a {distance} m");
             }
 
-            // Entre los 30 y los 40 m sigue como estaba.
+            // Entre los 24 y los 30 m sigue como estaba.
             var shown = CountShown(root);
             viewers[0] += Vector3.up * 5f;
             FinishRooms(interiors, viewers);
@@ -230,7 +240,7 @@ namespace Submarine.World.Tests
             Assert.AreEqual(0, CountShown(root), "Sin nadie");
             interiors.ShowRoomsNear(interior.InsideDoor.position);
             Assert.Greater(CountShown(root), 0, "A petición");
-            AssertIsShownWithin(7.5f, "A petición, desde la puerta");
+            AssertIsShownWithin(5f, "A petición, desde la puerta");
 
             void AssertIsShownWithin(float reach, string message)
             {
@@ -245,8 +255,9 @@ namespace Submarine.World.Tests
                 var distance = float.MaxValue;
                 foreach (var cell in interior.Map.Rooms[room].Cells)
                 {
-                    var box = new Bounds(interior.GetFloor(cell) + Vector3.up * (Interior.InnerSize / 2f), Vector3.one * Interior.CellSize);
-                    distance = Mathf.Min(distance, Mathf.Sqrt(box.SqrDistance(Vector3.up * (Interior.InnerSize / 2f))));
+                    var box = new Bounds(interior.GetFloor(cell) + Vector3.up * (Interior.RoomHeight / 2f),
+                        new Vector3(Interior.CellSize, Interior.CellHeight, Interior.CellSize));
+                    distance = Mathf.Min(distance, Mathf.Sqrt(box.SqrDistance(Vector3.up * (Interior.RoomHeight / 2f))));
                 }
 
                 return distance;
@@ -289,7 +300,7 @@ namespace Submarine.World.Tests
         [Test]
         public void TheCheckChangesIfADoorOrARoomMoves()
         {
-            var prefab = Array.Find(ToArray(LoadSettings().Layers[0].Places), type => type.HasInterior).Prefab;
+            var prefab = Array.Find(ToArray(LoadSettings().Layers[0].Places), type => type.HasInterior).Prefabs[0];
             var place = Object.Instantiate(prefab);
             SceneManager.MoveGameObjectToScene(place.gameObject, scene);
             var cell = new InteriorCell(0, 0, 0);
@@ -300,6 +311,7 @@ namespace Submarine.World.Tests
             Assert.AreNotEqual(check, GetCheck(cell, next, 2), "Botín");
             Assert.AreNotEqual(check, GetCheck(next, cell, 1), "Puerta");
             Assert.AreNotEqual(check, GetCheck(cell, next, 1, 1), "Giro de un mueble");
+            Assert.AreNotEqual(check, GetCheck(cell, next, 1, 0, 1), "Variante de un mueble");
 
             place.Door.localPosition += Vector3.right * 0.01f;
             Assert.AreNotEqual(check, GetCheck(cell, next, 1), "Puerta de fuera");
@@ -308,13 +320,13 @@ namespace Submarine.World.Tests
             place.Door.localRotation = Quaternion.Euler(0f, 5f, 0f);
             Assert.AreNotEqual(check, GetCheck(cell, next, 1), "Frente");
 
-            int GetCheck(InteriorCell a, InteriorCell b, int loot, int turn = 0)
+            int GetCheck(InteriorCell a, InteriorCell b, int loot, int turn = 0, int variant = 0)
             {
                 var rooms = new[] { new InteriorRoom(new[] { a }, 0, 0), new InteriorRoom(new[] { b }, 1, loot) };
-                var table = new InteriorProp(cell, InteriorPart.Center, turn);
+                var table = new InteriorProp(cell, InteriorPart.Center, turn, variant);
                 var map = new InteriorMap(rooms, new[] { new InteriorDoor(0, 1, a, b) }, 1, 0)
                 {
-                    Decor = new[] { new RoomDecor(RoomKind.Entrance, 0, new[] { table }) }
+                    Decor = new[] { new RoomDecor(RoomKind.Entrance, 0, 0, new[] { table }) }
                 };
                 return Interior.AddToCheck(1, map, place);
             }
@@ -327,7 +339,7 @@ namespace Submarine.World.Tests
             {
                 foreach (Transform piece in room)
                 {
-                    if (piece.name.StartsWith("Prop"))
+                    if (!IsPanel(piece))
                     {
                         piece.gameObject.SetActive(false);
                     }
@@ -337,27 +349,35 @@ namespace Submarine.World.Tests
             Physics.SyncTransforms();
         }
 
+        static bool IsPanel(Transform piece) => piece.name.StartsWith("Wall") || piece.name.StartsWith("Floor") || piece.name.StartsWith("Ceiling")
+            || piece.name.StartsWith("ExitWall");
+
         // Rayos desde el centro de la celda, en rejilla y hasta los bordes de la cara.
         void AssertFace(Interior interior, InteriorCell cell, InteriorCell step, bool isOpen, bool hasHole, string message)
         {
-            const float edge = 2.3f;
-            const int count = 7;
+            const int count = 9;
             var physics = scene.GetPhysicsScene();
             var center = GetCenter(interior, cell);
+            var isShaft = step.Floor != 0;
             var direction = interior.Pose.rotation * new Vector3(step.X, step.Floor, step.Z);
-            var sideways = interior.Pose.rotation * (step.Floor == 0 ? Vector3.up : Vector3.right);
-            var other = Vector3.Cross(direction, sideways);
+
+            // El borde de la cara, sin tocar las contiguas, y a lo alto o a lo largo.
+            var sideways = Vector3.Cross(interior.Pose.rotation * (isShaft ? Vector3.right : Vector3.up), direction);
+            var other = interior.Pose.rotation * (isShaft ? Vector3.right : Vector3.up);
+            var edge = isShaft ? 2.8f : 1.45f;
             for (var i = 0; i < count; i++)
             {
                 for (var j = 0; j < count; j++)
                 {
-                    var u = Mathf.Lerp(-edge, edge, i / (count - 1f));
+                    var u = Mathf.Lerp(-2.8f, 2.8f, i / (count - 1f));
                     var v = Mathf.Lerp(-edge, edge, j / (count - 1f));
-                    var isInHole = hasHole && Mathf.Max(Mathf.Abs(u), Mathf.Abs(v)) < Interior.HoleSize / 2f;
-                    var isHit = physics.Raycast(center + sideways * u + other * v, direction, Interior.CellSize / 2f);
+                    var isInHole = hasHole && (isShaft ? Mathf.Max(Mathf.Abs(u), Mathf.Abs(v)) < Interior.ShaftSize / 2f
+                        : Mathf.Abs(u) < Interior.DoorWidth / 2f && v < Interior.DoorTop - Interior.RoomHeight / 2f);
+                    var reach = isShaft ? Interior.CellHeight / 2f + 0.05f : Interior.CellSize / 2f;
+                    var isHit = physics.Raycast(center + sideways * u + other * v, direction, reach);
                     if (isHit != (!isOpen && !isInHole))
                     {
-                        Assert.Fail($"{message}: celda {cell.X},{cell.Z},{cell.Floor}, hacia {step.X},{step.Z},{step.Floor}");
+                        Assert.Fail($"{message}: celda {cell.X},{cell.Z},{cell.Floor}, hacia {step.X},{step.Z},{step.Floor}, en {u:F2};{v:F2}");
                     }
                 }
             }
@@ -382,9 +402,11 @@ namespace Submarine.World.Tests
                 return 0;
             }
 
-            var target = frame.localPosition + frame.localRotation * Vector3.back * Interior.CellSize;
+            var step = frame.name.StartsWith("ExitFrameFloor") ? Vector3.down * Interior.CellHeight
+                : frame.name.StartsWith("ExitFrameCeiling") ? Vector3.up * Interior.CellHeight
+                : frame.localRotation * Vector3.back * Interior.CellSize;
             return Array.FindIndex(interior.Map.Rooms, room => Array.Exists(room.Cells,
-                cell => (interior.GetFloor(cell) + Vector3.up * (Interior.InnerSize / 2f) - target).magnitude < 0.1f));
+                cell => (interior.GetFloor(cell) - frame.localPosition - step).magnitude < 0.1f));
         }
 
         void ForEachInterior(int firstSeed, Action<Interior, string> check)
@@ -417,7 +439,7 @@ namespace Submarine.World.Tests
             var plan = WorldPlanner.Create(seed, LoadSettings());
             var interiors = new GameObject("Interiors").AddComponent<WorldInteriors>();
             SceneManager.MoveGameObjectToScene(interiors.gameObject, scene);
-            InteriorBuilder.Connect(interiors);
+            InteriorKitBuilder.Connect(interiors);
             interiors.Generate(plan, CreatePlaces(plan));
             return interiors;
         }
@@ -431,7 +453,7 @@ namespace Submarine.World.Tests
             {
                 for (var i = 0; i < layer.Places.Count; i++)
                 {
-                    places.Add(Place.Create(layer.Settings.Places[i].Prefab, layer.Places[i], root));
+                    places.Add(Place.Create(layer.PrefabOf(i), layer.Places[i], root));
                 }
             }
 
@@ -455,7 +477,7 @@ namespace Submarine.World.Tests
         }
 
         static Vector3 GetCenter(Interior interior, InteriorCell cell) =>
-            interior.ToWorld(interior.GetFloor(cell) + Vector3.up * (Interior.InnerSize / 2f));
+            interior.ToWorld(interior.GetFloor(cell) + Vector3.up * (Interior.RoomHeight / 2f));
 
         static int CountAt(List<LootEntry> loot, List<Vector3> points, int item) => loot.FindAll(entry => entry.Stack.Item == item
             && points.Exists(point => (point + Vector3.up * Place.GetLootHeight(item) - entry.Position).magnitude < 0.01f)).Count;

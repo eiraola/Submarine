@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Submarine.Piloting;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Pool;
@@ -30,6 +31,12 @@ namespace Submarine.World
         ObjectPool<BoxCollider> boxPool;
         ObjectPool<MeshCollider> meshPool;
 
+        // El que se veía por dentro en el fotograma anterior: hay que devolver lo que se le quitó.
+        bool isCut;
+
+        /// <summary>El submarino que se está viendo por dentro, o null. Lo pone Crew en cada fotograma.</summary>
+        public Vessel Boarded { get; set; }
+
         /// <summary>Resume las piezas del último mapa: dos equipos con la misma cifra tienen las mismas.</summary>
         public int Check { get; private set; }
 
@@ -57,6 +64,51 @@ namespace Submarine.World
             if (viewer != null)
             {
                 Refresh(viewer.transform.position);
+                CutOutRooms();
+            }
+        }
+
+        // Cada fotograma: el casco se mueve. El terreno se recorta en su shader; estas piezas, enteras.
+        void CutOutRooms()
+        {
+            if (Boarded == null && !isCut)
+            {
+                return;
+            }
+
+            isCut = Boarded != null;
+            var worldToHull = isCut ? Boarded.transform.worldToLocalMatrix : Matrix4x4.identity;
+            foreach (var view in tallViews)
+            {
+                CutOut(view, worldToHull);
+            }
+
+            foreach (var node in nodes)
+            {
+                if (node.ShownCount == 0)
+                {
+                    continue;
+                }
+
+                foreach (var view in node.Views)
+                {
+                    if (view != null)
+                    {
+                        CutOut(view, worldToHull);
+                    }
+                }
+            }
+        }
+
+        void CutOut(DressingView view, Matrix4x4 worldToHull)
+        {
+            if (isCut)
+            {
+                view.HideIfTouches(Boarded.Settings.Interior, worldToHull);
+            }
+            else
+            {
+                view.Unhide();
             }
         }
 

@@ -17,6 +17,12 @@ namespace Submarine.World
     {
         const int LootTask = 201;
 
+        // Metros. Lo que ocupa un alga o una concha, a esa altura para no contar el suelo.
+        const float ForageRadius = 0.5f;
+        const float ForageHeight = 0.7f;
+
+        const string SolidLayer = "World";
+
         static readonly ProfilerMarker GenerateMarker = new ProfilerMarker("World.Map");
 
         [SerializeField] WorldSettings settings;
@@ -33,8 +39,9 @@ namespace Submarine.World
 
         readonly NetworkVariable<MapId> shared = new NetworkVariable<MapId>();
 
-        // Por capas, en el orden de su tabla. Son los mismos en todos los mapas: solo cambian de sitio.
+        // Por capas, en el orden de su tabla. Entre mapas solo cambian de sitio, y de las variantes de cada uno se ve la que toca.
         readonly List<Place> places = new List<Place>();
+        readonly List<Place[]> variants = new List<Place[]>();
 
         /// <summary>Hay otro mapa, ya entero.</summary>
         public event Action Changed;
@@ -44,6 +51,9 @@ namespace Submarine.World
 
         /// <summary>Null hasta el primer mapa.</summary>
         public WorldPlan Plan { get; private set; }
+
+        /// <summary>Las algas y las conchas del mapa, sin identificadores. Las reparte el anfitrión en cada inmersión: null en los clientes.</summary>
+        public IReadOnlyList<LootEntry> ForagePoints { get; private set; }
 
         /// <summary>Resume el mapa entero: dos equipos con la misma cifra tienen el mismo.</summary>
         public int Check { get; private set; }
@@ -98,10 +108,23 @@ namespace Submarine.World
             }
 
             Physics.SyncTransforms();
-            Check = ComputeCheck(settings, terrain.Heights, dressing, interiors.Maps);
+            Check = ComputeCheck(Plan, terrain.Heights, dressing, interiors.Maps);
             radar.SetTargets(ListTargets(Plan));
+
+            // Con todo lo sólido en su sitio y las dos capas encendidas. Los clientes no las reparten.
+            if (!IsSpawned || IsServer)
+            {
+                ForagePoints = ForagePlanner.Create(Plan, settings, terrain.Heights, CreateLoot(), IsFree);
+            }
+
             Changed?.Invoke();
             Debug.Log($"[Mapa] semilla={seed} comprobacion={Check} ms={(Time.realtimeSinceStartupAsDouble - start) * 1000.0:F0}");
+        }
+
+        static bool IsFree(Vector3 ground)
+        {
+            return !Physics.CheckSphere(ground + Vector3.up * ForageHeight, ForageRadius, LayerMask.GetMask(SolidLayer),
+                QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>Solo en el anfitrión. Los demás generan el que tiene ahora.</summary>
@@ -222,34 +245,53 @@ namespace Submarine.World
                 var target = Plan.Layers[layer];
                 for (var i = 0; i < target.Places.Count; i++, index++)
                 {
-                    if (index < places.Count)
+                    var site = target.Places[i];
+                    if (index == places.Count)
                     {
-                        places[index].MoveTo(target.Places[i]);
+                        variants.Add(CreateVariants(target.Settings.Places[i].Prefabs, site, terrain.GetLayerRoot(layer)));
+                        places.Add(null);
                     }
-                    else
+
+                    for (var variant = 0; variant < variants[index].Length; variant++)
                     {
-                        places.Add(Place.Create(target.Settings.Places[i].Prefab, target.Places[i], terrain.GetLayerRoot(layer)));
+                        variants[index][variant].gameObject.SetActive(variant == site.Variant);
                     }
+
+                    places[index] = variants[index][site.Variant];
+                    places[index].MoveTo(site);
                 }
             }
         }
 
-        /// <summary>El plano y las alturas, con el vestido, los puntos de botín de cada tipo de lugar y los interiores.</summary>
+        static Place[] CreateVariants(IReadOnlyList<Place> prefabs, WorldSite site, Transform parent)
+        {
+            var created = new Place[prefabs.Count];
+            for (var i = 0; i < created.Length; i++)
+            {
+                created[i] = Place.Create(prefabs[i], site, parent);
+            }
+
+            return created;
+        }
+
+        /// <summary>El plano y las alturas, con el vestido, los puntos de botín del prefab de cada lugar y los interiores.</summary>
         /// <param name="interiors">Uno por lugar. Null donde no hay.</param>
-        public static int ComputeCheck(WorldSettings settings, WorldHeights heights, Dressing dressing,
+        public static int ComputeCheck(WorldPlan plan, WorldHeights heights, Dressing dressing,
             IReadOnlyList<InteriorMap> interiors)
         {
             var check = WorldRandom.Hash(heights.Check, dressing.Check);
             var index = 0;
-            foreach (var layer in settings.Layers)
+            foreach (var layer in plan.Layers)
             {
-                foreach (var type in layer.Places)
+                for (var i = 0; i < layer.Places.Count; i++)
                 {
-                    for (var item = 0; item < type.Prefab.ItemCount; item++)
+                    var prefab = layer.PrefabOf(i);
+                    check = WorldRandom.Hash(check, layer.Places[i].Variant);
+                    for (var item = 0; item < prefab.ItemCount; item++)
                     {
-                        foreach (var point in type.Prefab.GetPoints(item))
+                        foreach (var point in prefab.GetPoints(item))
                         {
-                            var position = type.Prefab.transform.InverseTransformPoint(point.position);
+                            var position = prefab.transform.InverseTransformPoint(point.position);
                             check = WorldRandom.Hash(check, WorldRandom.Round(position.x), WorldRandom.Round(position.y),
                                 WorldRandom.Round(position.z));
                         }
@@ -258,7 +300,7 @@ namespace Submarine.World
                     var interior = interiors[index++];
                     if (interior != null)
                     {
-                        check = Interior.AddToCheck(check, interior, type.Prefab);
+                        check = Interior.AddToCheck(check, interior, prefab);
                     }
                 }
             }

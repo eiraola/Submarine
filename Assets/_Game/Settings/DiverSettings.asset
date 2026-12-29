@@ -12,11 +12,44 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b246ccc14ea1b446b6ef6abb96b0222, type: 3}
   m_Name: DiverSettings
   m_EditorClassIdentifier: Submarine.Player::Submarine.Player.DiverSettings
-  swimSpeed: 2.5
+  suitSlots: 060000000700000008000000090000000a000000i
+  suitWeights: 320000003c00000046000000500000005a000000i
+  suitOxygenTimes:
+  - 300
+  - 330
+  - 360
+  - 390
+  - 420
+  suitSwimSpeeds:
+  - 2.5
+  - 2.7
+  - 2.9
+  - 3.1
+  - 3.3
+  suitHitLosses:
+  - 60
+  - 54
+  - 48
+  - 42
+  - 36
+  suitHarpoonWaits:
+  - 8
+  - 7
+  - 6
+  - 5
+  - 4
+  suitHarpoonSpeeds:
+  - 15
+  - 20
+  - 25
+  - 30
+  - 35
+  suitPrices: 320000004b000000640000007d000000i
   swimAcceleration: 5
+  foodSwimFactor: 1.3
+  foodHitFactor: 0.5
   passageRange: 3
   baseExitProtection: 2
-  oxygenTime: 300
   respawnDelay: 3
   absenceTime: 60
   deathScreenTime: 2

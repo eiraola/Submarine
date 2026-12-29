@@ -11,7 +11,7 @@ namespace Submarine.Player
         [SerializeField] Crew crew;
 
         [Header("Se apagan al destruirse")]
-        [SerializeField] Light cabinLight;
+        [SerializeField] Light[] cabinLights;
         [SerializeField] Renderer doorLight;
         [SerializeField] Light headlight;
 
@@ -22,18 +22,18 @@ namespace Submarine.Player
         [SerializeField] Renderer exterior;
 
         [Header("Sonido")]
-        [Tooltip("2D: a bordo, y el estruendo en todas partes.")]
+        [Tooltip("2D: a bordo, también la alarma, y el estruendo en todas partes.")]
         [SerializeField] AudioSource nearSound;
 
         [Tooltip("3D: el golpe, para quien no está a bordo.")]
         [SerializeField] AudioSource farSound;
 
-        [Tooltip("El del panel de energía.")]
-        [SerializeField] AudioSource panelSound;
-
         [Tooltip("Del golpe más leve. El más fuerte suena a 1.")]
         [SerializeField, Range(0f, 1f)] float minHitVolume = 0.3f;
         [SerializeField, Range(0f, 1f)] float alarmVolume = 0.4f;
+
+        [Tooltip("Del crujido al acercarse al límite de profundidad.")]
+        [SerializeField, Range(0f, 1f)] float creakVolume = 0.8f;
 
         [Header("Sacudida")]
         [Tooltip("Vida perdida desde la que el sonido y la sacudida ya no crecen.")]
@@ -48,7 +48,7 @@ namespace Submarine.Player
         [Tooltip("Vaivenes por segundo.")]
         [SerializeField, Min(0f)] float shakeFrequency = 15f;
 
-        AudioClip hit, dullHit, explosion, alarm;
+        AudioClip hit, dullHit, explosion, alarm, creak;
 
         // Grados al empezar, y cuándo.
         float shakeAngle, shakeStart = float.NegativeInfinity;
@@ -60,16 +60,20 @@ namespace Submarine.Player
             dullHit = ProvisionalSounds.CreateDullHit();
             explosion = ProvisionalSounds.CreateExplosion();
             alarm = ProvisionalSounds.CreateCriticalAlarm();
+            creak = ProvisionalSounds.CreatePressureCreak();
             crew.Hull.Struck += OnStruck;
+            crew.Hull.LimitNeared += OnLimitNeared;
         }
 
         void OnDestroy()
         {
             crew.Hull.Struck -= OnStruck;
+            crew.Hull.LimitNeared -= OnLimitNeared;
             Destroy(hit);
             Destroy(dullHit);
             Destroy(explosion);
             Destroy(alarm);
+            Destroy(creak);
         }
 
         void OnStruck(float loss)
@@ -88,12 +92,20 @@ namespace Submarine.Player
             StartShake(Mathf.Lerp(shakeAngles.x, shakeAngles.y, strength));
         }
 
+        void OnLimitNeared()
+        {
+            if (crew.IsViewAboard)
+            {
+                nearSound.PlayOneShot(creak, creakVolume);
+            }
+        }
+
         /// <summary>El casco acaba de llegar a crítico. Solo se oye a bordo.</summary>
         public void PlayCriticalAlarm()
         {
             if (crew.IsViewAboard)
             {
-                panelSound.PlayOneShot(alarm, alarmVolume);
+                nearSound.PlayOneShot(alarm, alarmVolume);
             }
         }
 
@@ -126,7 +138,11 @@ namespace Submarine.Player
             var isDestroyed = crew.Match.Info.IsDestroyed;
 
             // Desde fuera no: sin sombras, atravesaría el casco.
-            cabinLight.enabled = !isDestroyed && crew.IsViewAboard;
+            foreach (var cabinLight in cabinLights)
+            {
+                cabinLight.enabled = !isDestroyed && crew.IsInteriorDrawn;
+            }
+
             glow.enabled = !isDestroyed && crew.Vessel.Depth > 0f;
             if (isDestroyed == isDark)
             {

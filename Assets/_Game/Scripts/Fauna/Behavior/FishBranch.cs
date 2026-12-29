@@ -13,22 +13,27 @@ namespace Submarine.Fauna
         [Tooltip("Las ramas de más arriba pueden cortarla. Si no, sigue hasta terminar.")]
         [SerializeField] bool isInterruptible = true;
 
+        [Tooltip("Corta también las que no se pueden interrumpir, salvo en una acción que no lo admita.")]
+        [SerializeField] bool isUrgent;
+
         [Tooltip("Se tienen que cumplir todas. Sin ninguna, siempre puede empezar.")]
         [SerializeReference] FishCondition[] conditions = { };
 
         [Tooltip("Una detrás de otra.")]
         [SerializeReference] FishAction[] actions = { };
 
-        public FishBranch(string name, bool isInterruptible, FishCondition[] conditions, FishAction[] actions)
+        public FishBranch(string name, bool isInterruptible, FishCondition[] conditions, FishAction[] actions, bool isUrgent = false)
         {
             this.name = name;
             this.isInterruptible = isInterruptible;
             this.conditions = conditions;
             this.actions = actions;
+            this.isUrgent = isUrgent;
         }
 
         public string Name => name;
         public bool IsInterruptible => isInterruptible;
+        public bool IsUrgent => isUrgent;
         public IReadOnlyList<FishCondition> Conditions => conditions;
         public IReadOnlyList<FishAction> Actions => actions;
 

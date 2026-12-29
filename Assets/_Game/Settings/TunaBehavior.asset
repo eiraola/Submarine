@@ -31,6 +31,13 @@ MonoBehaviour:
     - rid: 9150040681805774944
     actions:
     - rid: 9150040681805774945
+  - name: Asustarse
+    isInterruptible: 1
+    isUrgent: 0
+    conditions:
+    - rid: 9150040681805775101
+    actions:
+    - rid: 9150040681805775102
   - name: Huir
     isInterruptible: 1
     conditions:
@@ -45,6 +52,18 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: 9150040681805775101
+      type: {class: Startled, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data: 
+    - rid: 9150040681805775102
+      type: {class: SwimAway, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data:
+        state: 1
+        speed: 8
+        minTime: 3
+        calmDistance: 12
+        legDistance: 12
+        stopDistance: 0
     - rid: 9150040681805774941
       type: {class: SwimmerNear, ns: Submarine.Fauna, asm: Submarine.Fauna}
       data:

@@ -11,6 +11,7 @@ namespace Submarine.Player
         const float ShareInterval = 1f;
 
         [SerializeField] PlayerAvatar avatar;
+        [SerializeField] PlayerSuit suit;
         [SerializeField] DiverSettings settings;
 
         readonly NetworkVariable<LifeState> life = new NetworkVariable<LifeState>();
@@ -35,7 +36,7 @@ namespace Submarine.Player
         /// <summary>En segundos. En el anfitrión, exacto; en su dueño, el último recibido.</summary>
         public float Oxygen => IsServer ? exactOxygen : oxygen.Value;
 
-        public bool IsFull => Oxygen >= settings.OxygenTime;
+        public bool IsFull => Oxygen >= suit.OxygenTime;
 
         /// <summary>De qué ha muerto. Se borra al revivir.</summary>
         public bool WasKilledByShark => wasKilledByShark.Value;
@@ -102,7 +103,7 @@ namespace Submarine.Player
         {
             if (!IsFull)
             {
-                SetOxygen(settings.OxygenTime);
+                SetOxygen(suit.OxygenTime);
             }
         }
 
@@ -140,7 +141,7 @@ namespace Submarine.Player
         /// <param name="share">Parte de la reserva. Lo que pasa del total se pierde.</param>
         public void AddOxygen(float share)
         {
-            SetOxygen(Mathf.Min(settings.OxygenTime, exactOxygen + share * settings.OxygenTime));
+            SetOxygen(Mathf.Min(suit.OxygenTime, exactOxygen + share * suit.OxygenTime));
         }
 
         public void Die()
@@ -153,7 +154,7 @@ namespace Submarine.Player
         {
             life.Value = LifeState.Alive;
             wasKilledByShark.Value = false;
-            SetOxygen(settings.OxygenTime);
+            SetOxygen(suit.OxygenTime);
         }
     }
 }

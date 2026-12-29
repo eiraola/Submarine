@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 namespace Submarine.UI
 {
     /// <summary>
-    /// Oxígeno, inventario, barra de recogida, mensajes, plazos de los cuerpos, avisos comunes, muerte, destrucción, cruces y espera del jugador de este equipo.
+    /// Oxígeno, efectos de la comida, mira del arpón, presión, inventario, barra de recogida, mensajes, plazos de los cuerpos, avisos comunes, muerte, destrucción, cruces y espera del jugador de este equipo.
     /// Sin reglas propias.
     /// </summary>
     // Después de Crew, que elige a quién se mira.
@@ -74,10 +74,11 @@ namespace Submarine.UI
         readonly Label[] slots = new Label[Inventory.SlotCount];
         VisualElement oxygenPanel, oxygenFill, inventoryPanel, holdBar, holdFill, spectatePanel, deathScreen, portalScreen, baseScreen, rescueList,
             crewNotices, roomScreen, endScreen;
-        Label oxygenText, oxygenWarning, inventoryBody, inventoryTool, inventoryWeight, actionNotice, spectateTitle, spectateHint, spectateKeys,
+        Label effectSwim, effectGuard, oxygenText, oxygenWarning, pressureWarning, inventoryBody, inventoryTool, inventoryWeight, inventoryKeys, actionNotice, spectateTitle, spectateHint, spectateKeys,
             deathText;
         IVisualElementScheduledItem refresh;
-        AudioClip lowBeeps, criticalBeeps, rejectedBeeps;
+        AudioClip lowBeeps, criticalBeeps, rejectedBeeps, harpoonReady;
+        HarpoonReticle harpoon;
 
         NetworkObject player;
         PlayerAvatar avatar;
@@ -85,7 +86,7 @@ namespace Submarine.UI
         Crew crew;
         CrewNotices notices;
 
-        float lowWarningEnd, noticeEnd, portalScreenEnd, hitFlashEnd;
+        float lowWarningEnd, limitWarningEnd, noticeEnd, portalScreenEnd, hitFlashEnd;
 
         // Dónde estaba en el fotograma anterior aquel por quien se mira, y cuándo hizo falta el último fundido de las bases.
         Vector3 watchedPosition;
@@ -97,10 +98,17 @@ namespace Submarine.UI
         // Lo que hay escrito, para no crear otro texto si no cambia.
         OxygenLevel shownLevel;
         int shownPercent, shownWarningSeconds;
+
+        // Segundos de cada efecto. 0 si no está activo.
+        int shownSwim, shownGuard;
+
+        // Segundos para el golpe de la presión, o NotShown.
+        int shownPressure;
         Inventory shownItems;
+        int shownSlots;
         ushort shownBody;
         Tool? shownTool;
-        int shownWeight;
+        (int weight, int max) shownWeight;
         (PlayerAvatar observed, LifeState life, bool isDiveActive, int secondsLeft, BodyEntry body, int rescueSeconds)
             shownSpectate;
 
@@ -118,10 +126,14 @@ namespace Submarine.UI
 
             // 360 Hz a la mitad, para altavoces pequeños.
             rejectedBeeps = CreateBeeps("Cambio de energía rechazado", 2, 180f, RejectedBeepTime, RejectedBeepGap, 0.5f);
+            harpoonReady = ProvisionalSounds.CreateHarpoonReady();
             shownItems = default;
+            shownSlots = NotShown;
+            shownPressure = NotShown;
+            shownSwim = shownGuard = 0;
             shownBody = 0;
             shownTool = null;
-            shownWeight = NotShown;
+            shownWeight = (NotShown, NotShown);
             ClearRescues();
             shownSpectate = default;
             HideAll();
@@ -135,24 +147,30 @@ namespace Submarine.UI
             Destroy(lowBeeps);
             Destroy(criticalBeeps);
             Destroy(rejectedBeeps);
+            Destroy(harpoonReady);
         }
 
         void FindElements(VisualElement root)
         {
             oxygenPanel = root.Q("oxygenPanel");
+            effectSwim = root.Q<Label>("effectSwim");
+            effectGuard = root.Q<Label>("effectGuard");
             oxygenText = root.Q<Label>("oxygenText");
             oxygenFill = root.Q("oxygenFill");
             oxygenWarning = root.Q<Label>("oxygenWarning");
+            pressureWarning = root.Q<Label>("pressureWarning");
             inventoryPanel = root.Q("inventoryPanel");
             inventoryBody = root.Q<Label>("inventoryBody");
             inventoryTool = root.Q<Label>("inventoryTool");
             inventoryWeight = root.Q<Label>("inventoryWeight");
+            inventoryKeys = root.Q<Label>("inventoryKeys");
             for (var i = 0; i < slots.Length; i++)
             {
                 slots[i] = root.Q<Label>($"inventorySlot{i + 1}");
             }
 
             actionNotice = root.Q<Label>("actionNotice");
+            harpoon = new HarpoonReticle(root.Q("harpoonReticle"), root.Q("harpoonRing"));
             holdBar = root.Q("holdBar");
             holdFill = root.Q("holdFill");
             spectatePanel = root.Q("spectatePanel");
@@ -169,7 +187,7 @@ namespace Submarine.UI
             endScreen = root.Q("endScreen");
         }
 
-        // Cada fotograma: la barra dura medio segundo y el negro y el violeta tapan el cambio de cámara. Lo demás va en Refresh.
+        // Cada fotograma: la barra dura medio segundo, el aro del arpón se rellena y el negro y el violeta tapan el cambio de cámara. Lo demás va en Refresh.
         void Update()
         {
             if (player == null)
@@ -204,6 +222,20 @@ namespace Submarine.UI
             if (isShown)
             {
                 holdFill.style.width = Length.Percent(progress * 100f);
+            }
+
+            ShowHarpoon();
+        }
+
+        void ShowHarpoon()
+        {
+            if (!avatar.IsAlive || IsPaused || IsCrossing || !Water.IsInOpenWater(avatar.transform.position))
+            {
+                harpoon.Hide();
+            }
+            else if (harpoon.Show(avatar.Suit.HarpoonCharge))
+            {
+                warningSound.PlayOneShot(harpoonReady);
             }
         }
 
@@ -265,9 +297,11 @@ namespace Submarine.UI
                 ResetDeathScreen();
             }
 
+            ShowPressure();
             if (avatar.IsAlive)
             {
                 ShowOxygen(avatar.Vitals.Oxygen);
+                ShowEffects();
                 ShowInventory(avatar.Inventory.Items);
                 ShowBodyWeight();
                 ShowTool();
@@ -283,14 +317,15 @@ namespace Submarine.UI
             TrimCrewNotices(MaxVisibleCrewNotices);
 
             // Al cerrar la pausa no vuelve un mensaje viejo.
-            var isPaused = !roomScreen.ClassListContains(HiddenClass);
-            if (isPaused)
+            if (IsPaused)
             {
                 noticeEnd = 0f;
             }
 
             SetVisible(actionNotice, Time.unscaledTime < noticeEnd);
         }
+
+        bool IsPaused => !roomScreen.ClassListContains(HiddenClass);
 
         void SetPlayer(NetworkObject newPlayer)
         {
@@ -304,6 +339,7 @@ namespace Submarine.UI
                 crew.Dive.NoticeReceived -= OnDiveNotice;
                 crew.EnergyPanel.Rejected -= ShowEnergyRejected;
                 crew.Repairs.TimedOut -= ShowToolTimedOut;
+                crew.Hull.LimitNeared -= OnLimitNeared;
             }
 
             player = newPlayer;
@@ -332,6 +368,7 @@ namespace Submarine.UI
                 crew.Dive.NoticeReceived += OnDiveNotice;
                 crew.EnergyPanel.Rejected += ShowEnergyRejected;
                 crew.Repairs.TimedOut += ShowToolTimedOut;
+                crew.Hull.LimitNeared += OnLimitNeared;
             }
         }
 
@@ -359,6 +396,8 @@ namespace Submarine.UI
         void HideHud()
         {
             HideAlive();
+            SetVisible(pressureWarning, false);
+            limitWarningEnd = 0f;
             SetVisible(spectatePanel, false);
             SetVisible(portalScreen, false);
             SetVisible(baseScreen, false);
@@ -382,6 +421,7 @@ namespace Submarine.UI
             SetVisible(rescueList, false);
             SetVisible(holdBar, false);
             SetVisible(actionNotice, false);
+            harpoon.Hide();
             warningSound.Stop();
             SetLevel(OxygenLevel.Normal);
             shownPercent = NotShown;
@@ -394,7 +434,7 @@ namespace Submarine.UI
         {
             var level = ExpeditionHudText.Level(seconds, lowOxygen, criticalOxygen);
             var isWorse = level > shownLevel;
-            var percent = ExpeditionHudText.RoundUp(seconds / diver.OxygenTime * 100f);
+            var percent = ExpeditionHudText.RoundUp(seconds / avatar.Suit.OxygenTime * 100f);
             if (level != shownLevel || percent != shownPercent)
             {
                 SetLevel(level);
@@ -418,6 +458,51 @@ namespace Submarine.UI
 
             var isLowWarning = level == OxygenLevel.Low && Time.unscaledTime < lowWarningEnd;
             SetVisible(oxygenWarning, isLowWarning || level == OxygenLevel.Critical);
+        }
+
+        // Encima del oxígeno, en su mismo panel.
+        void ShowEffects()
+        {
+            var swim = KitchenText.Seconds(avatar.Effects.SecondsLeft(ItemEffect.Swim));
+            if (swim != shownSwim)
+            {
+                shownSwim = swim;
+                effectSwim.text = KitchenText.SwimEffect(swim, diver);
+                SetVisible(effectSwim, swim > 0);
+            }
+
+            var guard = KitchenText.Seconds(avatar.Effects.SecondsLeft(ItemEffect.Resistance));
+            if (guard != shownGuard)
+            {
+                shownGuard = guard;
+                effectGuard.text = KitchenText.ResistanceEffect(guard);
+                SetVisible(effectGuard, guard > 0);
+            }
+        }
+
+        // Presión
+
+        void OnLimitNeared()
+        {
+            limitWarningEnd = Time.unscaledTime + LowWarningTime;
+            shownPressure = NotShown;
+            pressureWarning.text = ExpeditionHudText.LimitNear(crew.Vessel.MaxDepth);
+        }
+
+        // Solo a bordo, también para quien mira por otro.
+        void ShowPressure()
+        {
+            var isPressed = crew.Hull.PressureSecondsLeft is float;
+            if (crew.Hull.PressureSecondsLeft is float left && ExpeditionHudText.RoundUp(left) != shownPressure)
+            {
+                shownPressure = ExpeditionHudText.RoundUp(left);
+                pressureWarning.text = ExpeditionHudText.Pressure(shownPressure);
+                limitWarningEnd = 0f;
+            }
+
+            pressureWarning.EnableInClassList(LowClass, !isPressed);
+            pressureWarning.EnableInClassList(CriticalClass, isPressed);
+            SetVisible(pressureWarning, crew.IsViewAboard && (isPressed || Time.unscaledTime < limitWarningEnd));
         }
 
         // Lo quita ShowOxygen.
@@ -507,6 +592,17 @@ namespace Submarine.UI
                 }
             }
 
+            var count = avatar.Inventory.Slots;
+            if (count != shownSlots)
+            {
+                shownSlots = count;
+                inventoryKeys.text = ExpeditionHudText.SlotKeys(count);
+                for (var i = 0; i < slots.Length; i++)
+                {
+                    SetVisible(slots[i], i < count);
+                }
+            }
+
             SetVisible(inventoryPanel, true);
         }
 
@@ -522,11 +618,11 @@ namespace Submarine.UI
             }
 
             SetVisible(inventoryBody, isCarrying);
-            var weight = inventory.TotalWeight;
+            var weight = (inventory.TotalWeight, inventory.MaxWeight);
             if (weight != shownWeight)
             {
                 shownWeight = weight;
-                inventoryWeight.text = ExpeditionHudText.Weight(weight, inventory.Settings.MaxWeight);
+                inventoryWeight.text = ExpeditionHudText.Weight(inventory.TotalWeight, inventory.MaxWeight);
             }
         }
 
@@ -621,7 +717,7 @@ namespace Submarine.UI
         {
             var inventory = avatar.Inventory;
             var treasureCogs = inventory.Settings.Items[LootSettings.Treasure].Cogs;
-            ShowActionNotice(ExpeditionHudText.Notice(notice, inventory.TotalWeight, inventory.Settings.MaxWeight, treasureCogs));
+            ShowActionNotice(ExpeditionHudText.Notice(notice, inventory.TotalWeight, inventory.MaxWeight, treasureCogs));
         }
 
         void ShowCargoDropped(Inventory dropped)
@@ -663,7 +759,8 @@ namespace Submarine.UI
             TrimCrewNotices(MaxVisibleCrewNotices - 1);
             var label = new Label(StoreText.Notice(notice)) { enableRichText = false, pickingMode = PickingMode.Ignore };
             label.AddToClassList("hud-box");
-            label.EnableInClassList(LowClass, notice.Kind == CrewNoticeKind.SaveFailed || notice.Kind == CrewNoticeKind.Fault);
+            label.EnableInClassList(LowClass, notice.Kind == CrewNoticeKind.SaveFailed || notice.Kind == CrewNoticeKind.Fault
+                || notice.Kind == CrewNoticeKind.Pressure);
             crewNotices.Add(label);
             label.schedule.Execute(label.RemoveFromHierarchy).ExecuteLater(CrewNoticeMs);
         }

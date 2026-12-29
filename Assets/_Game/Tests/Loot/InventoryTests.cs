@@ -12,6 +12,10 @@ namespace Submarine.Loot.Tests
         const int Large = 3;
         const int Treasure = LootSettings.Treasure;
 
+        // Los del traje inicial.
+        const int Slots = 6;
+        const int MaxWeight = 50;
+
         LootSettings settings;
 
         [OneTimeSetUp]
@@ -79,7 +83,7 @@ namespace Submarine.Loot.Tests
         {
             var inventory = Filled((Small, 1), (Cog, 8), (Small, 1));
             inventory.RemoveAt(0);
-            Assert.AreEqual(5, inventory.Add(new ItemStack(Cog, 5), settings, 0));
+            Assert.AreEqual(5, inventory.Add(new ItemStack(Cog, 5), settings, Slots, MaxWeight));
             Assert.AreEqual(new ItemStack(Cog, 10), inventory[1]);
             Assert.AreEqual(new ItemStack(Cog, 3), inventory[0]);
         }
@@ -89,17 +93,58 @@ namespace Submarine.Loot.Tests
         {
             var inventory = Filled((Large, 1), (Large, 1), (Medium, 1));
             Assert.AreEqual(50, inventory.Weight(settings));
-            Assert.AreEqual(0, inventory.RoomFor(new ItemStack(Cog, 1), settings, 0, out var block));
+            Assert.AreEqual(0, inventory.RoomFor(new ItemStack(Cog, 1), settings, Slots, MaxWeight, out var block));
             Assert.AreEqual(PickupBlock.TooHeavy, block);
+        }
+
+        [Test]
+        public void TheBestSuitUsesTenSlotsAndNinety()
+        {
+            var inventory = default(Inventory);
+            for (var i = 0; i < 10; i++)
+            {
+                Assert.AreEqual(1, inventory.Add(new ItemStack(Small, 1), settings, 10, 90));
+            }
+
+            Assert.AreEqual(new ItemStack(Small, 1), inventory[9]);
+            Assert.AreEqual(0, inventory.Add(new ItemStack(Cog, 1), settings, 10, 90));
+            for (var i = 0; i < 4; i++)
+            {
+                inventory.RemoveAt(i);
+                Assert.AreEqual(1, inventory.Add(new ItemStack(i < 2 ? Large : Medium, 1), settings, 10, 90));
+            }
+
+            Assert.AreEqual(90, inventory.Weight(settings));
+            inventory.RoomFor(new ItemStack(Cog, 1), settings, 10, 90, out var block);
+            Assert.AreEqual(PickupBlock.NoSlots, block);
+        }
+
+        [Test]
+        public void SlotsTheSuitDoesNotHaveStayEmpty()
+        {
+            var inventory = Filled((Small, 1), (Small, 1), (Small, 1), (Small, 1), (Small, 1), (Small, 1));
+            Assert.AreEqual(0, inventory.Add(new ItemStack(Cog, 3), settings, Slots, MaxWeight));
+            Assert.AreEqual(3, inventory.Add(new ItemStack(Cog, 3), settings, Slots + 1, MaxWeight));
+            Assert.AreEqual(new ItemStack(Cog, 3), inventory[6]);
+        }
+
+        [Test]
+        public void AShorterListLeavesTheRestEmpty()
+        {
+            var inventory = new Inventory(new[] { default, new ItemStack(Cog, 7), default, default, default, new ItemStack(Small, 1) });
+            Assert.AreEqual(new ItemStack(Small, 1), inventory[5]);
+            Assert.IsTrue(inventory[9].IsEmpty);
+            Assert.AreEqual(3, inventory.Add(new ItemStack(Cog, 3), settings, 10, 90));
+            Assert.AreEqual(new ItemStack(Cog, 10), inventory[1]);
         }
 
         [Test]
         public void TakesWhatFits()
         {
             var inventory = Filled((Large, 1), (Large, 1), (Small, 1));
-            Assert.AreEqual(5, inventory.RoomFor(new ItemStack(Cog, 8), settings, 0, out var block));
+            Assert.AreEqual(5, inventory.RoomFor(new ItemStack(Cog, 8), settings, Slots, MaxWeight, out var block));
             Assert.AreEqual(PickupBlock.TooHeavy, block);
-            Assert.AreEqual(5, inventory.Add(new ItemStack(Cog, 8), settings, 0));
+            Assert.AreEqual(5, inventory.Add(new ItemStack(Cog, 8), settings, Slots, MaxWeight));
             Assert.AreEqual(5, inventory.CountOf(Cog));
         }
 
@@ -107,14 +152,14 @@ namespace Submarine.Loot.Tests
         public void NoSlotsWinsOverWeight()
         {
             var light = Filled((Small, 1), (Small, 1), (Small, 1), (Small, 1), (Small, 1), (Small, 1));
-            light.RoomFor(new ItemStack(Cog, 1), settings, 0, out var block);
+            light.RoomFor(new ItemStack(Cog, 1), settings, Slots, MaxWeight, out var block);
             Assert.AreEqual(PickupBlock.NoSlots, block);
 
-            light.RoomFor(new ItemStack(Large, 1), settings, 0, out block);
+            light.RoomFor(new ItemStack(Large, 1), settings, Slots, MaxWeight, out block);
             Assert.AreEqual(PickupBlock.NoSlots, block);
 
             light.RemoveAt(3);
-            light.RoomFor(new ItemStack(Large, 1), settings, 0, out block);
+            light.RoomFor(new ItemStack(Large, 1), settings, Slots, MaxWeight, out block);
             Assert.AreEqual(PickupBlock.None, block);
         }
 
@@ -164,7 +209,7 @@ namespace Submarine.Loot.Tests
         public void WholeWreckDoesNotFit()
         {
             var inventory = Filled((Cog, 15), (Small, 1), (Small, 1), (Small, 1), (Medium, 1));
-            Assert.AreEqual(0, inventory.RoomFor(new ItemStack(Large, 1), settings, 0, out var block));
+            Assert.AreEqual(0, inventory.RoomFor(new ItemStack(Large, 1), settings, Slots, MaxWeight, out var block));
             Assert.AreEqual(PickupBlock.NoSlots, block);
         }
 
@@ -174,11 +219,11 @@ namespace Submarine.Loot.Tests
         public void ExtraWeightTakesRoom()
         {
             var inventory = Filled((Cog, 5));
-            Assert.AreEqual(10, inventory.RoomFor(new ItemStack(Cog, 10), settings, 0, out var block));
+            Assert.AreEqual(10, inventory.RoomFor(new ItemStack(Cog, 10), settings, Slots, MaxWeight, out var block));
             Assert.AreEqual(PickupBlock.None, block);
-            Assert.AreEqual(7, inventory.RoomFor(new ItemStack(Cog, 10), settings, 38, out block));
+            Assert.AreEqual(7, inventory.RoomFor(new ItemStack(Cog, 10), settings, Slots, MaxWeight - 38, out block));
             Assert.AreEqual(PickupBlock.TooHeavy, block);
-            Assert.AreEqual(7, inventory.Add(new ItemStack(Cog, 10), settings, 38));
+            Assert.AreEqual(7, inventory.Add(new ItemStack(Cog, 10), settings, Slots, MaxWeight - 38));
             Assert.AreEqual(12, inventory.Weight(settings));
         }
 
@@ -186,7 +231,7 @@ namespace Submarine.Loot.Tests
         public void NothingFitsWhileOverweight()
         {
             var inventory = Filled((Cog, 20));
-            Assert.AreEqual(0, inventory.Add(new ItemStack(Cog, 1), settings, 38));
+            Assert.AreEqual(0, inventory.Add(new ItemStack(Cog, 1), settings, Slots, MaxWeight - 38));
             Assert.AreEqual(20, inventory.CountOf(Cog));
         }
 
@@ -284,7 +329,7 @@ namespace Submarine.Loot.Tests
             var inventory = default(Inventory);
             foreach (var (item, count) in stacks)
             {
-                Assert.AreEqual(count, inventory.Add(new ItemStack(item, count), settings, 0));
+                Assert.AreEqual(count, inventory.Add(new ItemStack(item, count), settings, Slots, MaxWeight));
             }
 
             return inventory;

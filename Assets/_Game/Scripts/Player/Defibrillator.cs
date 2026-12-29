@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Submarine.Player
 {
     /// <summary>
-    /// Reanima a bordo a quien está tendido en el suelo de la cabina. Lo reserva quien empieza, y el anfitrión cuenta el tiempo.
+    /// Reanima a quien está tendido en el suelo de la enfermería. Lo reserva quien empieza, y el anfitrión cuenta el tiempo.
     /// </summary>
     public sealed class Defibrillator : NetworkBehaviour
     {
@@ -50,6 +50,15 @@ namespace Submarine.Player
             : 0f;
 
         public bool IsUsedBy(ulong clientId) => IsInUse && use.Value.UserId == clientId;
+
+        /// <summary>Tendido en la enfermería y con su dueño conectado.</summary>
+        public bool CanRevive(BodyEntry body)
+        {
+            return !body.IsCarried
+                && Vessel.IsInCabin(body.Position)
+                && vessel.Settings.RoomAt(body.Position.z) == Room.Infirmary
+                && crew.FindAvatar(body.OwnerId) != null;
+        }
 
         void Awake()
         {
@@ -110,14 +119,14 @@ namespace Submarine.Player
         bool TryFindPatient(ulong userId, ushort bodyId, out BodyEntry body, out PlayerAvatar patient)
         {
             patient = null;
-            if (!crew.Bodies.TryFind(bodyId, out body) || body.IsCarried || !Vessel.IsInCabin(body.Position))
+            if (!crew.Bodies.TryFind(bodyId, out body) || !CanRevive(body))
             {
                 return false;
             }
 
             var user = crew.FindAvatar(userId);
             patient = crew.FindAvatar(body.OwnerId);
-            return patient != null && user != null && user.IsAlive && user.IsAboard && user.Inventory.IsWithinReach(body.Center);
+            return user != null && user.IsAlive && user.IsAboard && user.Inventory.IsWithinReach(body.Center);
         }
 
         void Revive(BodyEntry body, PlayerAvatar patient)

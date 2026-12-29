@@ -62,6 +62,12 @@ MonoBehaviour:
   mountainFade: 60
   mountainCeiling: -100
   ledgeSlope: 10
+  foragePerPlace: 2
+  forageReach: 40
+  foragePerLayer: 6
+  forageSlope: 0.268
+  forageSpacing: 1.5
+  forageToPortal: 15
   layers:
   - top: 0
     floor: -500
@@ -83,7 +89,9 @@ MonoBehaviour:
     maxPathDepth: 4
     places:
     - name: Base mediana
-      prefab: {fileID: 2547914388526219470, guid: 22db8bd4dcbe276438033121dd0a68ed, type: 3}
+      prefabs:
+      - {fileID: 2547914388526219470, guid: 22db8bd4dcbe276438033121dd0a68ed, type: 3}
+      - {fileID: 792651493791070206, guid: a96e6ff0f2377414693c0db53eaf8712, type: 3}
       width: 24
       flatRadius: 22
       builtRadius: 14
@@ -103,7 +111,9 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 75
     - name: "Base peque\xF1a"
-      prefab: {fileID: 2519887477177730866, guid: c77932f6b26d54e44ace791b7f3a3a60, type: 3}
+      prefabs:
+      - {fileID: 2519887477177730866, guid: c77932f6b26d54e44ace791b7f3a3a60, type: 3}
+      - {fileID: 2524442486248846639, guid: d109b7f00d4d4c546a3178cd98647eb1, type: 3}
       width: 12
       flatRadius: 16
       builtRadius: 12
@@ -122,7 +132,8 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 75
     - name: Naufragio mediano
-      prefab: {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      prefabs:
+      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
       width: 30
       flatRadius: 30
       builtRadius: 17
@@ -141,7 +152,8 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 0
     - name: "Naufragio peque\xF1o"
-      prefab: {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      prefabs:
+      - {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
       width: 15
       flatRadius: 30
       builtRadius: 18
@@ -160,7 +172,8 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 0
     - name: "Naufragio peque\xF1o"
-      prefab: {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      prefabs:
+      - {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
       width: 15
       flatRadius: 30
       builtRadius: 18
@@ -200,7 +213,9 @@ MonoBehaviour:
     maxPathDepth: 0
     places:
     - name: Base grande
-      prefab: {fileID: 4056462913122486465, guid: 1a457d65217a98d4a9162692a288e6aa, type: 3}
+      prefabs:
+      - {fileID: 4056462913122486465, guid: 1a457d65217a98d4a9162692a288e6aa, type: 3}
+      - {fileID: 3670511772329635942, guid: 5261c6ab70be78841a7a4a556b5cfe26, type: 3}
       width: 40
       flatRadius: 30
       builtRadius: 22
@@ -220,7 +235,9 @@ MonoBehaviour:
         extraShafts: 1
         branchChance: 75
     - name: Base mediana
-      prefab: {fileID: 2547914388526219470, guid: 22db8bd4dcbe276438033121dd0a68ed, type: 3}
+      prefabs:
+      - {fileID: 2547914388526219470, guid: 22db8bd4dcbe276438033121dd0a68ed, type: 3}
+      - {fileID: 792651493791070206, guid: a96e6ff0f2377414693c0db53eaf8712, type: 3}
       width: 24
       flatRadius: 22
       builtRadius: 14
@@ -240,7 +257,9 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 75
     - name: "Base peque\xF1a"
-      prefab: {fileID: 2519887477177730866, guid: c77932f6b26d54e44ace791b7f3a3a60, type: 3}
+      prefabs:
+      - {fileID: 2519887477177730866, guid: c77932f6b26d54e44ace791b7f3a3a60, type: 3}
+      - {fileID: 2524442486248846639, guid: d109b7f00d4d4c546a3178cd98647eb1, type: 3}
       width: 12
       flatRadius: 16
       builtRadius: 12
@@ -259,7 +278,8 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 75
     - name: Naufragio mediano
-      prefab: {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      prefabs:
+      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
       width: 30
       flatRadius: 30
       builtRadius: 17
@@ -278,7 +298,8 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 0
     - name: "Naufragio peque\xF1o"
-      prefab: {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      prefabs:
+      - {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
       width: 15
       flatRadius: 30
       builtRadius: 18
@@ -297,7 +318,8 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 0
     - name: Chatarra
-      prefab: {fileID: 7840976947245574085, guid: b28dc081bfe1bef45a3cb5e99773e754, type: 3}
+      prefabs:
+      - {fileID: 7840976947245574085, guid: b28dc081bfe1bef45a3cb5e99773e754, type: 3}
       width: 6
       flatRadius: 30
       builtRadius: 4

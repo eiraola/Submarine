@@ -122,6 +122,7 @@ namespace Submarine.Player
         void CrossPortal()
         {
             PortalCrossed?.Invoke();
+            vessel.PeriscopeSeat.Clear();
             foreach (var avatar in crew.Avatars)
             {
                 if (avatar.IsAlive && !avatar.IsAboard)

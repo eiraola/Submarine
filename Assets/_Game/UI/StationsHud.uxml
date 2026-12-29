@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Va debajo de diveHud: ni el marco ni la mira tapan los avisos. Los estilos los carga MainMenu.uxml. -->
+    <ui:VisualElement name="periscopeFrame" picking-mode="Ignore" class="periscope-frame hidden" />
+    <ui:VisualElement name="harpoonReticle" picking-mode="Ignore" class="harpoon-reticle hidden">
+        <!-- El código dibuja aquí el aro. -->
+        <ui:VisualElement name="harpoonRing" picking-mode="Ignore" class="harpoon-ring" />
+        <ui:VisualElement picking-mode="Ignore" class="harpoon-dot" />
+    </ui:VisualElement>
+</ui:UXML>

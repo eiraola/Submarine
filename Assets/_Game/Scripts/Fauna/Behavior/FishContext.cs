@@ -38,6 +38,8 @@ namespace Submarine.Fauna
             Facing = Vector3.forward;
             Decision = 0;
             Charges = 0;
+            Bait = 0;
+            StartledBy = Seat.Nobody;
             EndBranch(false);
         }
 
@@ -75,6 +77,12 @@ namespace Submarine.Fauna
         /// </summary>
         public ulong Target { get; set; } = Seat.Nobody;
 
+        /// <summary>Quien acaba de asustarlo, hasta que una condición lo usa. <see cref="Seat.Nobody"/> si nadie.</summary>
+        public ulong StartledBy { get; set; } = Seat.Nobody;
+
+        /// <summary>El cebo al que va. Puede haberse acabado.</summary>
+        public ushort Bait { get; set; }
+
         /// <summary>Embestidas que lleva, aunque cambie de objetivo.</summary>
         public int Charges { get; set; }
 
@@ -90,6 +98,14 @@ namespace Submarine.Fauna
         /// <summary>Nada tapa el punto y está en aguas a las que puede ir.</summary>
         public bool CanSee(Vector3 point) => World.Paths.IsClear(Position, point, species.MinDepthIn(layer), layer.MaxDepth);
 
+        /// <summary>El mismo punto, subido o bajado hasta aguas a las que puede ir.</summary>
+        /// <param name="radius">Metros. Hueco por el que pasa.</param>
+        public Vector3 ClampToWater(Vector3 point, float radius)
+        {
+            point.y = Mathf.Clamp(point.y, radius - layer.MaxDepth, -radius - species.MinDepthIn(layer));
+            return point;
+        }
+
         /// <summary>Metros desde el pez del grupo que esté más cerca.</summary>
         public float DistanceTo(Vector3 point)
         {
@@ -97,6 +113,11 @@ namespace Submarine.Fauna
             var nearest = float.PositiveInfinity;
             for (var i = 0; i < species.GroupSize; i++)
             {
+                if (entry.IsGone(i))
+                {
+                    continue;
+                }
+
                 var fish = center + FaunaRules.FormationOffset(entry.Id, i, Now, species);
                 nearest = Mathf.Min(nearest, Vector3.Distance(fish, point));
             }
@@ -110,7 +131,7 @@ namespace Submarine.Fauna
             var center = Position;
             for (var i = 0; i < species.GroupSize; i++)
             {
-                if (World.IsHullTouching(center + FaunaRules.FormationOffset(entry.Id, i, Now, species), Facing, species.Nose))
+                if (!entry.IsGone(i) && World.IsHullTouching(center + FaunaRules.FormationOffset(entry.Id, i, Now, species), Facing, species.Nose))
                 {
                     return true;
                 }
@@ -118,6 +139,9 @@ namespace Submarine.Fauna
 
             return false;
         }
+
+        /// <summary>Quita del grupo a uno.</summary>
+        public void Remove(int fish) => entry.Gone |= (byte)(1 << fish);
 
         /// <summary>Da el tramo por terminado donde está. El nodo en curso publica otro, como si hubiera llegado.</summary>
         public void CutLeg()
