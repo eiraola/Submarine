@@ -146,6 +146,12 @@ namespace Submarine.Player
         // Dibujo. Cada fotograma y en todos los equipos: el casco y los avatares ya están interpolados.
         void LateUpdate()
         {
+            // Lo primero: todo lo que sigue usa el sitio de cada uno en Unity.
+            foreach (var avatar in avatars)
+            {
+                avatar.Place();
+            }
+
             var local = FindLocal();
             Observed = local == null || local.IsAlive ? null : ChooseObserved(local);
             IsPeriscopeView = local != null && local.IsAlive && local.IsAtPeriscope;
@@ -155,7 +161,7 @@ namespace Submarine.Player
 
                 // Desde fuera, los de a bordo asomarían por la popa, más estrecha que las salas.
                 // Desde dentro, los de fuera asomarían por las salas, más anchas que la caja de choque.
-                var isHidden = Vessel.IsInCabin(avatar.transform.position) ? !IsInteriorDrawn : IsInteriorDrawn && IsInRooms(avatar.transform.position);
+                var isHidden = Vessel.IsInCabin(avatar.Position) ? !IsInteriorDrawn : IsInteriorDrawn && IsInRooms(avatar.transform.position);
                 avatar.PlaceBody(vessel, isViewer, isVisible: avatar.IsAlive && !isViewer && !isHidden);
             }
 
@@ -179,7 +185,7 @@ namespace Submarine.Player
             repairView.Show(watched, viewer.transform);
             if (watched != null)
             {
-                IsViewAboard = Vessel.IsInCabin(watched.transform.position);
+                IsViewAboard = Vessel.IsInCabin(watched.Position);
                 if (IsViewAboard)
                 {
                     // Solo gira la imagen: se apunta con los ojos del avatar, no con la cámara.
@@ -273,7 +279,7 @@ namespace Submarine.Player
         Vector3 DrawnPosition(PlayerAvatar avatar)
         {
             var position = avatar.transform.position;
-            return Vessel.IsInCabin(position) ? vessel.ToHull(position) : position;
+            return Vessel.IsInCabin(avatar.Position) ? vessel.ToHull(position) : position;
         }
 
         /// <summary>Pasa a mirar por otro vivo. No hace nada si no mira por nadie.</summary>

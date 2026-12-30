@@ -74,6 +74,18 @@ namespace Submarine.Piloting
         [Tooltip("Metros. Salida inferior de las brechas: de aquí hacia abajo es la segunda capa.")]
         [SerializeField, Min(0f)] float secondLayerDepth = 520f;
 
+        [Tooltip("Metros, de arriba abajo: techo (X) y fondo (Y) de cada capa. Entre una y la siguiente hay un túnel.")]
+        [SerializeField] Vector2[] layers =
+        {
+            new Vector2(0f, 500f),
+            new Vector2(680f, 1680f),
+            new Vector2(1860f, 3860f),
+            new Vector2(4040f, 6040f)
+        };
+
+        [Tooltip("Metros por encima del techo de una capa a los que se pasa a ella, dentro del túnel: desde ahí no se ve ninguna de las dos.")]
+        [SerializeField, Min(0f)] float layerChangeRise = 90f;
+
         [Header("A bordo")]
         [Tooltip("Metros. Distancia máxima al asiento y a la escotilla para usarlos.")]
         [SerializeField, Min(0f)] float interactRange = 2f;
@@ -145,6 +157,36 @@ namespace Submarine.Piloting
         public float LatencyMargin => latencyMargin;
         public float PeriscopeRange => periscopeRange;
         public int MaxEnergy => maxEnergy;
+
+        /// <summary>La capa de esta profundidad, desde 0. En un túnel se cambia cerca de la boca de abajo.</summary>
+        public int LayerAt(float depth)
+        {
+            var layer = 0;
+            while (layer < layers.Length - 1 && depth >= StartOf(layer + 1))
+            {
+                layer++;
+            }
+
+            return layer;
+        }
+
+        /// <summary>La capa en cuyo origen hay que estar. Cerca del límite, a menos de ese margen, sigue la actual.</summary>
+        public int OriginLayerAt(float depth, int current, float margin) => Mathf.Clamp(current, LayerAt(depth - margin), LayerAt(depth + margin));
+
+        /// <summary>Altura del mar que deja el centro de la capa en el origen de Unity. En la primera, 0: ahí está el muelle.</summary>
+        /// <param name="margin">El de <see cref="OriginLayerAt"/>.</param>
+        public float OriginHeightOf(int layer, float margin)
+        {
+            if (layer == 0)
+            {
+                return 0f;
+            }
+
+            var end = layer == layers.Length - 1 ? layers[layer].y : StartOf(layer + 1) + margin;
+            return Mathf.Ceil((StartOf(layer) - margin + end) / 2f);
+        }
+
+        float StartOf(int layer) => layers[layer].x - layerChangeRise;
 
         /// <summary>En el orden de <see cref="EnergySystem"/>.</summary>
         public IReadOnlyList<EnergySystemData> EnergySystems => energySystems;

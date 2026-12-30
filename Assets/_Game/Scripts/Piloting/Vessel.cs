@@ -13,7 +13,8 @@ namespace Submarine.Piloting
     [DefaultExecutionOrder(-10)]
     public sealed class Vessel : NetworkBehaviour
     {
-        static readonly Vector3 CabinOrigin = new Vector3(0f, 1000f, 0f);
+        /// <summary>Donde está la copia de la cabina. Apartada en X: con el origen del fondo, a esa altura de Unity hay mar.</summary>
+        public static readonly Vector3 CabinOrigin = new Vector3(-1000f, 1000f, 0f);
         const float CabinMinHeight = 500f;
 
         // Sin mandos durante este tiempo, el piloto se da por perdido y el submarino deja de bajar.
@@ -60,7 +61,7 @@ namespace Submarine.Piloting
         ulong controlsSender;
         float controlsTime, controlsUnlockTime, nextStateTime;
 
-        // Posición y rumbo simulados. El Transform va interpolado, un poco por detrás.
+        // Posición, en el Foso, y rumbo simulados. El Transform va interpolado, un poco por detrás.
         Vector3 position, startPosition;
         float heading, startHeading;
 
@@ -84,7 +85,7 @@ namespace Submarine.Piloting
         /// <summary>Metros. En el anfitrión, la del último paso de física; en los demás, la compartida.</summary>
         public float Depth => IsServer ? -position.y : state.Value.Depth;
 
-        /// <summary>Solo en el anfitrión. La del último paso de física, sin interpolar.</summary>
+        /// <summary>Solo en el anfitrión, y en el Foso. La del último paso de física, sin interpolar.</summary>
         public Vector3 HostPosition => position;
 
         /// <summary>Solo en el anfitrión. El rumbo del último paso de física.</summary>
@@ -122,8 +123,8 @@ namespace Submarine.Piloting
 
         SpeedLevel CurrentSpeedLevel => settings.SpeedLevels[speedLevel.Value - 1];
 
-        /// <summary>La copia está tan lejos que la altura basta para saber quién va a bordo.</summary>
-        public static bool IsInCabin(Vector3 worldPosition) => worldPosition.y > CabinMinHeight;
+        /// <summary>La copia está tan alta que la altura en el Foso basta para saber quién va a bordo.</summary>
+        public static bool IsInCabin(Vector3 fosoPosition) => fosoPosition.y > CabinMinHeight;
 
         /// <summary>De la copia de la cabina al casco, donde se dibuja.</summary>
         public Vector3 ToHull(Vector3 cabinPosition)
@@ -137,7 +138,7 @@ namespace Submarine.Piloting
             return CabinOrigin + ToLocal(hullPosition);
         }
 
-        /// <summary>Del mundo al espacio del casco: X a estribor, Y arriba y Z a proa.</summary>
+        /// <summary>De Unity al espacio del casco: X a estribor, Y arriba y Z a proa.</summary>
         public Vector3 ToLocal(Vector3 worldPosition)
         {
             return Quaternion.Inverse(transform.rotation) * (worldPosition - transform.position);
@@ -153,7 +154,7 @@ namespace Submarine.Piloting
         // Empuje. Lo calcula el equipo de cada nadador, con el casco que ve.
 
         /// <summary>Lo que hay que mover a un nadador para que no toque el casco. Cero si no lo toca.</summary>
-        /// <param name="ceiling">Altura del mundo que su centro no puede pasar.</param>
+        /// <param name="ceiling">Altura de Unity que su centro no puede pasar.</param>
         public Vector3 PushOutOfHull(Vector3 center, Vector3 halfSize, float ceiling)
         {
             var limits = settings.HullSize / 2f + halfSize;
@@ -193,7 +194,7 @@ namespace Submarine.Piloting
 
         void Awake()
         {
-            position = startPosition = transform.position;
+            position = startPosition = transform.localPosition;
             heading = startHeading = transform.eulerAngles.y;
             CreateCabin();
         }
@@ -388,7 +389,7 @@ namespace Submarine.Piloting
             impactSpeed = 0f;
             MoveForward();
             MoveVertically();
-            body.MovePosition(position);
+            body.MovePosition(WorldOrigin.ToUnity(position));
             body.MoveRotation(Quaternion.Euler(0f, heading, 0f));
             ShareState();
             if (impactSpeed > 0f)
@@ -446,7 +447,7 @@ namespace Submarine.Piloting
 
             var direction = axis * Mathf.Sign(amount);
             var distance = Mathf.Abs(amount);
-            var isBlocked = Physics.BoxCast(position, settings.HullSize / 2f, direction, out var hit,
+            var isBlocked = Physics.BoxCast(WorldOrigin.ToUnity(position), settings.HullSize / 2f, direction, out var hit,
                 Quaternion.Euler(0f, heading, 0f), distance + ContactMargin, obstacles, QueryTriggerInteraction.Ignore);
             if (isBlocked)
             {
@@ -473,7 +474,7 @@ namespace Submarine.Piloting
         // Encogido, el casco vuelve a ver lo que ya toca por delante. Si no ve nada, es un roce de lado: no golpea.
         void MeasureOverlap(Vector3 direction, float distance)
         {
-            if (TryFindOverlap(Physics.defaultPhysicsScene, position, settings.HullSize, heading, direction, distance, obstacles, out var normal))
+            if (TryFindOverlap(Physics.defaultPhysicsScene, WorldOrigin.ToUnity(position), settings.HullSize, heading, direction, distance, obstacles, out var normal))
             {
                 MeasureImpact(normal);
             }
@@ -508,7 +509,7 @@ namespace Submarine.Piloting
 
         bool TouchesObstacle(Vector3 hullPosition, float hullHeading)
         {
-            return Physics.CheckBox(hullPosition, settings.HullSize / 2f, Quaternion.Euler(0f, hullHeading, 0f), obstacles,
+            return Physics.CheckBox(WorldOrigin.ToUnity(hullPosition), settings.HullSize / 2f, Quaternion.Euler(0f, hullHeading, 0f), obstacles,
                 QueryTriggerInteraction.Ignore);
         }
 
@@ -535,7 +536,7 @@ namespace Submarine.Piloting
             WriteState();
 
             var rotation = Quaternion.Euler(0f, heading, 0f);
-            body.position = position;
+            body.position = WorldOrigin.ToUnity(position);
             body.rotation = rotation;
             networkTransform.Teleport(position, rotation, transform.localScale);
         }
@@ -546,7 +547,7 @@ namespace Submarine.Piloting
         /// <param name="margin">Metros que se perdonan de distancia.</param>
         public bool CanReturnToDock(float margin = 0f)
         {
-            var offset = (IsServer ? position : transform.position) - startPosition;
+            var offset = (IsServer ? position : transform.localPosition) - startPosition;
             var headingOffset = Mathf.DeltaAngle(startHeading, IsServer ? heading : transform.eulerAngles.y);
             return IsNearDock(offset, Depth, margin, settings)
                 && !IsDocked(offset, headingOffset, IsServer ? motion : State.Motion);

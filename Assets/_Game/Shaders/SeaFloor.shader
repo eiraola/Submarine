@@ -44,6 +44,9 @@ Shader "Submarine/SeaFloor"
         float4x4 _HullWorldToLocal;
         float4 _HullHalfSize;
 
+        // La pone WorldOrigin: lo que está subido el mar en este equipo. Sin restarla, la roca cambiaría de dibujo al moverlo.
+        float _SeaHeight;
+
         void ClipHull(float3 positionWS)
         {
             float3 fromHull = abs(mul(_HullWorldToLocal, float4(positionWS, 1)).xyz);
@@ -127,6 +130,7 @@ Shader "Submarine/SeaFloor"
             {
                 half3 weights = pow(abs(normalWS), 4);
                 weights /= weights.x + weights.y + weights.z;
+                positionWS.y -= _SeaHeight;
                 float2 uvX = positionWS.zy / _RockSize;
                 float2 uvY = positionWS.xz / _RockSize;
                 float2 uvZ = positionWS.xy / _RockSize;

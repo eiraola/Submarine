@@ -56,7 +56,7 @@ namespace Submarine.Piloting.Tests
             var place = Bodies.ClampToRoom(new Vector3(-1.6f, 998.6f, z), settings);
 
             Assert.AreEqual(expected, place.z, 0.001f);
-            Assert.AreEqual(-0.1f, place.x);
+            Assert.AreEqual(Vessel.CabinOrigin.x - 0.1f, place.x);
             Assert.AreEqual(998.6f, place.y);
             Assert.AreEqual(settings.RoomAt(z), settings.RoomAt(place.z));
         }

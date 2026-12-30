@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Submarine.Player
 {
-    /// <summary>Dónde está el agua respecto a un jugador. Las alturas son del mundo y los pies, la raíz del avatar.</summary>
+    /// <summary>Dónde está el agua respecto a un jugador. Las alturas son del Foso y los pies, la raíz del avatar.</summary>
     public static class Water
     {
         /// <summary>El plano que se ve.</summary>

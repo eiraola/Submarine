@@ -5,6 +5,7 @@ using Submarine.Piloting;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Submarine.World.Tests
 {
@@ -30,7 +31,7 @@ namespace Submarine.World.Tests
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
-                var wreck = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Wreck").GetComponent<Place>();
+                var wreck = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Sea").transform.Find("Wreck").GetComponent<Place>();
                 Assert.AreEqual(InitialCogs, wreck.GetPoints(LootSettings.Cog).Count);
                 for (var seed = 1; seed <= 20; seed++)
                 {
@@ -109,9 +110,9 @@ namespace Submarine.World.Tests
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
-                var roots = scene.GetRootGameObjects();
-                var wreck = System.Array.Find(roots, root => root.name == "Wreck").GetComponent<Place>();
-                var raft = System.Array.Find(roots, root => root.name == "WreckFloat").GetComponent<MeshCollider>();
+                var sea = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Sea").transform;
+                var wreck = sea.Find("Wreck").GetComponent<Place>();
+                var raft = sea.Find("WreckFloat").GetComponent<MeshCollider>();
                 Physics.SyncTransforms();
                 var onRaft = 0;
                 for (var item = 0; item < wreck.ItemCount; item++)
@@ -153,6 +154,40 @@ namespace Submarine.World.Tests
             var scrap = targets[targets.Length - 1];
             Assert.AreEqual(RadarSize.Small, RadarRules.SizeOf(scrap.Width));
             Assert.Less(scrap.Position.y, settings.Layers[1].Top);
+        }
+
+        // Cada lugar tiene todas sus variantes creadas, y apagar y encender su capa no puede sacar las que no tocan.
+        [Test]
+        public void OnlyTheChosenVariantOfEachPlaceShowsAfterItsLayerGoesOffAndOn()
+        {
+            var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
+            try
+            {
+                WorldMap map = null;
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    map = map != null ? map : root.GetComponentInChildren<WorldMap>(true);
+                }
+
+                foreach (var seed in new[] { 1, 4 })
+                {
+                    // Desde el segundo mapa, los interiores vacían el anterior con Destroy, que en el editor protesta.
+                    LogAssert.ignoreFailingMessages = seed != 1;
+                    map.Generate(seed);
+                    for (var layer = 0; layer < map.Plan.Layers.Length; layer++)
+                    {
+                        map.Terrain.SetLayerActive(layer, false);
+                        map.Terrain.SetLayerActive(layer, true);
+                        var shown = map.Terrain.GetLayerRoot(layer).GetComponentsInChildren<Place>();
+                        Assert.AreEqual(map.Plan.Layers[layer].Places.Count, shown.Length, $"Semilla {seed}, capa {layer + 1}");
+                    }
+                }
+            }
+            finally
+            {
+                LogAssert.ignoreFailingMessages = false;
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
         }
 
         List<Place> ListPrefabs()

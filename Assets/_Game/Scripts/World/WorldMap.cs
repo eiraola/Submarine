@@ -265,10 +265,14 @@ namespace Submarine.World
 
         static Place[] CreateVariants(IReadOnlyList<Place> prefabs, WorldSite site, Transform parent)
         {
+            // La capa enciende y apaga a sus hijos: las variantes van dentro de uno por lugar, para que no las toque.
+            var holder = new GameObject("Place").transform;
+            holder.SetParent(parent, false);
+
             var created = new Place[prefabs.Count];
             for (var i = 0; i < created.Length; i++)
             {
-                created[i] = Place.Create(prefabs[i], site, parent);
+                created[i] = Place.Create(prefabs[i], site, holder);
             }
 
             return created;

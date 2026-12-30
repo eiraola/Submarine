@@ -4,7 +4,6 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.SceneManagement;
 
 namespace Submarine.World.Editor
 {
@@ -64,17 +63,18 @@ namespace Submarine.World.Editor
             }
 
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var roots = new List<GameObject>(scene.GetRootGameObjects());
-            var wreck = roots.Find(root => root.name == ShipName);
+            var sea = new List<GameObject>(scene.GetRootGameObjects()).Find(root => root.name == "Sea").transform;
+            var wreck = sea.Find(ShipName).gameObject;
             var site = AssetDatabase.LoadAssetAtPath<WorldSettings>(SettingsPath).FloatPosition;
             var center = new Vector3(site.x, wreck.transform.position.y, site.y);
             FindFlatParts(wreck, center);
 
-            var view = roots.Find(root => root.name == FloatName);
+            var old = sea.Find(FloatName);
+            var view = old == null ? null : old.gameObject;
             if (view == null)
             {
                 view = new GameObject(FloatName, typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-                SceneManager.MoveGameObjectToScene(view, scene);
+                view.transform.SetParent(sea, false);
             }
 
             view.layer = LayerMask.NameToLayer(SolidLayer);

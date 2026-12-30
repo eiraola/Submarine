@@ -85,7 +85,8 @@ namespace Submarine.Player
             viewer = camera;
             ShareHullBox(isAboard);
 
-            var eyesDepth = Water.Height - viewer.transform.position.y;
+            var eyes = WorldOrigin.ToFoso(viewer.transform.position);
+            var eyesDepth = Water.Height - eyes.y;
             SetUnder(isAboard ? vessel.Depth > 0f : eyesDepth > 0f);
             if (!isUnder)
             {
@@ -94,7 +95,7 @@ namespace Submarine.Player
             }
 
             // En cada fotograma: por la puerta de una base se cruza sin salir del agua.
-            var isInside = WorldInteriors.IsInside(viewer.transform.position);
+            var isInside = WorldInteriors.IsInside(eyes);
             sun.intensity = isInside ? 0f : sunIntensity * sunShare;
             if (isInside)
             {
@@ -102,7 +103,7 @@ namespace Submarine.Player
                 return;
             }
 
-            var share = SecondLayerShare(-viewer.transform.position.y, vessel.Settings.SecondLayerDepth, layerBlend);
+            var share = SecondLayerShare(-eyes.y, vessel.Settings.SecondLayerDepth, layerBlend);
             var ambient = Color.Lerp(firstAmbient, secondAmbient, share);
             ShowWater(Color.Lerp(firstColor, secondColor, share), Mathf.Lerp(firstVisibility, secondVisibility, share),
                 isAboard ? fogStartAboard : 0f, ambient, Color.Lerp(ambient, abyssAmbient, 0.35f), abyssAmbient,

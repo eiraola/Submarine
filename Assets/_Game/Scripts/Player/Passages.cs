@@ -219,18 +219,22 @@ namespace Submarine.Player
             return cabinPoints[(int)(clientId % (ulong)cabinPoints.Length)];
         }
 
-        /// <summary>Donde se aparece en el muelle. Siempre hay uno, igual que en la cabina.</summary>
-        public Transform FindDockPoint(ulong clientId)
+        /// <summary>Donde se aparece en el muelle, en el Foso. Siempre hay uno, igual que en la cabina.</summary>
+        public Pose FindDockPoint(ulong clientId)
         {
             foreach (Transform point in dockSpawnPoints)
             {
-                if (!crew.IsTaken(point.position, PlayerClearance))
+                var pose = PoseOf(point);
+                if (!crew.IsTaken(pose.position, PlayerClearance))
                 {
-                    return point;
+                    return pose;
                 }
             }
 
-            return dockSpawnPoints.GetChild((int)(clientId % (ulong)dockSpawnPoints.childCount));
+            return PoseOf(dockSpawnPoints.GetChild((int)(clientId % (ulong)dockSpawnPoints.childCount)));
+
+            // Se puede elegir desde lo hondo, con el mar aún movido.
+            static Pose PoseOf(Transform point) => new Pose(WorldOrigin.ToFoso(point.position), point.rotation);
         }
 
         public bool TryFindDockSpot(out Vector3 spot)

@@ -176,7 +176,7 @@ namespace Submarine.Player
         {
             var room = settings.RoomAt(position.z);
             var range = settings.RangeOf(room);
-            position.x = AisleSide;
+            position.x = Vessel.CabinOrigin.x + AisleSide;
             position.z = room == Room.Cabin
                 ? CabinPlace
                 : Mathf.Clamp(position.z, range.x + WallClearance, range.y - WallClearance);

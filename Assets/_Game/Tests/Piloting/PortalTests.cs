@@ -3,7 +3,6 @@ using Submarine.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace Submarine.Piloting.Tests
 {
@@ -147,7 +146,8 @@ namespace Submarine.Piloting.Tests
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
-                var sites = FindSites(scene);
+                var sites = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Sea").transform.Find("Portals");
+                Assert.IsNotNull(sites, "Falta Portals en la escena");
                 Assert.AreEqual(GeneratedSiteCount, sites.childCount);
                 foreach (Transform site in sites)
                 {
@@ -160,20 +160,6 @@ namespace Submarine.Piloting.Tests
             {
                 EditorSceneManager.ClosePreviewScene(scene);
             }
-        }
-
-        static Transform FindSites(Scene scene)
-        {
-            foreach (var root in scene.GetRootGameObjects())
-            {
-                if (root.name == "Portals")
-                {
-                    return root.transform;
-                }
-            }
-
-            Assert.Fail("Falta Portals en la escena");
-            return null;
         }
 
         static int CountSites(int mask)

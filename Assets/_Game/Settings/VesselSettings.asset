@@ -42,6 +42,12 @@ MonoBehaviour:
   dockAssistDepth: 2
   dockControlsLock: 1
   secondLayerDepth: 520
+  layers:
+  - {x: 0, y: 500}
+  - {x: 680, y: 1680}
+  - {x: 1860, y: 3860}
+  - {x: 4040, y: 6040}
+  layerChangeRise: 90
   interactRange: 2
   latencyMargin: 0.5
   depthLevels:

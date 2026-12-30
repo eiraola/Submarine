@@ -23,7 +23,7 @@ namespace Submarine.Piloting.Tests
         public void DrawsTheCabinInsideTheTurnedHull()
         {
             // Con el casco girado 90°, el frente de la cabina mira a +X.
-            var drawn = vessel.ToHull(new Vector3(0f, 999f, 4f));
+            var drawn = vessel.ToHull(Vessel.CabinOrigin + new Vector3(0f, -1f, 4f));
             Assert.Less(Vector3.Distance(new Vector3(24f, -31f, 9f), drawn), Tolerance);
         }
 
@@ -31,7 +31,7 @@ namespace Submarine.Piloting.Tests
         public void ConvertsFromTheCabinToTheHullAndBack()
         {
             vessel.transform.rotation = Quaternion.Euler(0f, 37f, 0f);
-            var inCabin = new Vector3(1.5f, 999.15f, -3f);
+            var inCabin = Vessel.CabinOrigin + new Vector3(1.5f, -0.85f, -3f);
             Assert.Less(Vector3.Distance(inCabin, vessel.ToCabin(vessel.ToHull(inCabin))), Tolerance);
         }
 
