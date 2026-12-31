@@ -151,8 +151,16 @@ namespace Submarine.Player
 
             var body = entries[index];
             var feet = carrier.HostPosition;
+            var isAboard = carrier.IsAboard;
+            if (!isAboard && crew.Dive.IsCrossing)
+            {
+                // Se desconecta mientras se funde la imagen: iba a pasar a bordo con él. Fuera, se perdería.
+                feet = crew.Passages.FindCabinPoint(carrier.OwnerClientId);
+                isAboard = true;
+            }
+
             body.CarrierId = Seat.Nobody;
-            if (carrier.IsAboard)
+            if (isAboard)
             {
                 body.Position = ClampToRoom(feet + Vector3.down * FloorOffset, vessel.Settings);
                 body.Rotation = Quaternion.identity;
@@ -219,6 +227,27 @@ namespace Submarine.Player
             playerIds.Clear();
         }
 
+        /// <summary>
+        /// Al cruzar a otra fosa, a los que quedan fuera se les acaba el plazo. Los de a bordo, y los que lleva alguien, siguen con el suyo.
+        /// </summary>
+        public void LoseOutside()
+        {
+            for (var i = entries.Count - 1; i >= 0; i--)
+            {
+                if (entries[i].IsOutside)
+                {
+                    Lose(i);
+                }
+            }
+        }
+
+        void Lose(int index)
+        {
+            var name = entries[index].Name;
+            RemoveAt(index);
+            crew.Notices.Announce(new CrewNotice { Kind = CrewNoticeKind.BodyLost, PlayerName = name });
+        }
+
         /// <summary>En cada paso de física con inmersión. Llegar a bordo va antes que el plazo: en empate, se salva.</summary>
         public void UpdateRescue()
         {
@@ -237,8 +266,7 @@ namespace Submarine.Player
                 }
                 else if (SecondsLeft(body) == 0f)
                 {
-                    RemoveAt(i);
-                    crew.Notices.Announce(new CrewNotice { Kind = CrewNoticeKind.BodyLost, PlayerName = body.Name });
+                    Lose(i);
                 }
             }
         }

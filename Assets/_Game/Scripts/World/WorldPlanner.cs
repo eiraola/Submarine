@@ -46,11 +46,6 @@ namespace Submarine.World
 
         bool TryBuild()
         {
-            if (!TryPlaceBreaches())
-            {
-                return false;
-            }
-
             for (var layer = 0; layer < plan.Layers.Length; layer++)
             {
                 if (!TryPlaceLayer(layer))
@@ -85,12 +80,20 @@ namespace Submarine.World
 
         bool TryPlaceLayer(int layer)
         {
+            if (!TryPlaceBreaches(layer))
+            {
+                return false;
+            }
+
             // El muelle, el flotador y las depresiones son de la primera capa. En las demás se sale del claro de una brecha.
             var isFirst = layer == 0;
+            var target = plan.Layers[layer];
             AddFixedFlats(layer);
 
             // Los sitios que cuentan al repartir: brechas y lugares.
-            var anchors = new List<WorldSite>(plan.Breaches);
+            var anchors = new List<WorldSite>(target.CeilingBreaches);
+            anchors.AddRange(target.FloorBreaches);
+            var breachCount = anchors.Count;
             if (isFirst)
             {
                 anchors.Add(initialFloat);
@@ -103,9 +106,8 @@ namespace Submarine.World
                 return false;
             }
 
-            var target = plan.Layers[layer];
-            var stops = new List<WorldSite>();
-            stops.AddRange(isFirst ? plan.Breaches : target.Flats.GetRange(0, plan.Breaches.Count));
+            // Los primeros llanos son los de las brechas.
+            var stops = target.Flats.GetRange(0, breachCount);
             for (var i = 0; i < target.Places.Count; i++)
             {
                 if (target.Settings.Places[i].HasPath)
@@ -198,31 +200,41 @@ namespace Submarine.World
 
         // Colocación
 
-        bool TryPlaceBreaches()
+        // Las del suelo. Las del techo ya las ha puesto la capa de encima.
+        bool TryPlaceBreaches(int layer)
         {
-            var random = RandomFor(Task.Breaches);
-            var anchors = new List<WorldSite> { initialFloat };
-            for (var i = 0; i < settings.BreachDiameters.Count; i++)
+            var target = plan.Layers[layer];
+            var random = RandomFor(Task.Breaches, layer);
+            var anchors = new List<WorldSite>(target.CeilingBreaches);
+            if (layer == 0)
             {
-                var reach = i == 0 ? settings.FirstBreachReach : int.MaxValue;
-                var spacings = new List<Spacing>
+                anchors.Add(initialFloat);
+            }
+
+            var diameters = target.Settings.BreachDiameters;
+            for (var i = 0; i < diameters.Count; i++)
+            {
+                var spacings = new List<Spacing>();
+                if (layer == 0)
                 {
-                    new Spacing(dock, settings.DockSeparation, reach),
-                    new Spacing(initialFloat, settings.EventSeparation)
-                };
-                AddSpacings(spacings, plan.Breaches, settings.BreachSeparation);
+                    spacings.Add(new Spacing(dock, settings.DockSeparation, i == 0 ? settings.FirstBreachReach : int.MaxValue));
+                    spacings.Add(new Spacing(initialFloat, settings.EventSeparation));
+                }
+
+                AddSpacings(spacings, target.CeilingBreaches, settings.BreachSeparation);
+                AddSpacings(spacings, target.FloorBreaches, settings.BreachSeparation);
                 if (!TryPlace(random, settings.BorderMargin, spacings, anchors, out var site))
                 {
                     return false;
                 }
 
-                site.Width = settings.BreachDiameters[i];
+                site.Width = diameters[i];
                 site.FlatRadius = site.Width / 2.0 + settings.BreachRing;
 
                 // Dos celdas de más: así ningún triángulo con baches asoma por el borde de roca.
                 site.BuiltRadius = site.Width / 2.0 + WorldMeshes.RimWidth + 2 * WorldHeights.CellSize;
-                site.Height = settings.Layers[0].Floor;
-                plan.Breaches.Add(site);
+                site.Height = target.Settings.Floor;
+                target.FloorBreaches.Add(site);
                 anchors.Add(site);
             }
 
@@ -232,6 +244,15 @@ namespace Submarine.World
         void AddFixedFlats(int layer)
         {
             var target = plan.Layers[layer];
+            foreach (var breach in target.CeilingBreaches)
+            {
+                target.Flats.Add(new WorldSite(breach.X, breach.Z)
+                {
+                    Width = breach.Width, FlatRadius = settings.BreachClearing, Height = target.Settings.Floor
+                });
+            }
+
+            target.Flats.AddRange(target.FloorBreaches);
             if (layer == 0)
             {
                 dock.FlatRadius = settings.DockClearing;
@@ -239,18 +260,8 @@ namespace Submarine.World
                 initialFloat.FlatRadius = settings.FloatRadius;
                 initialFloat.Height = target.Settings.Floor;
                 initialFloat.AllowsMountain = true;
-                target.Flats.AddRange(plan.Breaches);
                 target.Flats.Add(dock);
                 target.Flats.Add(initialFloat);
-                return;
-            }
-
-            foreach (var breach in plan.Breaches)
-            {
-                target.Flats.Add(new WorldSite(breach.X, breach.Z)
-                {
-                    Width = breach.Width, FlatRadius = settings.BreachClearing, Height = target.Settings.Floor
-                });
             }
         }
 
@@ -485,32 +496,41 @@ namespace Submarine.World
 
         // Radar y comprobación
 
+        // Cada brecha, un aro en las dos capas que une: en el suelo de una y en el techo de la otra. Primero, las del techo.
         void ListContacts()
         {
-            foreach (var breach in plan.Breaches)
+            for (var layer = 0; layer < plan.Layers.Length; layer++)
             {
-                AddContact(RadarShape.Ring, breach, settings.BreachHeight);
-            }
-
-            var wreck = settings.InitialWreck;
-            plan.Contacts.Add(new WorldContact(RadarShape.Dot, settings.InitialWreckWidth, wreck.x, wreck.y, wreck.z));
-            foreach (var hollow in plan.Hollows)
-            {
-                AddContact(RadarShape.Dot, hollow, settings.HollowHeight);
-            }
-
-            foreach (var layer in plan.Layers)
-            {
-                foreach (var place in layer.Places)
+                foreach (var breach in plan.Layers[layer].CeilingBreaches)
                 {
-                    AddContact(RadarShape.Dot, place, place.Height);
+                    AddContact(layer, RadarShape.Ring, breach, settings.Layers[layer].Top);
+                }
+
+                foreach (var breach in plan.Layers[layer].FloorBreaches)
+                {
+                    AddContact(layer, RadarShape.Ring, breach, settings.Layers[layer].Floor);
+                }
+
+                if (layer == 0)
+                {
+                    var wreck = settings.InitialWreck;
+                    plan.Contacts.Add(new WorldContact(layer, RadarShape.Dot, settings.InitialWreckWidth, wreck.x, wreck.y, wreck.z));
+                    foreach (var hollow in plan.Hollows)
+                    {
+                        AddContact(layer, RadarShape.Dot, hollow, settings.HollowHeight);
+                    }
+                }
+
+                foreach (var place in plan.Layers[layer].Places)
+                {
+                    AddContact(layer, RadarShape.Dot, place, place.Height);
                 }
             }
         }
 
-        void AddContact(RadarShape shape, WorldSite site, double height)
+        void AddContact(int layer, RadarShape shape, WorldSite site, double height)
         {
-            plan.Contacts.Add(new WorldContact(shape, site.Width, site.X, height, site.Z));
+            plan.Contacts.Add(new WorldContact(layer, shape, site.Width, site.X, height, site.Z));
         }
 
         int ComputeCheck()

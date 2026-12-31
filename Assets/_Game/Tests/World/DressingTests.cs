@@ -26,7 +26,7 @@ namespace Submarine.World.Tests
         const float SignMargin = 11f;
 
         // En las laderas de las montañas casi no se apoya nada.
-        static readonly float[] ExpectedPerNode = { 46f, 90f };
+        static readonly float[] ExpectedPerNode = { 46f, 90f, 90f, 90f };
 
         WorldSettings world;
         DressingSettings settings;
@@ -75,7 +75,7 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void TheSameSeedGivesTheSamePieces([Values(0, 1)] int layer)
+        public void TheSameSeedGivesTheSamePieces([Values(0, 1, 2, 3)] int layer)
         {
             var first = Create(WorldPlanner.Create(1, world), layer);
             var second = Create(WorldPlanner.Create(1, world), layer);
@@ -86,7 +86,7 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void ThePiecesLeaveTheirZonesFreeAndHaveTheirDensity([Values(0, 1)] int layer)
+        public void ThePiecesLeaveTheirZonesFreeAndHaveTheirDensity([Values(0, 1, 2, 3)] int layer)
         {
             const int seedCount = 50;
             var total = 0;
@@ -109,7 +109,7 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void EveryBranchSaysWhereItGoes([Values(0, 1)] int layer)
+        public void EveryBranchSaysWhereItGoes([Values(0, 1, 2, 3)] int layer)
         {
             for (var seed = 1; seed <= 20; seed++)
             {
@@ -131,22 +131,19 @@ namespace Submarine.World.Tests
 
         // El recorrido de WorldTerrainTests, con los sólidos y los lugares puestos.
         [Test]
-        public void TheHullFollowsEveryPathBetweenTheSolids([Values(1, 2, 3)] int seed)
+        public void TheHullFollowsEveryPathBetweenTheSolids([Values(1, 2, 3)] int seed, [Values(0, 1, 2, 3)] int layer)
         {
             var scene = EditorSceneManager.NewPreviewScene();
-            var terrain = MapPreview.CreateTerrain(seed, scene);
+            var terrain = MapPreview.CreateTerrain(seed, scene, layer);
             try
             {
-                MapPreview.AddDressing(terrain, seed);
-                MapPreview.AddPlaces(terrain, seed);
+                MapPreview.AddDressing(terrain, seed, layer);
+                MapPreview.AddPlaces(terrain, seed, layer);
                 Physics.SyncTransforms();
                 var plan = WorldPlanner.Create(seed, world);
-                for (var layer = 0; layer < plan.Layers.Length; layer++)
+                foreach (var path in plan.Layers[layer].Paths)
                 {
-                    foreach (var path in plan.Layers[layer].Paths)
-                    {
-                        AssertHullFollows(scene.GetPhysicsScene(), terrain, plan, layer, path);
-                    }
+                    AssertHullFollows(scene.GetPhysicsScene(), terrain, plan, layer, path);
                 }
             }
             finally
@@ -166,7 +163,7 @@ namespace Submarine.World.Tests
                 var path = WorldPlanner.Create(1, world).Layers[0].Paths[0];
                 var point = path.Points[path.Points.Length / 2];
                 var near = new Vector3((float)point.X, (float)point.Height + 5f, (float)point.Z);
-                var other = new Vector3(-150f, -690f, 150f);
+                var other = new Vector3(-150f, -480f, 150f);
                 RefreshUntilSettled(dressing, near);
                 Assert.Greater(CountDrawn(terrain, near), 50);
                 RefreshUntilSettled(dressing, other);
@@ -366,7 +363,9 @@ namespace Submarine.World.Tests
             var count = 0;
             foreach (var view in terrain.GetComponentsInChildren<DressingView>())
             {
-                if (view.transform.parent == terrain.transform && view.GetComponent<MeshRenderer>().enabled)
+                // Las altas se ven siempre.
+                var height = view.GetComponent<MeshFilter>().sharedMesh.bounds.size.y * view.transform.lossyScale.y;
+                if (view.GetComponent<MeshRenderer>().enabled && height <= settings.AlwaysShownHeight)
                 {
                     Assert.LessOrEqual(Vector3.Distance(view.transform.position, eye), settings.HideDistance);
                     count++;

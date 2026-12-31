@@ -215,7 +215,7 @@ namespace Submarine.UI
             contacts[id].style.opacity = RadarRules.Opacity(now - contact.DetectedAt, radar.Settings);
             contacts[id].EnableInClassList(LabelLeftClass, position.x > LabelLeftFrom);
 
-            var height = RadarRules.HeightValue(vessel.Depth, -contact.Position.y, radar.Settings);
+            var height = RadarRules.HeightValue(vessel.Depth, SeaLevel.DepthOf(contact.Position), radar.Settings);
             if (height != shownHeights[id])
             {
                 shownHeights[id] = height;
@@ -241,16 +241,14 @@ namespace Submarine.UI
         // Se mira cada vez: si vuelve a entrar antes de caducar, reaparece.
         bool IsShown(RadarContact contact, double now)
         {
-            var depth = -contact.Position.y;
             return RadarRules.Opacity(now - contact.DetectedAt, radar.Settings) > 0f
-                && RadarRules.IsInRange(vessel.OffsetTo(contact.Position), vessel.Depth, depth, radar.Settings)
-                && RadarRules.IsSameLayer(contact.Shape, vessel.Depth, depth, vessel.Settings.SecondLayerDepth);
+                && RadarRules.IsInRange(vessel.OffsetTo(contact.Position), vessel.Depth, SeaLevel.DepthOf(contact.Position), radar.Settings);
         }
 
         void ShowBeacon()
         {
             var isInRange = beacon.IsDropped
-                && RadarRules.IsBeaconInRange(vessel.Depth, -beacon.Position.y, radar.Settings);
+                && RadarRules.IsBeaconInRange(vessel.Depth, SeaLevel.DepthOf(beacon.Position), radar.Settings);
             var offset = vessel.OffsetTo(beacon.Position);
             var isHere = offset.magnitude < radar.Settings.CenterRadius;
             SetVisible(beaconHere, isInRange && isHere);

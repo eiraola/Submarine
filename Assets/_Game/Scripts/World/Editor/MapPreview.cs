@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace Submarine.World.Editor
 {
-    /// <summary>Genera el mapa de una semilla en una escena vacía, sin guardarla, para mirarlo sin jugar.</summary>
+    /// <summary>Genera una fosa del mapa de una semilla en una escena vacía, sin guardarla, para mirarla sin jugar.</summary>
     public sealed class MapPreview : EditorWindow
     {
         const string SettingsPath = "Assets/_Game/Settings/WorldSettings.asset";
@@ -15,14 +15,17 @@ namespace Submarine.World.Editor
         const string DressingMaterialPath = "Assets/_Game/Materials/Scenery.mat";
 
         // Parecidos a los de WaterView.
-        const float FirstVisibility = 60f;
-        const float SecondVisibility = 40f;
+        static readonly float[] Visibilities = { 60f, 40f, 35f, 30f };
+        static readonly Color[] Colors =
+        {
+            new Color(0.025f, 0.145f, 0.14f), new Color32(0x0A, 0x4A, 0x40, 0xFF), new Color(0.06f, 0.03f, 0.12f), new Color(0.01f, 0.01f, 0.015f)
+        };
         const float UnderwaterSun = 0.15f;
         static readonly Color AbyssAmbient = new Color(0.3f, 0.14f, 0.4f);
 
         [SerializeField] int seed = 1;
+        [SerializeField] int layer;
         [SerializeField] bool isUnderwater;
-        [SerializeField] bool isSecondLayer;
         Dressing dressing;
 
         [MenuItem("Submarine/Mapa/Ver semilla")]
@@ -31,18 +34,18 @@ namespace Submarine.World.Editor
         void OnGUI()
         {
             seed = EditorGUILayout.IntField("Semilla", seed);
+            layer = EditorGUILayout.IntSlider("Fosa", layer + 1, 1, LoadSettings().Layers.Count) - 1;
             if (GUILayout.Button("Generar") && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
             {
-                dressing = Create(seed).GetComponent<Dressing>();
-                SetWater(isUnderwater, isSecondLayer);
+                dressing = Create(seed, layer).GetComponent<Dressing>();
+                SetWater(isUnderwater, layer);
             }
 
             EditorGUI.BeginChangeCheck();
             isUnderwater = EditorGUILayout.Toggle("Niebla y luz del juego", isUnderwater);
-            isSecondLayer = EditorGUILayout.Toggle("De la segunda capa", isSecondLayer);
             if (EditorGUI.EndChangeCheck())
             {
-                SetWater(isUnderwater, isSecondLayer);
+                SetWater(isUnderwater, layer);
             }
         }
 
@@ -56,21 +59,21 @@ namespace Submarine.World.Editor
         }
 
         /// <summary>Terreno, vestido y lugares. Sustituye la escena abierta.</summary>
-        public static WorldTerrain Create(int seed)
+        public static WorldTerrain Create(int seed, int layer = 0)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
 
-            var terrain = CreateTerrain(seed, default);
-            AddDressing(terrain, seed);
-            AddPlaces(terrain, seed);
+            var terrain = CreateTerrain(seed, default, layer);
+            AddDressing(terrain, seed, layer);
+            AddPlaces(terrain, seed, layer);
             return terrain;
         }
 
         /// <param name="scene">Donde se crea. Por defecto, la abierta.</param>
-        public static WorldTerrain CreateTerrain(int seed, Scene scene)
+        public static WorldTerrain CreateTerrain(int seed, Scene scene, int layer = 0)
         {
             var terrain = new GameObject("Terrain").AddComponent<WorldTerrain>();
             if (scene.IsValid())
@@ -84,11 +87,12 @@ namespace Submarine.World.Editor
             serialized.FindProperty("material").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             terrain.Generate(WorldPlanner.Create(seed, settings));
+            terrain.Load(layer);
             return terrain;
         }
 
         /// <summary>El vestido, en el mismo objeto que el terreno.</summary>
-        public static Dressing AddDressing(WorldTerrain terrain, int seed)
+        public static Dressing AddDressing(WorldTerrain terrain, int seed, int layer = 0)
         {
             var dressing = terrain.gameObject.AddComponent<Dressing>();
             var settings = LoadSettings();
@@ -97,20 +101,17 @@ namespace Submarine.World.Editor
             serialized.FindProperty("settings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<DressingSettings>(DressingPath);
             serialized.FindProperty("material").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(DressingMaterialPath);
             serialized.ApplyModifiedPropertiesWithoutUndo();
-            dressing.Generate(WorldPlanner.Create(seed, settings), terrain);
+            dressing.Generate(WorldPlanner.Create(seed, settings), terrain.Heights);
+            dressing.Load(layer);
             return dressing;
         }
 
-        public static void AddPlaces(WorldTerrain terrain, int seed)
+        public static void AddPlaces(WorldTerrain terrain, int seed, int layer = 0)
         {
-            var plan = WorldPlanner.Create(seed, LoadSettings());
-            for (var layer = 0; layer < plan.Layers.Length; layer++)
+            var target = WorldPlanner.Create(seed, LoadSettings()).Layers[layer];
+            for (var i = 0; i < target.Places.Count; i++)
             {
-                var target = plan.Layers[layer];
-                for (var i = 0; i < target.Places.Count; i++)
-                {
-                    Place.Create(target.PrefabOf(i), target.Places[i], terrain.GetLayerRoot(layer));
-                }
+                Place.Create(target.PrefabOf(i), target.Places[i], terrain.transform);
             }
         }
 
@@ -133,15 +134,15 @@ namespace Submarine.World.Editor
         static WorldSettings LoadSettings() => AssetDatabase.LoadAssetAtPath<WorldSettings>(SettingsPath);
 
         /// <summary>Con la niebla y la luz del juego, o sin niebla y de día.</summary>
-        public static void SetWater(bool isUnderwater, bool isSecondLayer)
+        public static void SetWater(bool isUnderwater, int layer)
         {
             var ambient = !isUnderwater ? Color.gray
-                : isSecondLayer ? new Color(0.38f, 0.58f, 0.42f) : new Color(0.38f, 0.58f, 0.53f);
+                : layer > 0 ? new Color(0.38f, 0.58f, 0.42f) : new Color(0.38f, 0.58f, 0.53f);
             RenderSettings.fog = isUnderwater;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = isSecondLayer ? (Color)new Color32(0x0A, 0x4A, 0x40, 0xFF) : new Color(0.025f, 0.145f, 0.14f);
+            RenderSettings.fogColor = Colors[layer];
             RenderSettings.fogStartDistance = 0f;
-            RenderSettings.fogEndDistance = isSecondLayer ? SecondVisibility : FirstVisibility;
+            RenderSettings.fogEndDistance = Visibilities[layer];
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = ambient;
             RenderSettings.ambientEquatorColor = isUnderwater ? Color.Lerp(ambient, AbyssAmbient, 0.35f) : ambient;

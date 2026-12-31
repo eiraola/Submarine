@@ -8,6 +8,9 @@ namespace Submarine.UI
     /// <summary>Textos de la tienda, de los avisos comunes y de la partida guardada, según Docs/UI.md.</summary>
     public static class StoreText
     {
+        // A la que se llega con cada nivel de profundidad, desde el 2.
+        static readonly string[] DeeperLayers = { "segunda", "tercera", "cuarta" };
+
         public static string Money(int amount) => $"Dinero: {amount}";
 
         /// <param name="value">Lo que se cobra por todas.</param>
@@ -33,7 +36,7 @@ namespace Submarine.UI
                     var depths = settings.DepthLevels;
                     var depth = $"Profundidad: {depths[level - 1].MaxDepth:0}";
                     return level < depths.Count
-                        ? ($"{depth} → {depths[level].MaxDepth:0} m", "Necesaria para la segunda capa", string.Empty)
+                        ? ($"{depth} → {depths[level].MaxDepth:0} m", $"Necesaria para la {DeeperLayers[level - 1]} capa", string.Empty)
                         : ($"{depth} m", MaxLevel(level), "Máximo");
                 case Upgrade.Speed:
                     var speeds = settings.SpeedLevels;

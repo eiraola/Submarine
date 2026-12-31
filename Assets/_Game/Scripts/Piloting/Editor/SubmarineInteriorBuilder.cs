@@ -142,6 +142,11 @@ namespace Submarine.Piloting.Editor
 
             var mesh = LoadMesh(name);
             mesh.CombineMeshes(submeshes.ToArray(), mergeSubMeshes: false, useMatrices: false);
+
+            // Solo se dibuja: sin copia en la memoria del procesador.
+            var fields = new SerializedObject(mesh);
+            fields.FindProperty("m_IsReadable").boolValue = false;
+            fields.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(mesh);
             foreach (var submesh in submeshes)
             {

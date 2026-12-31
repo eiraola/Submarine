@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Submarine.Fauna;
+using Submarine.Piloting;
 using Submarine.World.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -27,6 +28,8 @@ namespace Submarine.World.Tests
         WorldTerrain terrain;
         FaunaSettings settings;
         FishPaths paths;
+        FaunaLayer fauna;
+        int shownLayer;
         float radius;
         int solids;
 
@@ -38,6 +41,26 @@ namespace Submarine.World.Tests
             radius = AssetDatabase.LoadAssetAtPath<FishBehavior>("Assets/_Game/Settings/TunaBehavior.asset").Radius;
             solids = LayerMask.GetMask("World");
             paths = new FishPaths(solids, solids);
+        }
+
+        // La mayoría mira la primera fosa.
+        [SetUp]
+        public void ShowFirst() => Show(0);
+
+        [TearDown]
+        public void RestoreSea() => SeaLevel.Height = 0f;
+
+        void Show(int layer)
+        {
+            var world = AssetDatabase.LoadAssetAtPath<WorldSettings>("Assets/_Game/Settings/WorldSettings.asset");
+            SeaLevel.Height = world.GetSurface(layer);
+            fauna = settings.Layers[layer];
+            if (shownLayer != layer)
+            {
+                terrain.Load(layer);
+                shownLayer = layer;
+            }
+
             Physics.SyncTransforms();
         }
 
@@ -59,8 +82,7 @@ namespace Submarine.World.Tests
             // Bajo una base: lo único sin baches.
             var site = WorldPlanner.Create(Seed, AssetDatabase.LoadAssetAtPath<WorldSettings>("Assets/_Game/Settings/WorldSettings.asset")).Layers[0].Places[0];
             var from = new Vector3(site.X, (float)site.Height + radius * Overlap, site.Z);
-            var layer = settings.LayerAt(-from.y);
-            var end = paths.FindLeg(from, Vector3.forward, LegDistance, radius, layer.MinDepth, layer.MaxDepth);
+            var end = paths.FindLeg(from, Vector3.forward, LegDistance, radius, fauna.MinDepth, fauna.MaxDepth);
             Assert.Less(Vector3.Distance(from + Vector3.up * LegDistance, end), Tolerance);
         }
 
@@ -71,20 +93,28 @@ namespace Submarine.World.Tests
         public void LeavesAMountain() => AssertLeaves(Grid(OverMountains, Vector3.down), hit => IsTilted(hit, 60f, 85f) && hit.point.y > -450f, LongRay);
 
         [Test]
-        public void LeavesACanyonWall() => AssertLeaves(Grid(-600f, Vector3.down), hit => IsTilted(hit, 50f, 70f));
-
-        [Test]
-        public void LeavesTheCeiling() => AssertLeaves(Grid(-600f, Vector3.up), hit => hit.point.y < -519f && hit.normal.y < -0.9f);
-
-        [Test]
-        public void LeavesTheBorder([Values(0f, 90f, 180f, 270f)] float heading)
+        public void LeavesACanyonWall()
         {
+            Show(1);
+            AssertLeaves(Grid(-400f, Vector3.down), hit => IsTilted(hit, 50f, 70f));
+        }
+
+        [Test]
+        public void LeavesTheCeiling()
+        {
+            Show(1);
+            AssertLeaves(Grid(400f, Vector3.up), hit => hit.point.y < 501f && hit.normal.y < -0.9f);
+        }
+
+        [Test]
+        public void LeavesTheBorder([Values(0f, 90f, 180f, 270f)] float heading, [Values(0, 1, 2, 3)] int layer)
+        {
+            Show(layer);
             var rotation = Quaternion.Euler(0f, heading, 0f);
             var rays = new List<Ray>();
             for (var along = -240f; along <= 240f; along += 30f)
             {
-                rays.Add(new Ray(rotation * new Vector3(along, -100f, 270f), rotation * Vector3.forward));
-                rays.Add(new Ray(rotation * new Vector3(along, -580f, 270f), rotation * Vector3.forward));
+                rays.Add(new Ray(rotation * new Vector3(along, layer == 0 ? -100f : 30f, 270f), rotation * Vector3.forward));
             }
 
             AssertLeaves(rays, _ => true);
@@ -106,8 +136,7 @@ namespace Submarine.World.Tests
             {
                 Physics.SyncTransforms();
                 var from = floor + Vector3.up * (radius * Overlap);
-                var layer = settings.LayerAt(-from.y);
-                var end = paths.FindLeg(from, Vector3.forward, LegDistance, radius, layer.MinDepth, layer.MaxDepth);
+                    var end = paths.FindLeg(from, Vector3.forward, LegDistance, radius, fauna.MinDepth, fauna.MaxDepth);
                 Assert.Less(Vector3.Distance(from, end), Tolerance, $"Acaba en {end}");
             }
             finally
@@ -159,8 +188,7 @@ namespace Submarine.World.Tests
 
                 count++;
                 var from = hit.point + hit.normal * (radius * Overlap);
-                var layer = settings.LayerAt(-from.y);
-                var end = paths.FindLeg(from, -hit.normal, LegDistance, radius, layer.MinDepth, layer.MaxDepth);
+                    var end = paths.FindLeg(from, -hit.normal, LegDistance, radius, fauna.MinDepth, fauna.MaxDepth);
                 var isFree = paths.IsFree(end, radius - Tolerance);
 
                 // En un rincón puede salir hacia el otro lado.

@@ -58,6 +58,9 @@ namespace Submarine.Fauna
         /// <summary>En la sesión. Fuera de ella no hay peces ni reloj.</summary>
         public bool IsRunning { get; private set; }
         public FaunaSettings Settings => settings;
+
+        /// <summary>Los peces de la fosa cargada.</summary>
+        public FaunaLayer Layer => settings.Layers[crew.Match.Map.Layer];
         public Crew Crew => crew;
         public int Count => IsRunning ? entries.Count : 0;
 
@@ -86,6 +89,7 @@ namespace Submarine.Fauna
                     new ObjectPool<FishBrain>(() => new FishBrain(species, world), actionOnDestroy: brain => brain.Dispose()));
                 population = new FaunaPopulation(settings, behaviors[Tuna], behaviors[Shark], world.Paths, crew);
                 nextPopulationTime = 0d;
+                crew.Match.Map.Changed += Clear;
             }
 
             // Quien entra tarde recibe la lista completa sin ningún aviso de cambio.
@@ -97,6 +101,7 @@ namespace Submarine.Fauna
         public override void OnNetworkDespawn()
         {
             entries.OnListChanged -= OnListChanged;
+            crew.Match.Map.Changed -= Clear;
             IsRunning = false;
             ReleaseBrains();
             foreach (var pool in pools)
@@ -185,7 +190,7 @@ namespace Submarine.Fauna
 
         void Populate(double now)
         {
-            population.Refresh();
+            population.Refresh(Layer);
             for (var i = entries.Count - 1; i >= 0; i--)
             {
                 if (population.IsForgotten(entries[i].PositionAt(now)))
@@ -218,9 +223,18 @@ namespace Submarine.Fauna
                 Species = species
             };
             var brain = pools[species].Get();
-            brain.Reset(entry, settings.LayerAt(-position.y));
+            brain.Reset(entry, Layer);
             brains.Add(brain);
             entries.Add(entry);
+        }
+
+        // Los de otra fosa u otro mapa: podrían quedar dentro de la roca.
+        void Clear()
+        {
+            for (var i = entries.Count - 1; i >= 0; i--)
+            {
+                RemoveAt(i);
+            }
         }
 
         void RemoveAt(int index)
@@ -301,7 +315,8 @@ namespace Submarine.Fauna
         public void ReportHitRpc(ushort fishId, byte charge, RpcParams rpcParams = default)
         {
             var victim = crew.FindAvatar(rpcParams.Receive.SenderClientId);
-            if (victim == null || crew.Match.Info.Phase == MatchPhase.Ended || !charges.TryFind(fishId, charge, Now, out var leg))
+            if (victim == null || crew.Match.Info.Phase == MatchPhase.Ended || crew.Dive.IsCrossing
+                || !charges.TryFind(fishId, charge, Now, out var leg))
             {
                 return;
             }

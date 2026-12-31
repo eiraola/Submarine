@@ -35,6 +35,14 @@ namespace Submarine.Player
             return diveActive && canDock;
         }
 
+        /// <summary>El cruce acaba cuando todos han cargado la fosa, sin bajar del mínimo ni pasar del máximo.</summary>
+        /// <param name="elapsed">Segundos desde que se cambió de fosa.</param>
+        /// <param name="stillLoading">Jugadores que aún no han avisado.</param>
+        public static bool ShouldEndCrossing(float elapsed, int stillLoading, float minTime, float maxTime)
+        {
+            return elapsed >= maxTime || (stillLoading == 0 && elapsed >= minTime);
+        }
+
         /// <summary>Submarino vacío al que nadie puede subir, sin nadie en el agua: toda la tripulación vuelve a la cabina.</summary>
         public static bool ShouldGatherCrew(int playersAboardOrInWater, bool canDock)
         {

@@ -79,13 +79,13 @@ namespace Submarine.World.Tests
                 highestInPath = Mathf.Max(highestInPath, highest);
             }
 
-            TestContext.WriteLine($"Pendiente máxima: capa 1, {ToDegrees(steepestOpen):F1}; capa 2, {ToDegrees(steepestCanyon):F1}; "
+            TestContext.WriteLine($"Pendiente máxima: capa 1, {ToDegrees(steepestOpen):F1}; las demás, {ToDegrees(steepestCanyon):F1}; "
                 + $"en los caminos, {ToDegrees(steepestPath):F1}. Bajo el casco sube {highestInPath:F2} m como mucho. "
                 + $"Semillas en las que no pasa: {blockedSeeds}.");
 
             // Las laderas de las montañas.
             Assert.Less(ToDegrees(steepestOpen), 88f, "Escalón en la primera capa");
-            Assert.Less(ToDegrees(steepestCanyon), 80f, "Escalón en la segunda capa");
+            Assert.Less(ToDegrees(steepestCanyon), 80f, "Escalón en un cañón");
             Assert.Less(ToDegrees(steepestPath), MaxPathAngle, "Escalón en un camino");
             Assert.AreEqual(0, blockedSeeds, "El casco no pasa por algún camino");
         }
@@ -158,6 +158,7 @@ namespace Submarine.World.Tests
             var plan = WorldPlanner.Create(seed, flatland);
             var heights = new WorldHeights(plan, flatland);
             Object.DestroyImmediate(flatland);
+            var canyonFloor = settings.Layers[1].Floor;
             var lowest = 0f;
             int gentle = 0, joined = 0, total = 0, walls = 0, goodWalls = 0;
             for (var x = -299f; x < 300f; x += WorldHeights.CellSize)
@@ -175,7 +176,7 @@ namespace Submarine.World.Tests
 
                     // Media pared: ni el pie, ni la cima, ni el suelo que sube junto al borde del mapa.
                     var toBorder = settings.HalfSize - Mathf.Max(Mathf.Abs(x), Mathf.Abs(z));
-                    if (toBorder > settings.BorderWidth && heights.Height(1, x, z) > -685f && heights.Height(1, x, z) < -660f)
+                    if (toBorder > settings.BorderWidth && heights.Height(1, x, z) > canyonFloor + 15f && heights.Height(1, x, z) < canyonFloor + 40f)
                     {
                         var slope = ToDegrees(heights.Slope(1, x, z));
                         goodWalls += slope >= 50f && slope <= 70f ? 1 : 0;

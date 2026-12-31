@@ -39,7 +39,7 @@ namespace Submarine.World.Editor
             var source = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
-                var ship = Array.Find(source.GetRootGameObjects(), item => item.name == "Sea").transform.Find("Wreck");
+                var ship = Array.Find(source.GetRootGameObjects(), item => item.name == "Wreck").transform;
                 Create("WreckMedium", "Naufragio mediano", settings,
                     root => CopyShip(ship, root, float.NegativeInfinity, new Vector3(0f, -1.7f, 0f), new Vector3(9f, 0f, 4f)));
                 Create("WreckSmall", "Naufragio pequeño", settings, root => BuildHalfShip(parts, ship, root));

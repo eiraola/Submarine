@@ -51,6 +51,9 @@ namespace Submarine.Player
         bool isMapReplaced;
         readonly System.Random seeds = new System.Random();
 
+        // Solo en el anfitrión. Las fosas que ya tienen sus algas y conchas de esta inmersión.
+        readonly HashSet<int> refilledLayers = new HashSet<int>();
+
         // En este equipo, en tiempo real. Quien entra después no ve la destrucción.
         float destructionStart = float.NegativeInfinity;
 
@@ -75,7 +78,7 @@ namespace Submarine.Player
                 dive.DiveStarted += OnDiveStarted;
                 dive.DiveEnded += OnDiveEnded;
                 dive.CrewGathered += OnCrewGathered;
-                dive.PortalCrossed += OnPortalCrossed;
+                dive.Crossed += OnCrossed;
                 crew.Store.Traded += Save;
                 trunk.CogAdded += OnCogAdded;
                 crew.Hull.FaultOpened += OnFaultOpened;
@@ -93,14 +96,7 @@ namespace Submarine.Player
             }
 
             map.Publish();
-            if (loaded == null || isMapReplaced)
-            {
-                loot.Restore(map.CreateLoot());
-            }
-            else
-            {
-                loot.Restore(loaded.Loot);
-            }
+            loot.Restore(loaded == null || isMapReplaced ? map.CreateLoot() : loaded.Loot, map.Layer);
 
             if (loaded != null)
             {
@@ -138,7 +134,7 @@ namespace Submarine.Player
                 dive.DiveStarted -= OnDiveStarted;
                 dive.DiveEnded -= OnDiveEnded;
                 dive.CrewGathered -= OnCrewGathered;
-                dive.PortalCrossed -= OnPortalCrossed;
+                dive.Crossed -= OnCrossed;
                 crew.Store.Traded -= Save;
                 trunk.CogAdded -= OnCogAdded;
                 crew.Hull.FaultOpened -= OnFaultOpened;
@@ -253,7 +249,7 @@ namespace Submarine.Player
             };
             vessel.Stop();
             crew.Hull.StopPressure();
-            dive.enabled = false;
+            dive.Stop();
 
             // Lo último: si el disco falla, la partida ya ha terminado bien.
             saveTime = Never;
@@ -304,7 +300,7 @@ namespace Submarine.Player
             trunk.SetCogs(0);
             map.Generate(PickSeed());
             map.Publish();
-            loot.Restore(map.CreateLoot());
+            loot.Restore(map.CreateLoot(), map.Layer);
             crew.Portals.Distribute();
 
             // Tras una destrucción hay vivos, en cualquier sitio y con su carga: empiezan todos igual.
@@ -506,7 +502,8 @@ namespace Submarine.Player
             }
 
             // Después de guardar, para que lo guardado siga siendo de fuera de la inmersión.
-            loot.Refill(map.ForagePoints);
+            refilledLayers.Clear();
+            RefillForage();
 
             // Quien ha muerto en el muelle hace un momento no se queda sin la inmersión.
             ReviveAll();
@@ -514,7 +511,7 @@ namespace Submarine.Player
             foreach (var player in absent.Values)
             {
                 ReviveAbsent(player);
-                if (DiveRules.ShouldBringAboard(player.IsAboard, -player.Position.y, vessel.Settings))
+                if (DiveRules.ShouldBringAboard(player.IsAboard, SeaLevel.DepthOf(player.Position), vessel.Settings))
                 {
                     player.Position = passages.FindCabinPoint(0);
                 }
@@ -523,7 +520,40 @@ namespace Submarine.Player
 
         void OnCrewGathered() => BringAbsentAboard(includeSwimmers: false);
 
-        void OnPortalCrossed() => BringAbsentAboard(includeSwimmers: true);
+        void OnCrossed(int layer)
+        {
+            BringAbsentAboard(includeSwimmers: true);
+            if (map.Layer != layer)
+            {
+                ChangeLayer(layer);
+            }
+        }
+
+        /// <summary>
+        /// Solo en el anfitrión. Carga otra fosa y la publica: los demás la cargan al recibirla. Se lleva lo que es de la anterior y
+        /// saca su botín. No mueve el submarino ni a los jugadores: quien lo pide los coloca en el mismo paso.
+        /// </summary>
+        public void ChangeLayer(int layer)
+        {
+            crew.Baits.Clear();
+            beacon.Hide();
+            loot.ShowLayer(layer);
+            map.Load(layer);
+            map.Publish();
+            if (dive.IsDiveActive)
+            {
+                RefillForage();
+            }
+        }
+
+        // En cada fosa, la primera vez que se llega en la inmersión.
+        void RefillForage()
+        {
+            if (refilledLayers.Add(map.Layer))
+            {
+                loot.Refill(map.ForagePoints);
+            }
+        }
 
         void BringAbsentAboard(bool includeSwimmers)
         {
@@ -547,9 +577,6 @@ namespace Submarine.Player
 
             ReviveAll();
             crew.Bodies.Clear();
-
-            // Las ruedas de un ausente pueden soltarse lejos de todos: sin su capa, quedarían dentro de la roca.
-            map.Terrain.ShowAllLayers();
             foreach (var player in absent.Values)
             {
                 ReviveAbsent(player);
@@ -670,17 +697,12 @@ namespace Submarine.Player
                 DepthLevel = vessel.DepthLevel,
                 Stations = vessel.Stations,
                 Cogs = trunk.Cogs,
-                Loot = new List<LootEntry>(loot.Count),
+                Loot = loot.ListAll(),
                 MapSeed = map.Plan.Seed,
                 MapCheck = map.Check,
                 Energy = vessel.CopyEnergy(),
                 Players = new List<SavedPlayer>(crew.Avatars.Count + absent.Count)
             };
-
-            for (var i = 0; i < loot.Count; i++)
-            {
-                data.Loot.Add(loot[i]);
-            }
 
             foreach (var avatar in crew.Avatars)
             {

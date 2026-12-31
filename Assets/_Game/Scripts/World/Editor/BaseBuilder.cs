@@ -178,6 +178,11 @@ namespace Submarine.World.Editor
             mesh.indexFormat = IndexFormat.UInt32;
             mesh.CombineMeshes(submeshes, mergeSubMeshes: false, useMatrices: false);
             mesh.Optimize();
+
+            // Solo se dibuja: sin copia en la memoria del procesador, que serían unos 20 MB entre todas.
+            var fields = new SerializedObject(mesh);
+            fields.FindProperty("m_IsReadable").boolValue = false;
+            fields.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(mesh);
             return mesh;
         }

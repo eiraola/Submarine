@@ -7,7 +7,7 @@ using UnityEngine.Pool;
 namespace Submarine.World
 {
     /// <summary>
-    /// Viste el terreno. Los sólidos y las piezas altas están siempre, y cuelgan de la raíz de su capa.
+    /// Viste el terreno de la fosa cargada. Los sólidos y las piezas altas están siempre.
     /// Las demás se dibujan solo cerca de la cámara.
     /// </summary>
     // Después de Crew, que coloca la cámara.
@@ -16,7 +16,8 @@ namespace Submarine.World
     {
         const string PhysicsLayer = "World";
 
-        static readonly ProfilerMarker GenerateMarker = new ProfilerMarker("World.Dress");
+        static readonly ProfilerMarker GenerateMarker = new ProfilerMarker("World.DressPlan");
+        static readonly ProfilerMarker LoadMarker = new ProfilerMarker("World.Dress");
         static readonly ProfilerMarker RefreshMarker = new ProfilerMarker("World.Dressing");
 
         [SerializeField] WorldSettings world;
@@ -31,6 +32,9 @@ namespace Submarine.World
         ObjectPool<BoxCollider> boxPool;
         ObjectPool<MeshCollider> meshPool;
 
+        // Las de todas las fosas, por fosa y por nodo.
+        List<DressingPiece>[][] plannedPieces;
+
         // El que se veía por dentro en el fotograma anterior: hay que devolver lo que se le quitó.
         bool isCut;
 
@@ -40,20 +44,34 @@ namespace Submarine.World
         /// <summary>Resume las piezas del último mapa: dos equipos con la misma cifra tienen las mismas.</summary>
         public int Check { get; private set; }
 
-        /// <summary>De una vez, después del terreno.</summary>
-        public void Generate(WorldPlan plan, WorldTerrain terrain)
+        /// <summary>Decide las piezas de todas las fosas. Las que hay puestas siguen hasta <see cref="Load"/>.</summary>
+        public void Generate(WorldPlan plan, WorldHeights heights)
         {
             using var _ = GenerateMarker.Auto();
             Check = 0;
+            plannedPieces = new List<DressingPiece>[plan.Layers.Length][];
+            for (var layer = 0; layer < plannedPieces.Length; layer++)
+            {
+                plannedPieces[layer] = DressingPlanner.Create(plan, world, settings, heights, layer);
+                foreach (var node in plannedPieces[layer])
+                {
+                    foreach (var piece in node)
+                    {
+                        Check = piece.AddTo(Check);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Pone las piezas de una fosa en vez de las que había, de una vez.</summary>
+        public void Load(int layer)
+        {
+            using var _ = LoadMarker.Auto();
             CreatePools();
             ReleaseAll();
-            for (var layer = 0; layer < plan.Layers.Length; layer++)
+            foreach (var pieces in plannedPieces[layer])
             {
-                var root = terrain.GetLayerRoot(layer);
-                foreach (var pieces in DressingPlanner.Create(plan, world, settings, terrain.Heights, layer))
-                {
-                    AddNode(pieces, root);
-                }
+                AddNode(pieces);
             }
         }
 
@@ -151,18 +169,16 @@ namespace Submarine.World
             }
         }
 
-        void AddNode(List<DressingPiece> pieces, Transform root)
+        void AddNode(List<DressingPiece> pieces)
         {
             var node = new Node();
             foreach (var piece in pieces)
             {
-                Check = piece.AddTo(Check);
                 var model = settings.Models[piece.Model];
-                AddSolid(model, piece, root);
+                AddSolid(model, piece);
                 if (model.Height * piece.Scale > settings.AlwaysShownHeight)
                 {
                     var view = views.Get();
-                    view.transform.SetParent(root, false);
                     view.Show(model.Mesh, piece);
                     tallViews.Add(view);
                 }
@@ -179,28 +195,27 @@ namespace Submarine.World
             }
         }
 
-        void AddSolid(DressingModel model, DressingPiece piece, Transform root)
+        void AddSolid(DressingModel model, DressingPiece piece)
         {
             if (model.Shape == DressingShape.Box)
             {
                 var box = boxPool.Get();
                 box.center = model.Box.center;
                 box.size = model.Box.size;
-                PutAt(box.transform, piece, root);
+                PutAt(box.transform, piece);
                 boxes.Add(box);
             }
             else if (model.Shape == DressingShape.Mesh)
             {
                 var solid = meshPool.Get();
                 solid.sharedMesh = model.Mesh;
-                PutAt(solid.transform, piece, root);
+                PutAt(solid.transform, piece);
                 meshes.Add(solid);
             }
         }
 
-        static void PutAt(Transform solid, DressingPiece piece, Transform root)
+        static void PutAt(Transform solid, DressingPiece piece)
         {
-            solid.SetParent(root, false);
             solid.SetPositionAndRotation(piece.Position, piece.Rotation);
             solid.localScale = Vector3.one * piece.Scale;
         }
@@ -215,12 +230,14 @@ namespace Submarine.World
                 solid => solid.enabled = true, solid => solid.enabled = false);
         }
 
-        static T CreateSolid<T>() where T : Collider
+        T CreateSolid<T>() where T : Collider
         {
-            return new GameObject("Solid") { layer = LayerMask.NameToLayer(PhysicsLayer) }.AddComponent<T>();
+            var solid = new GameObject("Solid") { layer = LayerMask.NameToLayer(PhysicsLayer) };
+            solid.transform.SetParent(transform, false);
+            return solid.AddComponent<T>();
         }
 
-        // Las del mapa anterior.
+        // Las de la fosa o el mapa anterior.
         void ReleaseAll()
         {
             foreach (var node in nodes)
@@ -236,7 +253,6 @@ namespace Submarine.World
 
             foreach (var view in tallViews)
             {
-                view.transform.SetParent(transform, false);
                 views.Release(view);
             }
 

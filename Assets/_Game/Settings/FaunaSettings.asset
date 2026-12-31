@@ -24,8 +24,7 @@ MonoBehaviour:
   drawMargin: 5
   turnTime: 0.3
   layers:
-  - startDepth: 0
-    zoneRadius: 109
+  - zoneRadius: 109
     minSpawnDistance: 94
     maxSpawnDistance: 105
     minDepth: 10
@@ -48,22 +47,43 @@ MonoBehaviour:
     - fromDepth: 420
       max: 2
       wait: 45
-  - startDepth: 520
-    zoneRadius: 65
+  - zoneRadius: 65
     minSpawnDistance: 55
     maxSpawnDistance: 62
-    minDepth: 520
-    maxDepth: 700
+    minDepth: 500
+    maxDepth: 1500
     shoalPoints:
-    - {x: 520, y: 4}
-    - {x: 700, y: 2}
+    - {x: 500, y: 4}
+    - {x: 1500, y: 2}
     sharkTiers:
-    - fromDepth: 520
+    - fromDepth: 500
       max: 1
       wait: 60
-    - fromDepth: 580
+    - fromDepth: 833
       max: 2
       wait: 45
-    - fromDepth: 640
+    - fromDepth: 1167
+      max: 3
+      wait: 30
+  - zoneRadius: 65
+    minSpawnDistance: 55
+    maxSpawnDistance: 62
+    minDepth: 1500
+    maxDepth: 3500
+    shoalPoints:
+    - {x: 1500, y: 2}
+    sharkTiers:
+    - fromDepth: 1500
+      max: 3
+      wait: 30
+  - zoneRadius: 65
+    minSpawnDistance: 55
+    maxSpawnDistance: 62
+    minDepth: 3500
+    maxDepth: 5500
+    shoalPoints:
+    - {x: 3500, y: 2}
+    sharkTiers:
+    - fromDepth: 3500
       max: 3
       wait: 30

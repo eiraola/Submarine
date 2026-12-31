@@ -27,12 +27,11 @@ MonoBehaviour:
   floatGroundTop: -290
   initialWreck: {x: 0, y: -246.5, z: 115}
   initialWreckWidth: 30
-  breachDiameters: 280000002d00000032000000i
   firstBreachReach: 150
   breachSeparation: 160
   breachRing: 15
   breachClearing: 30
-  breachHeight: -510
+  shaftDepth: 70
   hollowCount: 3
   hollowDiameters: {x: 30, y: 50}
   hollowSeparation: 90
@@ -71,6 +70,8 @@ MonoBehaviour:
   layers:
   - top: 0
     floor: -500
+    wallPiece: 100
+    breachDiameters: 280000002d00000032000000i
     isCanyon: 0
     plateauLevel: 0.5
     broadNoise:
@@ -193,8 +194,10 @@ MonoBehaviour:
         branchChance: 0
     portalCount: 5
     portalHeights: {x: -440, y: -150}
-  - top: -520
-    floor: -700
+  - top: 500
+    floor: -500
+    wallPiece: 100
+    breachDiameters: 280000002d000000i
     isCanyon: 1
     plateauLevel: 0.35
     broadNoise:
@@ -338,4 +341,130 @@ MonoBehaviour:
         extraShafts: 0
         branchChance: 0
     portalCount: 3
-    portalHeights: {x: -620, y: -560}
+    portalHeights: {x: -420, y: -360}
+  - top: 1000
+    floor: -1000
+    wallPiece: 200
+    breachDiameters: 280000002d000000i
+    isCanyon: 1
+    plateauLevel: 0.35
+    broadNoise:
+      width: 160
+      height: 55
+    mediumNoise:
+      width: 40
+      height: 6
+    fineNoise:
+      width: 12
+      height: 1.5
+    borderRise: 15
+    pathWidth: 0.8
+    shortcutWidth: 0.625
+    pathDepth: 0
+    maxPathDepth: 0
+    places:
+    - name: Naufragio mediano
+      prefabs:
+      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      width: 30
+      flatRadius: 30
+      builtRadius: 17
+      maxRise: 55
+      hasPath: 0
+      loot:
+      - {x: 4, y: 5}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    - name: Chatarra
+      prefabs:
+      - {fileID: 7840976947245574085, guid: b28dc081bfe1bef45a3cb5e99773e754, type: 3}
+      width: 6
+      flatRadius: 30
+      builtRadius: 4
+      maxRise: 0
+      hasPath: 0
+      loot:
+      - {x: 10, y: 10}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    portalCount: 0
+    portalHeights: {x: 0, y: 0}
+  - top: 1000
+    floor: -1000
+    wallPiece: 200
+    breachDiameters: []
+    isCanyon: 1
+    plateauLevel: 0.35
+    broadNoise:
+      width: 160
+      height: 55
+    mediumNoise:
+      width: 40
+      height: 6
+    fineNoise:
+      width: 12
+      height: 1.5
+    borderRise: 15
+    pathWidth: 0.8
+    shortcutWidth: 0.625
+    pathDepth: 0
+    maxPathDepth: 0
+    places:
+    - name: Naufragio mediano
+      prefabs:
+      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      width: 30
+      flatRadius: 30
+      builtRadius: 17
+      maxRise: 55
+      hasPath: 0
+      loot:
+      - {x: 4, y: 5}
+      - {x: 1, y: 1}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    - name: Chatarra
+      prefabs:
+      - {fileID: 7840976947245574085, guid: b28dc081bfe1bef45a3cb5e99773e754, type: 3}
+      width: 6
+      flatRadius: 30
+      builtRadius: 4
+      maxRise: 0
+      hasPath: 0
+      loot:
+      - {x: 10, y: 10}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      - {x: 0, y: 0}
+      interior:
+        cubesPerFloor: 0
+        side: 0
+        minDepth: 0
+        floors: {x: 1, y: 1}
+        extraShafts: 0
+        branchChance: 0
+    portalCount: 0
+    portalHeights: {x: 0, y: 0}

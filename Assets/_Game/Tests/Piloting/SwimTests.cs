@@ -12,7 +12,7 @@ namespace Submarine.Piloting.Tests
 
         [TestCase(0.05f, false, false, TestName = "De pie en el muelle")]
         [TestCase(-1.5f, true, false, TestName = "Cayendo al agua, con los ojos fuera")]
-        [TestCase(Water.FloatingFeet, true, false, TestName = "Flotando, con los ojos fuera")]
+        [TestCase(-2.3f, true, false, TestName = "Flotando, con los ojos fuera")]
         [TestCase(-3f, true, true, TestName = "Sumergido")]
         [TestCase(-250f, true, true, TestName = "En el naufragio")]
         public void KnowsWhereTheWaterIs(float feetHeight, bool isInWater, bool areEyesUnder)
@@ -20,6 +20,22 @@ namespace Submarine.Piloting.Tests
             var feet = new Vector3(3f, feetHeight, -4f);
             Assert.AreEqual(isInWater, Water.IsInWater(feet));
             Assert.AreEqual(areEyesUnder, Water.AreEyesUnder(feet));
+        }
+
+        [Test]
+        public void InADeepTrenchEverythingButTheCabinIsUnderWater()
+        {
+            SeaLevel.Height = 590f;
+            try
+            {
+                Assert.IsTrue(Water.AreEyesUnder(new Vector3(0f, 90f, 0f)));
+                Assert.IsFalse(Water.IsInWater(Vessel.CabinOrigin));
+                Assert.IsFalse(Water.AreEyesUnder(Vessel.CabinOrigin));
+            }
+            finally
+            {
+                SeaLevel.Height = 0f;
+            }
         }
 
         [TestCase(2.4f, 0f, 0f)]

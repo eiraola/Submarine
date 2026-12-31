@@ -286,11 +286,11 @@ namespace Submarine.Player
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         void CargoDroppedRpc(Inventory dropped) => CargoDropped?.Invoke(dropped);
 
-        /// <summary>Deja el cuerpo que lleva.</summary>
+        /// <summary>Deja el cuerpo que lleva. No durante el cruce: soltado fuera, se perdería al cambiar de fosa.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         public void PutDownBodyRpc()
         {
-            if (avatar.IsAlive)
+            if (avatar.IsAlive && !avatar.Crew.Dive.IsCrossing)
             {
                 Bodies.PutDown(avatar);
             }

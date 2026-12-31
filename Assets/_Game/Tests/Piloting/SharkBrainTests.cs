@@ -19,7 +19,7 @@ namespace Submarine.Piloting.Tests
 
         static readonly Vector3 Start = new Vector3(0f, -200f, 0f);
 
-        readonly FaunaLayer layer = new FaunaLayer(0f, 97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]);
+        readonly FaunaLayer layer = new FaunaLayer(97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]);
         readonly List<FishBrain> brains = new List<FishBrain>();
         readonly List<GameObject> walls = new List<GameObject>();
 

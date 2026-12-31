@@ -164,6 +164,9 @@
             <ui:Label text="Volvéis al muelle" picking-mode="Ignore" />
         </ui:VisualElement>
 
+        <!-- Negro entre fosas. Tapa también la profundidad, que cambia de golpe. -->
+        <ui:VisualElement name="layerScreen" picking-mode="Ignore" class="hud-layer death-screen hidden" />
+
         <!-- Vacíos hasta que el código añade líneas. Van después de portalScreen para que se lean encima. -->
         <ui:VisualElement picking-mode="Ignore" class="hud-layer hud-notices">
             <ui:VisualElement name="rescueList" picking-mode="Ignore" class="hud-box hidden" />

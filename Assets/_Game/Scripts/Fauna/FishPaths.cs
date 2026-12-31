@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Submarine.Piloting;
 using UnityEngine;
 
 namespace Submarine.Fauna
@@ -99,13 +100,14 @@ namespace Submarine.Fauna
         /// <summary>Nada corta la línea y los dos puntos están entre estas profundidades.</summary>
         public bool IsClear(Vector3 from, Vector3 to, float minDepth, float maxDepth)
         {
-            return -Mathf.Max(from.y, to.y) >= minDepth && -Mathf.Min(from.y, to.y) <= maxDepth
+            return Mathf.Max(from.y, to.y) <= SeaLevel.HeightAt(minDepth) && Mathf.Min(from.y, to.y) >= SeaLevel.HeightAt(maxDepth)
                 && !Physics.Linecast(from, to, solids, QueryTriggerInteraction.Collide);
         }
 
         float MeasureFree(Vector3 from, Vector3 course, float distance, float radius, float minDepth, float maxDepth)
         {
-            var free = FaunaRules.LimitByHeight(from.y, course, distance, radius - maxDepth, -radius - minDepth);
+            var free = FaunaRules.LimitByHeight(from.y, course, distance,
+                SeaLevel.HeightAt(maxDepth) + radius, SeaLevel.HeightAt(minDepth) - radius);
             return Physics.SphereCast(from, radius, course, out var hit, free + ContactMargin, solids, QueryTriggerInteraction.Collide)
                 ? Mathf.Max(0f, hit.distance - ContactMargin)
                 : free;
@@ -167,8 +169,9 @@ namespace Submarine.Fauna
                 point = anchor + Random.onUnitSphere * Random.Range(minDistance, layer.MaxSpawnDistance);
 
                 // La línea sale del jugador porque la física no ve las caras traseras. Descarta el otro lado de la roca y fuera del mapa.
-                if (-point.y >= species.MinDepthIn(layer) + radius && -point.y <= layer.MaxDepth - radius
-                    && !IsSeen(living, point, species.Radius, settings)
+                var depth = SeaLevel.DepthOf(point);
+                if (depth >= species.MinDepthIn(layer) + radius && depth <= layer.MaxDepth - radius
+                    && !IsSeen(living, point, species.Radius, layer)
                     && IsFree(point, radius)
                     && !Physics.Linecast(anchor, point, terrain, QueryTriggerInteraction.Ignore))
                 {
@@ -180,13 +183,13 @@ namespace Submarine.Fauna
             return false;
         }
 
-        /// <summary>Si algún vivo puede verlo. Cada uno, según lo lejos que se ve en su capa.</summary>
+        /// <summary>Si algún vivo puede verlo, según lo lejos que se ve en la capa.</summary>
         /// <param name="radius">Metros del centro del grupo a su pez más alejado.</param>
-        public static bool IsSeen(IReadOnlyList<Vector3> living, Vector3 center, float radius, FaunaSettings settings)
+        public static bool IsSeen(IReadOnlyList<Vector3> living, Vector3 center, float radius, FaunaLayer layer)
         {
+            var distance = layer.MinSpawnDistance + radius;
             for (var i = 0; i < living.Count; i++)
             {
-                var distance = settings.LayerAt(-living[i].y).MinSpawnDistance + radius;
                 if ((living[i] - center).sqrMagnitude <= distance * distance)
                 {
                     return true;

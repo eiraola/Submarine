@@ -1,5 +1,6 @@
+using System;
+using System.Collections.Generic;
 using Submarine.Loot;
-using Submarine.Piloting;
 using Submarine.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -8,10 +9,10 @@ namespace Submarine.Player
 {
     /// <summary>
     /// Portales en los sitios del mapa: cuáles hay en esta inmersión y qué toca su esfera. Los reparte el anfitrión, con <see cref="PortalRules"/>.
+    /// Solo se ven y se tocan los de la fosa cargada.
     /// </summary>
     public sealed class Portals : NetworkBehaviour
     {
-        [SerializeField] Vessel vessel;
         [SerializeField] LootField loot;
         [SerializeField] WorldMap map;
         [SerializeField] DiverSettings settings;
@@ -22,26 +23,44 @@ namespace Submarine.Player
         [Tooltip("Metros. Con un objeto suelto más cerca del centro, ese sitio no se usa.")]
         [SerializeField, Min(0f)] float lootClearance = 15f;
 
-        // Un bit por sitio.
+        // Un bit por sitio, de todas las fosas.
         readonly NetworkVariable<byte> active = new NetworkVariable<byte>();
         readonly System.Random random = new System.Random();
 
-        void Awake() => map.Changed += MoveSites;
+        // La fosa de cada sitio. Los que no usa el mapa, ninguna.
+        int[] layers;
+
+        // Un bit por sitio que se ve en este equipo.
+        int visible;
+
+        void Awake()
+        {
+            layers = new int[sites.Length];
+            map.Changed += OnMapChanged;
+        }
 
         public override void OnDestroy()
         {
-            map.Changed -= MoveSites;
+            map.Changed -= OnMapChanged;
             base.OnDestroy();
         }
 
-        // Los de una capa y después los de la siguiente.
+        void OnMapChanged()
+        {
+            MoveSites();
+            Show(IsSpawned ? active.Value : 0);
+        }
+
+        // Los de una fosa y después los de la siguiente.
         void MoveSites()
         {
+            Array.Fill(layers, -1);
             var site = 0;
-            foreach (var layer in map.Plan.Layers)
+            for (var layer = 0; layer < map.Plan.Layers.Length; layer++)
             {
-                foreach (var portal in layer.Portals)
+                foreach (var portal in map.Plan.Layers[layer].Portals)
                 {
+                    layers[site] = layer;
                     sites[site++].position = new Vector3(portal.X, (float)portal.Height, portal.Z);
                 }
             }
@@ -61,10 +80,16 @@ namespace Submarine.Player
 
         void OnActiveChanged(byte previous, byte current) => Show(current);
 
-        void Show(int visible)
+        void Show(int mask)
         {
+            visible = 0;
             for (var i = 0; i < sites.Length; i++)
             {
+                if (layers[i] == map.Layer && Contains(mask, i))
+                {
+                    visible |= 1 << i;
+                }
+
                 // Al cerrar el juego puede haberse destruido antes.
                 if (sites[i] != null)
                 {
@@ -80,15 +105,15 @@ namespace Submarine.Player
         {
             var blocked = 0;
             var firstLayer = 0;
+            var all = loot.ListAll();
             for (var i = 0; i < sites.Length; i++)
             {
-                var center = sites[i].position;
-                if (HasLootNear(center))
+                if (HasLootNear(all, sites[i].position, layers[i]))
                 {
                     blocked |= 1 << i;
                 }
 
-                if (-center.y < vessel.Settings.SecondLayerDepth)
+                if (layers[i] == 0)
                 {
                     firstLayer |= 1 << i;
                 }
@@ -97,11 +122,11 @@ namespace Submarine.Player
             active.Value = PortalRules.Choose(sites.Length, active.Value, blocked, firstLayer, random);
         }
 
-        bool HasLootNear(Vector3 center)
+        bool HasLootNear(List<LootEntry> all, Vector3 center, int layer)
         {
-            for (var i = 0; i < loot.Count; i++)
+            foreach (var entry in all)
             {
-                if (Vector3.Distance(loot[i].Position, center) < lootClearance)
+                if (entry.Layer == layer && Vector3.Distance(entry.Position, center) < lootClearance)
                 {
                     return true;
                 }
@@ -118,7 +143,7 @@ namespace Submarine.Player
         {
             for (var i = 0; i < sites.Length; i++)
             {
-                if (Contains(active.Value, i) && PortalRules.IsInside(sites[i].position, RadiusOf(sites[i]), point))
+                if (Contains(visible, i) && PortalRules.IsInside(sites[i].position, RadiusOf(sites[i]), point))
                 {
                     return true;
                 }
@@ -132,7 +157,7 @@ namespace Submarine.Player
         {
             for (var i = 0; i < sites.Length; i++)
             {
-                if (Contains(active.Value, i) && PortalRules.IsTouching(sites[i].position, RadiusOf(sites[i]), point))
+                if (Contains(visible, i) && PortalRules.IsTouching(sites[i].position, RadiusOf(sites[i]), point))
                 {
                     return true;
                 }
@@ -148,7 +173,7 @@ namespace Submarine.Player
         {
             for (var i = 0; i < sites.Length; i++)
             {
-                if (Contains(active.Value, i) && PortalRules.TryRepel(sites[i].position, RadiusOf(sites[i]),
+                if (Contains(visible, i) && PortalRules.TryRepel(sites[i].position, RadiusOf(sites[i]),
                     settings.PortalPushDistance, point, wasRepelled, out var direction))
                 {
                     push = direction * settings.PortalPushSpeed;

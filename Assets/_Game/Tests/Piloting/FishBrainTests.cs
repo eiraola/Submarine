@@ -21,7 +21,7 @@ namespace Submarine.Piloting.Tests
         static readonly Vector3 FarHull = new Vector3(0f, -50f, 1000f);
         static readonly Vector3 HullSize = new Vector3(4f, 4f, 12f);
 
-        readonly FaunaLayer layer = new FaunaLayer(0f, 97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]);
+        readonly FaunaLayer layer = new FaunaLayer(97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]);
 
         readonly List<Object> created = new List<Object>();
         readonly List<FishBrain> brains = new List<FishBrain>();

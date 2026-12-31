@@ -26,7 +26,7 @@ namespace Submarine.Piloting.Tests
             world = new FaunaWorld(new FishPaths(default, default), brains) { Now = 100d, Hull = new Vector3(0f, -50f, 1000f) };
             shoal = new FishBrain(tuna, world);
             shoal.Reset(new FishEntry { StartTime = 100d, TargetId = Seat.Nobody, From = Start, To = Start, Id = 7 },
-                new FaunaLayer(0f, 97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
+                new FaunaLayer(97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
             brains.Add(shoal);
         }
 
@@ -110,7 +110,7 @@ namespace Submarine.Piloting.Tests
             Run(20);
             Assert.IsTrue(shoal.Entry.IsGone(3));
             shoal.Reset(new FishEntry { StartTime = world.Now, From = Start, To = Start, Id = 8 },
-                new FaunaLayer(0f, 97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
+                new FaunaLayer(97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
             Assert.IsFalse(shoal.Entry.IsGone(3));
         }
 
@@ -120,7 +120,7 @@ namespace Submarine.Piloting.Tests
             // Junto al que falta y a más de 6 m de los demás no hay ningún punto: se quitan todos menos uno, el opuesto.
             var near = Start + FaunaRules.FormationOffset(7, 0, world.Now, tuna).normalized * 5f;
             var context = new FishContext(tuna, world);
-            context.Reset(shoal.Entry, new FaunaLayer(0f, 97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
+            context.Reset(shoal.Entry, new FaunaLayer(97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
             var before = context.DistanceTo(near);
             context.Remove(0);
             Assert.Greater(context.DistanceTo(near), before + 0.5f);
@@ -146,7 +146,7 @@ namespace Submarine.Piloting.Tests
         public void AReusedShoalIsNotStartled()
         {
             shoal.Startle(4);
-            shoal.Reset(shoal.Entry, new FaunaLayer(0f, 97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
+            shoal.Reset(shoal.Entry, new FaunaLayer(97f, 82f, 93f, 10f, 500f, new Vector2[0], new SharkTier[0]));
             Run(0.2);
             Assert.AreEqual("Pasear", shoal.Branch.Name);
         }

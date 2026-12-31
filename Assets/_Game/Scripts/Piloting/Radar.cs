@@ -56,10 +56,17 @@ namespace Submarine.Piloting
 
         void Awake() => contacts = new NetworkList<RadarContact>();
 
-        /// <summary>En cada equipo, con cada mapa. En el mismo orden en todos.</summary>
+        /// <summary>En cada equipo, con cada fosa que se carga. En el mismo orden en todos.</summary>
         public void SetTargets(IReadOnlyList<RadarTarget> newTargets)
         {
             targets = newTargets;
+
+            // Los que había son de la fosa anterior. Antes de la sesión no hay ninguno.
+            if (IsSpawned && IsServer)
+            {
+                contacts.Clear();
+            }
+
             TargetsChanged?.Invoke();
         }
 
@@ -143,8 +150,7 @@ namespace Submarine.Piloting
             {
                 var target = targets[i];
                 var position = target.Position;
-                if (RadarRules.IsDetected(vessel.OffsetTo(position), vessel.Depth, -position.y, direction, power, settings)
-                    && RadarRules.IsSameLayer(target.Shape, vessel.Depth, -position.y, vessel.Settings.SecondLayerDepth))
+                if (RadarRules.IsDetected(vessel.OffsetTo(position), vessel.Depth, SeaLevel.DepthOf(position), direction, power, settings))
                 {
                     SetContact(new RadarContact
                     {

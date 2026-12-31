@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Submarine.Loot;
 using Submarine.Online;
@@ -10,8 +11,8 @@ using UnityEngine;
 namespace Submarine.World
 {
     /// <summary>
-    /// El mapa de la partida. Por la red solo viaja su semilla: cada equipo lo genera entero, de una vez,
-    /// y comprueba que le ha salido el mismo que al anfitrión.
+    /// El mapa de la partida y la fosa cargada, la misma para todos. Por la red solo viajan la semilla y la fosa: cada equipo
+    /// decide el mapa entero al empezar, comprueba que le ha salido el mismo que al anfitrión y monta solo esa fosa.
     /// </summary>
     public sealed class WorldMap : NetworkBehaviour
     {
@@ -24,6 +25,7 @@ namespace Submarine.World
         const string SolidLayer = "World";
 
         static readonly ProfilerMarker GenerateMarker = new ProfilerMarker("World.Map");
+        static readonly ProfilerMarker LoadMarker = new ProfilerMarker("World.Load");
 
         [SerializeField] WorldSettings settings;
         [SerializeField] WorldTerrain terrain;
@@ -34,8 +36,12 @@ namespace Submarine.World
         [Tooltip("El de la escena: está en el mismo sitio en todos los mapas, con todo su botín.")]
         [SerializeField] Place initialWreck;
 
-        [Tooltip("El haz de cada brecha, a su altura. El mapa los coloca en horizontal.")]
+        [Tooltip("El haz de cada brecha. Tantos como la fosa con más brechas, sumadas las del suelo y las del techo. El mapa los coloca, con su centro a esta altura sobre el suelo o bajo el techo.")]
         [SerializeField] Transform[] breachBeams;
+        [SerializeField] float beamHeight = 10f;
+
+        [Tooltip("Lo que es fijo y de la primera fosa: muelle, isla, límites, agua, naufragio y flotador. En las demás se apaga.")]
+        [SerializeField] GameObject[] surface;
 
         readonly NetworkVariable<MapId> shared = new NetworkVariable<MapId>();
 
@@ -43,7 +49,10 @@ namespace Submarine.World
         readonly List<Place> places = new List<Place>();
         readonly List<Place[]> variants = new List<Place[]>();
 
-        /// <summary>Hay otro mapa, ya entero.</summary>
+        // De la que cuelgan los de cada fosa. Solo está encendida la de la cargada.
+        readonly List<GameObject> placeRoots = new List<GameObject>();
+
+        /// <summary>Hay otro mapa u otra fosa, ya entera.</summary>
         public event Action Changed;
 
         public WorldTerrain Terrain => terrain;
@@ -52,7 +61,10 @@ namespace Submarine.World
         /// <summary>Null hasta el primer mapa.</summary>
         public WorldPlan Plan { get; private set; }
 
-        /// <summary>Las algas y las conchas del mapa, sin identificadores. Las reparte el anfitrión en cada inmersión: null en los clientes.</summary>
+        /// <summary>La fosa cargada, desde 0.</summary>
+        public int Layer { get; private set; }
+
+        /// <summary>Las algas y las conchas de la fosa cargada, sin identificadores. Las reparte el anfitrión en cada inmersión: null en los clientes.</summary>
         public IReadOnlyList<LootEntry> ForagePoints { get; private set; }
 
         /// <summary>Resume el mapa entero: dos equipos con la misma cifra tienen el mismo.</summary>
@@ -65,18 +77,40 @@ namespace Submarine.World
                 shared.OnValueChanged += OnSharedChanged;
                 if (shared.Value.Seed != 0)
                 {
-                    GenerateShared(shared.Value);
+                    LoadShared(shared.Value);
                 }
             }
         }
 
-        public override void OnNetworkDespawn() => shared.OnValueChanged -= OnSharedChanged;
-
-        void OnSharedChanged(MapId previous, MapId current) => GenerateShared(current);
-
-        void GenerateShared(MapId map)
+        public override void OnNetworkDespawn()
         {
-            Generate(map.Seed);
+            shared.OnValueChanged -= OnSharedChanged;
+            StopAllCoroutines();
+
+            // Es estático: el menú y la próxima partida empiezan con la superficie en su sitio.
+            SeaLevel.Height = 0f;
+        }
+
+        void OnSharedChanged(MapId previous, MapId current) => StartCoroutine(LoadNextFrame());
+
+        // Cargar deja el equipo parado: antes sale lo que tenga que enviar en este fotograma, como la señal de que sigue ahí.
+        IEnumerator LoadNextFrame()
+        {
+            yield return null;
+            LoadShared(shared.Value);
+        }
+
+        void LoadShared(MapId map)
+        {
+            if (Plan == null || Plan.Seed != map.Seed)
+            {
+                Generate(map.Seed, map.Layer);
+            }
+            else if (Layer != map.Layer)
+            {
+                Load(map.Layer);
+            }
+
             if (Check != map.Check)
             {
                 Debug.LogError($"El mapa {map.Seed} no coincide: aquí {Check}, en el anfitrión {map.Check}");
@@ -91,34 +125,113 @@ namespace Submarine.World
             NetworkManager.DisconnectClient(rpcParams.Receive.SenderClientId, OnlineErrorMapper.DifferentMapReason);
         }
 
-        /// <summary>En este equipo, y de una vez: al volver, todo está en su sitio.</summary>
-        public void Generate(int seed)
+        /// <summary>Decide un mapa entero y monta una de sus fosas. En este equipo, y de una vez: al volver, todo está en su sitio.</summary>
+        public void Generate(int seed, int layer = 0)
         {
             using var _ = GenerateMarker.Auto();
             var start = Time.realtimeSinceStartupAsDouble;
             Plan = WorldPlanner.Create(seed, settings);
             terrain.Generate(Plan);
-            dressing.Generate(Plan, terrain);
+            dressing.Generate(Plan, terrain.Heights);
             MovePlaces();
             interiors.Generate(Plan, places);
-            for (var i = 0; i < breachBeams.Length; i++)
+            Check = ComputeCheck(Plan, terrain.Heights, dressing, interiors.Maps);
+            Load(layer);
+            Debug.Log($"[Mapa] semilla={seed} comprobacion={Check} ms={(Time.realtimeSinceStartupAsDouble - start) * 1000.0:F0}");
+        }
+
+        /// <summary>Monta otra fosa del mapa en vez de la que había. En este equipo, y de una vez.</summary>
+        public void Load(int layer)
+        {
+            using var _ = LoadMarker.Auto();
+            var start = Time.realtimeSinceStartupAsDouble;
+            Layer = layer;
+            SeaLevel.Height = settings.GetSurface(layer);
+            terrain.Load(layer);
+            dressing.Load(layer);
+            for (var i = 0; i < placeRoots.Count; i++)
             {
-                var breach = Plan.Breaches[i];
-                breachBeams[i].position = new Vector3(breach.X, breachBeams[i].position.y, breach.Z);
+                placeRoots[i].SetActive(i == layer);
             }
 
-            Physics.SyncTransforms();
-            Check = ComputeCheck(Plan, terrain.Heights, dressing, interiors.Maps);
-            radar.SetTargets(ListTargets(Plan));
+            foreach (var part in surface)
+            {
+                part.SetActive(layer == 0);
+            }
 
-            // Con todo lo sólido en su sitio y las dos capas encendidas. Los clientes no las reparten.
+            MoveBeams();
+            Physics.SyncTransforms();
+            radar.SetTargets(ListTargets(Plan, layer));
+
+            // Con todo lo sólido en su sitio. Los clientes no las reparten.
             if (!IsSpawned || IsServer)
             {
-                ForagePoints = ForagePlanner.Create(Plan, settings, terrain.Heights, CreateLoot(), IsFree);
+                ForagePoints = ForagePlanner.Create(Plan, settings, terrain.Heights, layer, CreateLoot(), IsFree);
             }
 
             Changed?.Invoke();
-            Debug.Log($"[Mapa] semilla={seed} comprobacion={Check} ms={(Time.realtimeSinceStartupAsDouble - start) * 1000.0:F0}");
+
+            // Ahora, que no se ve, y no de golpe un rato después.
+            GC.Collect();
+            Debug.Log($"[Fosa] {layer + 1} ms={(Time.realtimeSinceStartupAsDouble - start) * 1000.0:F0}");
+        }
+
+        /// <summary>El centro del casco ha entrado en el pozo de una brecha: a qué fosa pasa y dónde aparece en ella, en el eje.</summary>
+        public bool TryFindCrossing(Vector3 hull, out int layer, out Vector3 exit) => TryFindCrossing(Plan, settings, Layer, hull, out layer, out exit);
+
+        /// <param name="from">La fosa cargada, desde 0.</param>
+        public static bool TryFindCrossing(WorldPlan plan, WorldSettings settings, int from, Vector3 hull, out int layer, out Vector3 exit)
+        {
+            layer = from;
+            exit = default;
+            List<WorldSite> breaches;
+            if (from < settings.Layers.Count - 1 && hull.y <= settings.Layers[from].Floor - settings.CrossingDepth)
+            {
+                layer = from + 1;
+                exit.y = settings.Layers[layer].Top - settings.CrossingExit;
+                breaches = plan.Layers[from].FloorBreaches;
+            }
+            else if (from > 0 && hull.y >= settings.Layers[from].Top + settings.CrossingDepth)
+            {
+                layer = from - 1;
+                exit.y = settings.Layers[layer].Floor + settings.CrossingExit;
+                breaches = plan.Layers[from].CeilingBreaches;
+            }
+            else
+            {
+                return false;
+            }
+
+            // Una depresión baja casi lo mismo que hay que entrar en un pozo: no basta con la altura.
+            foreach (var breach in breaches)
+            {
+                if (breach.DistanceTo(hull.x, hull.z) < breach.Width / 2.0)
+                {
+                    exit.x = breach.X;
+                    exit.z = breach.Z;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Asoman de su pozo, por el techo o por el suelo. Los que sobran en esta fosa se apagan.
+        void MoveBeams()
+        {
+            var layer = Plan.Layers[Layer];
+            var ceilingCount = layer.CeilingBreaches.Count;
+            for (var i = 0; i < breachBeams.Length; i++)
+            {
+                var isUsed = i < ceilingCount + layer.FloorBreaches.Count;
+                breachBeams[i].gameObject.SetActive(isUsed);
+                if (isUsed)
+                {
+                    var breach = i < ceilingCount ? layer.CeilingBreaches[i] : layer.FloorBreaches[i - ceilingCount];
+                    var height = i < ceilingCount ? layer.Settings.Top - beamHeight : layer.Settings.Floor + beamHeight;
+                    breachBeams[i].position = new Vector3(breach.X, height, breach.Z);
+                }
+            }
         }
 
         static bool IsFree(Vector3 ground)
@@ -128,10 +241,10 @@ namespace Submarine.World
         }
 
         /// <summary>Solo en el anfitrión. Los demás generan el que tiene ahora.</summary>
-        public void Publish() => shared.Value = new MapId { Seed = Plan.Seed, Check = Check };
+        public void Publish() => shared.Value = new MapId { Seed = Plan.Seed, Check = Check, Layer = (byte)Layer };
 
-        /// <summary>Solo en el anfitrión. Todo el botín del mapa, sin identificadores.</summary>
-        public List<LootEntry> CreateLoot() => 
+        /// <summary>Solo en el anfitrión. Todo el botín del mapa, el de todas las fosas, sin identificadores.</summary>
+        public List<LootEntry> CreateLoot() =>
             CreateLoot(Plan, terrain.Heights, places, interiors.ByPlace, initialWreck);
 
         /// <param name="places">Los de cada capa, en el orden de su tabla.</param>
@@ -152,6 +265,7 @@ namespace Submarine.World
             var index = 0;
             for (var layer = 0; layer < plan.Layers.Length; layer++)
             {
+                var first = loot.Count;
                 for (var i = 0; i < plan.Layers[layer].Places.Count; i++, index++)
                 {
                     var type = plan.Layers[layer].Settings.Places[i];
@@ -166,6 +280,13 @@ namespace Submarine.World
 
                     // Fuera de lo construido, el suelo sube y baja un poco.
                     Vector3 OnGround(Vector3 point) => point + Vector3.up * (heights.Height(layer, point.x, point.z) - ground);
+                }
+
+                for (var i = first; i < loot.Count; i++)
+                {
+                    var entry = loot[i];
+                    entry.Layer = (byte)layer;
+                    loot[i] = entry;
                 }
             }
 
@@ -243,12 +364,21 @@ namespace Submarine.World
             for (var layer = 0; layer < Plan.Layers.Length; layer++)
             {
                 var target = Plan.Layers[layer];
+                if (layer == placeRoots.Count)
+                {
+                    // Apagada antes de llenarla: sus lugares no se activan hasta que haga falta.
+                    var root = new GameObject($"Places {layer + 1}");
+                    root.SetActive(false);
+                    root.transform.SetParent(transform, false);
+                    placeRoots.Add(root);
+                }
+
                 for (var i = 0; i < target.Places.Count; i++, index++)
                 {
                     var site = target.Places[i];
                     if (index == places.Count)
                     {
-                        variants.Add(CreateVariants(target.Settings.Places[i].Prefabs, site, terrain.GetLayerRoot(layer)));
+                        variants.Add(CreateVariants(target.Settings.Places[i].Prefabs, site, placeRoots[layer].transform));
                         places.Add(null);
                     }
 
@@ -265,14 +395,10 @@ namespace Submarine.World
 
         static Place[] CreateVariants(IReadOnlyList<Place> prefabs, WorldSite site, Transform parent)
         {
-            // La capa enciende y apaga a sus hijos: las variantes van dentro de uno por lugar, para que no las toque.
-            var holder = new GameObject("Place").transform;
-            holder.SetParent(parent, false);
-
             var created = new Place[prefabs.Count];
             for (var i = 0; i < created.Length; i++)
             {
-                created[i] = Place.Create(prefabs[i], site, holder);
+                created[i] = Place.Create(prefabs[i], site, parent);
             }
 
             return created;
@@ -312,15 +438,17 @@ namespace Submarine.World
             return check;
         }
 
-        /// <summary>Lo que detecta el radar, en el orden del plano.</summary>
-        public static RadarTarget[] ListTargets(WorldPlan plan)
+        /// <summary>Lo que detecta el radar en una fosa, en el orden del plano.</summary>
+        public static List<RadarTarget> ListTargets(WorldPlan plan, int layer)
         {
-            var targets = new RadarTarget[plan.Contacts.Count];
-            for (var i = 0; i < targets.Length; i++)
+            var targets = new List<RadarTarget>();
+            foreach (var contact in plan.Contacts)
             {
-                var contact = plan.Contacts[i];
-                targets[i] = new RadarTarget(contact.Shape, (float)contact.Width,
-                    new Vector3((float)contact.X, (float)contact.Height, (float)contact.Z));
+                if (contact.Layer == layer)
+                {
+                    targets.Add(new RadarTarget(contact.Shape, (float)contact.Width,
+                        new Vector3((float)contact.X, (float)contact.Height, (float)contact.Z)));
+                }
             }
 
             return targets;
@@ -332,6 +460,9 @@ namespace Submarine.World
     {
         public int Seed, Check;
 
-        public bool Equals(MapId other) => Seed == other.Seed && Check == other.Check;
+        /// <summary>La fosa cargada.</summary>
+        public byte Layer;
+
+        public bool Equals(MapId other) => Seed == other.Seed && Check == other.Check && Layer == other.Layer;
     }
 }

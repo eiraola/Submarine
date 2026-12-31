@@ -57,13 +57,6 @@ namespace Submarine.Piloting
                 || Mathf.Abs(Mathf.DeltaAngle(direction, Bearing(offset))) <= settings.BeamAngle * power / 2f;
         }
 
-        /// <summary>Las brechas pertenecen a las dos capas.</summary>
-        /// <param name="limit">Profundidad a la que empieza la segunda.</param>
-        public static bool IsSameLayer(RadarShape shape, float vesselDepth, float contactDepth, float limit)
-        {
-            return shape == RadarShape.Ring || contactDepth < limit == vesselDepth < limit;
-        }
-
         public static RadarSize SizeOf(float width)
         {
             return width < MediumWidth ? RadarSize.Small

@@ -49,6 +49,9 @@ namespace Submarine.UI
         const float BaseBlackTime = 0.1f;
         const float BaseFadeTime = 0.4f;
 
+        // Segundos. Lo más que avanza el fundido de un cruce en un fotograma: tras uno largo, el de cargar la fosa, la imagen no vuelve de golpe.
+        const float MaxCrossingStep = 0.1f;
+
         // Tono de aviso.
         const int SampleRate = 44100;
         const float BeepTime = 0.15f;
@@ -72,7 +75,7 @@ namespace Submarine.UI
         [SerializeField, Min(0f)] float criticalOxygen = 30f;
 
         readonly Label[] slots = new Label[Inventory.SlotCount];
-        VisualElement oxygenPanel, oxygenFill, inventoryPanel, holdBar, holdFill, spectatePanel, deathScreen, portalScreen, baseScreen, rescueList,
+        VisualElement oxygenPanel, oxygenFill, inventoryPanel, holdBar, holdFill, spectatePanel, deathScreen, portalScreen, layerScreen, baseScreen, rescueList,
             crewNotices, roomScreen, endScreen;
         Label effectSwim, effectGuard, oxygenText, oxygenWarning, pressureWarning, inventoryBody, inventoryTool, inventoryWeight, inventoryKeys, actionNotice, spectateTitle, spectateHint, spectateKeys,
             deathText;
@@ -91,6 +94,9 @@ namespace Submarine.UI
         // Dónde estaba en el fotograma anterior aquel por quien se mira, y cuándo hizo falta el último fundido de las bases.
         Vector3 watchedPosition;
         float baseCrossTime;
+
+        // De 0 a 1. Lo tapada que está la imagen en un cruce entre fosas.
+        float crossingShade;
 
         // De 0 a 1. Lo negra que está la pantalla en una destrucción.
         float blackout;
@@ -180,6 +186,7 @@ namespace Submarine.UI
             deathScreen = root.Q("deathScreen");
             deathText = root.Q<Label>("deathText");
             portalScreen = root.Q("portalScreen");
+            layerScreen = root.Q("layerScreen");
             baseScreen = root.Q("baseScreen");
             rescueList = root.Q("rescueList");
             crewNotices = root.Q("crewNotices");
@@ -187,9 +194,16 @@ namespace Submarine.UI
             endScreen = root.Q("endScreen");
         }
 
-        // Cada fotograma: la barra dura medio segundo, el aro del arpón se rellena y el negro y el violeta tapan el cambio de cámara. Lo demás va en Refresh.
+        // Cada fotograma: la barra dura medio segundo, el aro del arpón se rellena y el negro tapa el cambio de cámara. Lo demás va en Refresh.
         void Update()
         {
+            // Aquí y no en Refresh: quien entra a mitad de un cruce lo ve negro desde el primero.
+            var current = networkManager.IsConnectedClient ? networkManager.LocalClient.PlayerObject : null;
+            if (current != player)
+            {
+                SetPlayer(current);
+            }
+
             if (player == null)
             {
                 return;
@@ -210,8 +224,6 @@ namespace Submarine.UI
             {
                 deathText.text = ExpeditionHudText.Death(avatar.Vitals.WasKilledByShark);
             }
-
-            SetVisible(portalScreen, IsCrossing);
 
             // La de una avería se ve también a cero, y aunque repare otro. El baúl no usa barra: no tiene progreso.
             var site = crew.Repairs.Aimed;
@@ -265,6 +277,36 @@ namespace Submarine.UI
             {
                 baseScreen.style.opacity = opacity;
             }
+
+            if (crew.Match.Info.Phase != MatchPhase.Ended)
+            {
+                ShowCrossing();
+            }
+        }
+
+        // Entero en el fotograma en que se cambia de fosa. El violeta del portal de la primera, donde no se carga nada, sale y se va de golpe.
+        void ShowCrossing()
+        {
+            var crossing = crew.Dive.Crossing;
+            crossingShade = CrossingShade(crossingShade, crossing.Phase,
+                Mathf.Min(Time.unscaledDeltaTime, MaxCrossingStep) / crew.Dive.FadeTime);
+            var isInstant = Time.unscaledTime < portalScreenEnd;
+            SetVisible(portalScreen, isInstant || (crossing.IsPortal && crossingShade > 0f));
+            portalScreen.style.opacity = isInstant ? 1f : crossingShade;
+            SetVisible(layerScreen, !crossing.IsPortal && crossingShade > 0f);
+            layerScreen.style.opacity = crossingShade;
+        }
+
+        /// <summary>De 0 a 1, lo tapada que queda la imagen después de este fotograma.</summary>
+        /// <param name="step">Lo que cambia en él.</param>
+        public static float CrossingShade(float shade, CrossingPhase phase, float step)
+        {
+            return phase switch
+            {
+                CrossingPhase.Leaving => Mathf.Min(1f, shade + step),
+                CrossingPhase.Arriving => 1f,
+                _ => Mathf.Max(0f, shade - step)
+            };
         }
 
         /// <summary>Entre un fotograma y el siguiente se cruza la puerta de una base.</summary>
@@ -272,12 +314,6 @@ namespace Submarine.UI
 
         void Refresh()
         {
-            var current = networkManager.IsConnectedClient ? networkManager.LocalClient.PlayerObject : null;
-            if (current != player)
-            {
-                SetPlayer(current);
-            }
-
             // Un avatar destruido cuenta como ninguno.
             if (player == null)
             {
@@ -360,6 +396,9 @@ namespace Submarine.UI
                 // Quien vuelve a la partida dentro de una base no ha cruzado nada.
                 watchedPosition = avatar.transform.position;
                 baseCrossTime = float.NegativeInfinity;
+
+                // Quien entra a mitad de un cruce tampoco lo ve.
+                crossingShade = crew.Dive.IsCrossing ? 1f : 0f;
                 notices = crew.Notices;
                 interaction.ActionNoticeRaised += ShowNotice;
                 avatar.Inventory.CargoDropped += ShowCargoDropped;
@@ -400,8 +439,9 @@ namespace Submarine.UI
             limitWarningEnd = 0f;
             SetVisible(spectatePanel, false);
             SetVisible(portalScreen, false);
+            SetVisible(layerScreen, false);
             SetVisible(baseScreen, false);
-            portalScreenEnd = 0f;
+            portalScreenEnd = crossingShade = 0f;
         }
 
         // Oculta y como se ve al morir.
@@ -776,9 +816,9 @@ namespace Submarine.UI
             }
         }
 
-        // Cruce del portal
+        // Cruce de un portal o de una brecha
 
-        bool IsCrossing => Time.unscaledTime < portalScreenEnd;
+        bool IsCrossing => Time.unscaledTime < portalScreenEnd || crossingShade > 0f;
 
         void OnDiveNotice(DiveNotice notice)
         {

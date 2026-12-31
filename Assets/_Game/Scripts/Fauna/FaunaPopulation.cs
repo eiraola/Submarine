@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Submarine.Piloting;
 using Submarine.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -15,7 +16,6 @@ namespace Submarine.Fauna
         {
             public ulong Player;
             public Vector3 Center;
-            public FaunaLayer Layer;
 
             // De la especie que se está contando.
             public int Count;
@@ -32,6 +32,7 @@ namespace Submarine.Fauna
         readonly List<Vector3> living = new List<Vector3>();
         readonly SharkWaits waits = new SharkWaits();
 
+        FaunaLayer layer;
         double nextShoalTime;
 
         public FaunaPopulation(FaunaSettings settings, FishBehavior tuna, FishBehavior shark, FishPaths paths, Crew crew)
@@ -44,8 +45,10 @@ namespace Submarine.Fauna
         }
 
         /// <summary>Mira dónde está cada uno. Antes de preguntar lo demás.</summary>
-        public void Refresh()
+        /// <param name="loadedLayer">Los peces de la fosa cargada.</param>
+        public void Refresh(FaunaLayer loadedLayer)
         {
+            layer = loadedLayer;
             zones.Clear();
             living.Clear();
             // Sin foreach: recorrer una interfaz reserva memoria.
@@ -63,7 +66,7 @@ namespace Submarine.Fauna
                 living.Add(center);
                 if (avatar.IsAboard || Water.IsInWater(feet))
                 {
-                    zones.Add(new Zone { Player = avatar.OwnerClientId, Center = center, Layer = settings.LayerAt(-center.y) });
+                    zones.Add(new Zone { Player = avatar.OwnerClientId, Center = center });
                 }
             }
         }
@@ -79,7 +82,7 @@ namespace Submarine.Fauna
                 }
             }
 
-            return !FishPaths.IsSeen(living, position, 0f, settings);
+            return !FishPaths.IsSeen(living, position, 0f, layer);
         }
 
         /// <summary>Un grupo como mucho en cada intervalo, si falta alguno y hay sitio.</summary>
@@ -94,13 +97,13 @@ namespace Submarine.Fauna
             CountZones(entries, FaunaField.Tuna, now);
             foreach (var zone in zones)
             {
-                if (zone.Count >= FaunaRules.CountAt(zone.Layer.ShoalPoints, -zone.Center.y))
+                if (zone.Count >= FaunaRules.CountAt(layer.ShoalPoints, SeaLevel.DepthOf(zone.Center)))
                 {
                     continue;
                 }
 
                 nextShoalTime = now + settings.ShoalInterval;
-                if (paths.TryFindSpawn(zone.Center, living, zone.Layer, tuna, settings, out point))
+                if (paths.TryFindSpawn(zone.Center, living, layer, tuna, settings, out point))
                 {
                     return true;
                 }
@@ -117,7 +120,7 @@ namespace Submarine.Fauna
             Zone? chosen = null;
             foreach (var zone in zones)
             {
-                var tier = FaunaRules.TierAt(zone.Layer.SharkTiers, -zone.Center.y);
+                var tier = FaunaRules.TierAt(layer.SharkTiers, SeaLevel.DepthOf(zone.Center));
                 if (zone.Count < tier.Max && waits.Count(zone.Player, tier.Wait, now))
                 {
                     chosen ??= zone;
@@ -130,7 +133,7 @@ namespace Submarine.Fauna
                 return false;
             }
 
-            if (!paths.TryFindSpawn(place.Center, living, place.Layer, shark, settings, out point))
+            if (!paths.TryFindSpawn(place.Center, living, layer, shark, settings, out point))
             {
                 waits.Delay(place.Player, now + settings.ShoalInterval);
                 return false;
@@ -174,7 +177,6 @@ namespace Submarine.Fauna
             return count;
         }
 
-        // Los peces no cambian de capa: basta con la profundidad a la que están.
         int CountInZone(NetworkList<FishEntry> entries, byte species, Zone zone, double now)
         {
             var count = 0;
@@ -182,7 +184,7 @@ namespace Submarine.Fauna
             {
                 var entry = entries[i];
                 var position = entry.PositionAt(now);
-                if (entry.Species == species && settings.LayerAt(-position.y) == zone.Layer && IsInZone(zone, position))
+                if (entry.Species == species && IsInZone(zone, position))
                 {
                     count++;
                 }
@@ -191,9 +193,9 @@ namespace Submarine.Fauna
             return count;
         }
 
-        static bool IsInZone(Zone zone, Vector3 position)
+        bool IsInZone(Zone zone, Vector3 position)
         {
-            return (zone.Center - position).sqrMagnitude <= zone.Layer.ZoneRadius * zone.Layer.ZoneRadius;
+            return (zone.Center - position).sqrMagnitude <= layer.ZoneRadius * layer.ZoneRadius;
         }
     }
 }

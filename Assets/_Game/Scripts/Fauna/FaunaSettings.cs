@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Submarine.Fauna
@@ -45,17 +46,19 @@ namespace Submarine.Fauna
         [Header("Capas, de arriba abajo")]
         [SerializeField] FaunaLayer[] layers =
         {
-            new FaunaLayer(0f, 109f, 94f, 105f, 10f, 500f, new[]
+            new FaunaLayer(109f, 94f, 105f, 10f, 500f, new[]
             {
                 new Vector2(10f, 4f), new Vector2(100f, 10f), new Vector2(300f, 10f), new Vector2(520f, 6f)
             }, new[]
             {
                 new SharkTier(0f, 0, 0f), new SharkTier(100f, 1, 90f), new SharkTier(300f, 1, 60f), new SharkTier(420f, 2, 45f)
             }),
-            new FaunaLayer(520f, 65f, 55f, 62f, 520f, 700f, new[] { new Vector2(520f, 4f), new Vector2(700f, 2f) }, new[]
+            new FaunaLayer(65f, 55f, 62f, 500f, 1500f, new[] { new Vector2(500f, 4f), new Vector2(1500f, 2f) }, new[]
             {
-                new SharkTier(520f, 1, 60f), new SharkTier(580f, 2, 45f), new SharkTier(640f, 3, 30f)
-            })
+                new SharkTier(500f, 1, 60f), new SharkTier(833f, 2, 45f), new SharkTier(1167f, 3, 30f)
+            }),
+            new FaunaLayer(65f, 55f, 62f, 1500f, 3500f, new[] { new Vector2(1500f, 2f) }, new[] { new SharkTier(1500f, 3, 30f) }),
+            new FaunaLayer(65f, 55f, 62f, 3500f, 5500f, new[] { new Vector2(3500f, 2f) }, new[] { new SharkTier(3500f, 3, 30f) })
         };
 
         public float FleeAnimationSpeed => fleeAnimationSpeed;
@@ -70,16 +73,7 @@ namespace Submarine.Fauna
         public float DrawMargin => drawMargin;
         public float TurnTime => turnTime;
 
-        /// <summary>La capa a la que pertenece un jugador a esta profundidad, en metros.</summary>
-        public FaunaLayer LayerAt(float depth)
-        {
-            var index = layers.Length - 1;
-            while (index > 0 && depth < layers[index].StartDepth)
-            {
-                index--;
-            }
-
-            return layers[index];
-        }
+        /// <summary>Uno por fosa, en el orden del mapa. Los peces son siempre los de la cargada.</summary>
+        public IReadOnlyList<FaunaLayer> Layers => layers;
     }
 }

@@ -34,7 +34,7 @@ namespace Submarine.World.Tests
                     var count = plan.Layers[layer].Places.Count * settings.ForagePerPlace + settings.ForagePerLayer;
                     foreach (var item in new[] { LootSettings.Seaweed, LootSettings.Shell })
                     {
-                        Assert.AreEqual(count, points.Count(point => point.Stack.Item == item && LayerOf(seed, point) == layer),
+                        Assert.AreEqual(count, points.Count(point => point.Stack.Item == item && point.Layer == layer),
                             $"Semilla {seed}, capa {layer}, objeto {item}");
                     }
                 }
@@ -49,12 +49,12 @@ namespace Submarine.World.Tests
                 var (plan, heights) = TestMaps.Get(seed);
                 foreach (var point in Create(seed, NoLoot))
                 {
-                    var layer = LayerOf(seed, point);
+                    int layer = point.Layer;
                     float x = point.Position.x, z = point.Position.z;
                     Assert.AreEqual(heights.Height(layer, x, z) + Place.GetLootHeight(point.Stack.Item), point.Position.y, 0.01f);
                     Assert.Less(heights.Slope(layer, x, z), settings.ForageSlope);
                     Assert.IsTrue(plan.Layers[layer].Portals.All(portal => portal.DistanceTo(x, z) >= 15.0), $"Semilla {seed}");
-                    Assert.IsTrue(plan.Breaches.All(breach => breach.DistanceTo(x, z) > breach.Width / 2.0), $"Semilla {seed}");
+                    Assert.IsTrue(plan.Layers[layer].FloorBreaches.All(breach => breach.DistanceTo(x, z) > breach.Width / 2.0), $"Semilla {seed}");
                 }
             }
         }
@@ -69,7 +69,10 @@ namespace Submarine.World.Tests
             {
                 for (var j = i + 1; j < all.Count; j++)
                 {
-                    Assert.Greater(Vector3.Distance(all[i].Position, all[j].Position), settings.ForageSpacing);
+                    if (all[i].Layer == all[j].Layer)
+                    {
+                        Assert.Greater(Vector3.Distance(all[i].Position, all[j].Position), settings.ForageSpacing);
+                    }
                 }
             }
         }
@@ -85,21 +88,19 @@ namespace Submarine.World.Tests
         public void NothingGrowsInsideASolid()
         {
             var (plan, heights) = TestMaps.Get(1);
-            Assert.IsEmpty(ForagePlanner.Create(plan, settings, heights, NoLoot, ground => false));
+            Assert.IsEmpty(ForagePlanner.Create(plan, settings, heights, 0, NoLoot, ground => false));
         }
 
         List<LootEntry> Create(int seed, IReadOnlyList<LootEntry> loot)
         {
             var (plan, heights) = TestMaps.Get(seed);
-            return ForagePlanner.Create(plan, settings, heights, loot, ground => true);
-        }
+            var points = new List<LootEntry>();
+            for (var layer = 0; layer < plan.Layers.Length; layer++)
+            {
+                points.AddRange(ForagePlanner.Create(plan, settings, heights, layer, loot, ground => true));
+            }
 
-        // La del suelo más cercano.
-        static int LayerOf(int seed, LootEntry point)
-        {
-            var (plan, heights) = TestMaps.Get(seed);
-            return Enumerable.Range(0, plan.Layers.Length).OrderBy(layer =>
-                Mathf.Abs(heights.Height(layer, point.Position.x, point.Position.z) - point.Position.y)).First();
+            return points;
         }
     }
 }

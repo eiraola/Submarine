@@ -5,6 +5,7 @@
         "Submarine.Loot",
         "Submarine.Piloting",
         "Submarine.Player",
+        "Submarine.World",
         "Unity.Netcode.Runtime",
         "Unity.Collections",
         "Unity.InputSystem"

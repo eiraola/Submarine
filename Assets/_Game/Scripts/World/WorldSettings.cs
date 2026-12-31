@@ -6,7 +6,7 @@ namespace Submarine.World
 {
     /// <summary>
     /// Números del mapa. Solo lectura durante la partida. Cambiar cualquiera cambia los mapas y deja sin valor los guardados.
-    /// Distancias en metros; alturas, negativas hacia abajo.
+    /// Distancias en metros; alturas, las de Unity. Cada fosa tiene las suyas, porque solo hay una cargada.
     /// </summary>
     [CreateAssetMenu(menuName = "Submarine/World Settings", fileName = "WorldSettings")]
     public sealed class WorldSettings : ScriptableObject
@@ -58,21 +58,24 @@ namespace Submarine.World
         [SerializeField, Min(0f)] float initialWreckWidth = 30f;
 
         [Header("Brechas")]
-        [Tooltip("Diámetro de cada una, en el orden en que se colocan.")]
-        [SerializeField] int[] breachDiameters = { 40, 45, 50 };
-
-        [Tooltip("Lo más lejos que queda la primera de la vertical del muelle.")]
+        [Tooltip("Lo más lejos que queda la primera de la primera capa de la vertical del muelle.")]
         [SerializeField, Min(0)] int firstBreachReach = 150;
         [SerializeField, Min(0)] int breachSeparation = 160;
 
-        [Tooltip("Suelo llano alrededor del borde, en la primera capa.")]
+        [Tooltip("Suelo llano alrededor del borde.")]
         [SerializeField, Min(0f)] float breachRing = 15f;
 
-        [Tooltip("Radio del claro que hay debajo, en la segunda capa.")]
+        [Tooltip("Radio del claro que hay debajo, en la capa siguiente.")]
         [SerializeField, Min(0f)] float breachClearing = 30f;
 
-        [Tooltip("Altura a la que las ve el radar.")]
-        [SerializeField] float breachHeight = -510f;
+        [Tooltip("Metros del pozo cerrado que hay bajo cada una y, en la fosa siguiente, sobre su techo. Más de lo que se ve, para que no se distinga la tapa.")]
+        [SerializeField, Min(1f)] float shaftDepth = 70f;
+
+        [Tooltip("Metros que el centro del casco entra en el pozo para pasar a la otra fosa. No cambia los mapas.")]
+        [SerializeField, Min(0f)] float crossingDepth = 10f;
+
+        [Tooltip("Metros bajo el techo, o sobre el suelo, a los que el casco aparece en la otra. No cambia los mapas.")]
+        [SerializeField, Min(0f)] float crossingExit = 12f;
 
         [Header("Depresiones")]
         [SerializeField, Min(0)] int hollowCount = 3;
@@ -183,12 +186,11 @@ namespace Submarine.World
         public float FloatGroundTop => floatGroundTop;
         public Vector3 InitialWreck => initialWreck;
         public float InitialWreckWidth => initialWreckWidth;
-        public IReadOnlyList<int> BreachDiameters => breachDiameters;
         public int FirstBreachReach => firstBreachReach;
         public int BreachSeparation => breachSeparation;
         public float BreachRing => breachRing;
         public float BreachClearing => breachClearing;
-        public float BreachHeight => breachHeight;
+        public float ShaftDepth => shaftDepth;
         public int HollowCount => hollowCount;
         public Vector2Int HollowDiameters => hollowDiameters;
         public int HollowSeparation => hollowSeparation;
@@ -222,6 +224,21 @@ namespace Submarine.World
         public float ForageToPortal => forageToPortal;
         public IReadOnlyList<WorldLayerSettings> Layers => layers;
 
+        public float CrossingDepth => crossingDepth;
+        public float CrossingExit => crossingExit;
+
+        /// <summary>Altura de la superficie del mar en una fosa: su techo y, encima, el alto de las anteriores.</summary>
+        public float GetSurface(int layer)
+        {
+            var surface = layers[layer].Top;
+            for (var i = 0; i < layer; i++)
+            {
+                surface += layers[i].Top - layers[i].Floor;
+            }
+
+            return surface;
+        }
+
         /// <summary>De un llano de un cañón al centro de su pared. Una celda de más, para que ningún triángulo de ella lo pise.</summary>
         public double CanyonMargin => canyonWallWidth / 2.0 + WorldHeights.CellSize;
 
@@ -241,6 +258,12 @@ namespace Submarine.World
 
         [Tooltip("Altura del fondo. El relieve crece hacia arriba.")]
         [SerializeField] float floor;
+
+        [Tooltip("Metros de lado de cada pieza de la pared del borde. Todas tienen las mismas celdas: con piezas mayores hay menos detalle y menos memoria. Tiene que dividir al ancho del mapa.")]
+        [SerializeField, Min(1)] int wallPiece = 100;
+
+        [Tooltip("Diámetro de cada brecha de su suelo, en el orden en que se colocan. En la última capa, ninguna.")]
+        [SerializeField] int[] breachDiameters;
 
         [Tooltip("El ruido ancho no hace cuestas: da suelo o meseta.")]
         [SerializeField] bool isCanyon;
@@ -275,6 +298,8 @@ namespace Submarine.World
 
         public float Top => top;
         public float Floor => floor;
+        public int WallPiece => wallPiece;
+        public IReadOnlyList<int> BreachDiameters => breachDiameters;
         public bool IsCanyon => isCanyon;
         public float PlateauLevel => plateauLevel;
         public WorldNoiseSettings BroadNoise => broadNoise;

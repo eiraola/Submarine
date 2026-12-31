@@ -65,6 +65,9 @@ namespace Submarine.World
         readonly int layerIndex;
         readonly WorldLayerPlan layer;
         readonly DressingLayerSettings table;
+
+        // Las del suelo, y las del techo por el claro que tienen debajo.
+        readonly List<WorldSite> breaches;
         readonly int nodesPerSide;
 
         DressingPlanner(WorldPlan plan, WorldSettings world, DressingSettings settings, WorldHeights heights, int layerIndex)
@@ -76,6 +79,8 @@ namespace Submarine.World
             this.layerIndex = layerIndex;
             layer = plan.Layers[layerIndex];
             table = settings.Layers[layerIndex];
+            breaches = new List<WorldSite>(layer.CeilingBreaches);
+            breaches.AddRange(layer.FloorBreaches);
             nodesPerSide = 2 * world.HalfSize / WorldMeshes.NodeSize;
         }
 
@@ -132,7 +137,7 @@ namespace Submarine.World
             }
 
             var toBreach = double.MaxValue;
-            foreach (var breach in plan.Breaches)
+            foreach (var breach in breaches)
             {
                 toBreach = Math.Min(toBreach, breach.DistanceTo(point.x, point.y) - breach.Width / 2.0);
             }
@@ -240,12 +245,7 @@ namespace Submarine.World
                 }
             }
 
-            if (layerIndex > 0)
-            {
-                return false;
-            }
-
-            foreach (var breach in plan.Breaches)
+            foreach (var breach in layer.FloorBreaches)
             {
                 if (breach.DistanceTo(point.x, point.y) < breach.Width / 2.0 + settings.BreachClearing + radius)
                 {

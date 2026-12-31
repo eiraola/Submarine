@@ -15,7 +15,8 @@ namespace Submarine.World
             Layers = new WorldLayerPlan[settings.Layers.Count];
             for (var i = 0; i < Layers.Length; i++)
             {
-                Layers[i] = new WorldLayerPlan(settings.Layers[i], settings, WorldRandom.Hash(NoiseSeed, i));
+                var above = i == 0 ? new List<WorldSite>() : Layers[i - 1].FloorBreaches;
+                Layers[i] = new WorldLayerPlan(settings.Layers[i], settings, WorldRandom.Hash(NoiseSeed, i), above);
             }
         }
 
@@ -28,11 +29,10 @@ namespace Submarine.World
         public int NoiseSeed { get; }
         public WorldLayerPlan[] Layers { get; }
 
-        /// <summary>Vistas desde la primera capa.</summary>
-        public List<WorldSite> Breaches { get; } = new List<WorldSite>();
+        /// <summary>Solo en la primera capa.</summary>
         public List<WorldSite> Hollows { get; } = new List<WorldSite>();
 
-        /// <summary>Lo que detecta el radar, siempre en el mismo orden.</summary>
+        /// <summary>Lo que detecta el radar en cada fosa, siempre en el mismo orden.</summary>
         public List<WorldContact> Contacts { get; } = new List<WorldContact>();
 
         /// <summary>Resume el mapa: dos equipos con la misma cifra tienen el mismo.</summary>
@@ -51,9 +51,11 @@ namespace Submarine.World
         // Si no, el centro del mapa caería siempre en el mismo punto del ruido, el que vale la mitad.
         readonly double mountainX, mountainZ;
 
-        public WorldLayerPlan(WorldLayerSettings settings, WorldSettings world, int seed)
+        /// <param name="ceilingBreaches">Las del suelo de la capa de encima: son las mismas.</param>
+        public WorldLayerPlan(WorldLayerSettings settings, WorldSettings world, int seed, List<WorldSite> ceilingBreaches)
         {
             Settings = settings;
+            CeilingBreaches = ceilingBreaches;
             this.world = world;
             broadNoise = new WorldNoise(seed, settings.BroadNoise.Width);
             mountainNoise = new WorldNoise(WorldRandom.Hash(seed, 1), world.Mountains.Width);
@@ -63,6 +65,12 @@ namespace Submarine.World
         }
 
         public WorldLayerSettings Settings { get; }
+
+        /// <summary>Por las que se vuelve a la capa de encima. Ninguna en la primera.</summary>
+        public List<WorldSite> CeilingBreaches { get; }
+
+        /// <summary>Por las que se baja a la siguiente. Ninguna en la última.</summary>
+        public List<WorldSite> FloorBreaches { get; } = new List<WorldSite>();
 
         /// <summary>En el orden de la tabla de la capa.</summary>
         public List<WorldSite> Places { get; } = new List<WorldSite>();
@@ -178,11 +186,13 @@ namespace Submarine.World
 
     public readonly struct WorldContact
     {
+        public readonly int Layer;
         public readonly RadarShape Shape;
         public readonly double Width, X, Height, Z;
 
-        public WorldContact(RadarShape shape, double width, double x, double height, double z)
+        public WorldContact(int layer, RadarShape shape, double width, double x, double height, double z)
         {
+            Layer = layer;
             Shape = shape;
             Width = width;
             X = x;

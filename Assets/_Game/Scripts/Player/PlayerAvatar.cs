@@ -11,8 +11,7 @@ namespace Submarine.Player
 {
     /// <summary>
     /// El propietario anda, nada, mira, pilota, lleva el radar y usa el periscopio, los demás ven su nombre y el anfitrión corrige saltos y caídas.
-    /// Su sitio en el Foso, que es lo que viaja por la red, está en un hijo vacío; él mismo está en coordenadas de Unity y no cuelga del mar.
-    /// A bordo, los dos son el de la copia de la cabina, y se dibuja en el casco.
+    /// A bordo, su posición es la de la copia de la cabina, y se dibuja en el casco.
     /// </summary>
     public sealed class PlayerAvatar : NetworkBehaviour
     {
@@ -43,8 +42,6 @@ namespace Submarine.Player
         [SerializeField] PlayerInventory inventory;
         [SerializeField] PlayerSuit suit;
         [SerializeField] PlayerEffects effects;
-
-        [Tooltip("En un hijo vacío: su posición local es la de los pies en el Foso, no un sitio de la escena.")]
         [SerializeField] NetworkTransform networkTransform;
         [SerializeField] GameObject head;
         [SerializeField] GameObject visuals;
@@ -121,10 +118,7 @@ namespace Submarine.Player
 
         public Crew Crew { get; private set; }
 
-        /// <summary>Los pies, en el Foso. En la copia de la cabina si va a bordo.</summary>
-        public Vector3 Position => networkTransform.transform.localPosition;
-
-        /// <summary>En Unity. En la copia de la cabina si va a bordo.</summary>
+        /// <summary>En la copia de la cabina si va a bordo.</summary>
         public Vector3 Eyes => transform.position + Vector3.up * Water.EyeHeight;
 
         /// <summary>Con la inclinación. Solo en el propietario.</summary>
@@ -134,11 +128,11 @@ namespace Submarine.Player
         public Vector3 HarpoonPosition => (IsOwner ? viewHarpoon : handHarpoon).transform.position;
 
         /// <summary>
-        /// Solo en el anfitrión, y en el Foso. Tras un traslado sigue llegando un momento la posición anterior, que no cuenta.
+        /// Solo en el anfitrión. Tras un traslado sigue llegando un momento la posición anterior, que no cuenta.
         /// </summary>
-        public Vector3 HostPosition => IsStale(Position, lastValidPosition, IsArriving)
+        public Vector3 HostPosition => IsStale(transform.position, lastValidPosition, IsArriving)
             ? lastValidPosition
-            : Position;
+            : transform.position;
 
         /// <summary>Solo en el anfitrión. Cierto mientras le llega un traslado.</summary>
         public bool IsArriving => Time.time < arrivalEnd;
@@ -151,16 +145,6 @@ namespace Submarine.Player
 
         public override void OnNetworkSpawn()
         {
-            // El anfitrión lo crea en el Foso, y así llega. Al propietario Netcode no le da el del hijo, y publicaría un cero.
-            // El anfitrión no convierte el de otro: el mensaje sale después y llevaría su altura del mar.
-            networkTransform.transform.SetLocalPositionAndRotation(transform.position, transform.rotation);
-            if (IsOwner)
-            {
-                transform.position = WorldOrigin.ToUnity(Position);
-            }
-
-            WorldOrigin.Moved += OnSeaMoved;
-
             headOffset = head.transform.localPosition;
 
             // Colgada de la copia de la cabina, a 1000 m, perdería precisión al dibujarla en un casco lejos de ella.
@@ -174,7 +158,7 @@ namespace Submarine.Player
             {
                 // Netcode avisa si se escribe la variable antes de este momento.
                 playerName.Value = Identity.Name;
-                safePosition = lastValidPosition = Position;
+                safePosition = lastValidPosition = transform.position;
                 InvokeRepeating(nameof(CheckMovement), CheckInterval, CheckInterval);
             }
 
@@ -200,7 +184,6 @@ namespace Submarine.Player
 
         public override void OnNetworkDespawn()
         {
-            WorldOrigin.Moved -= OnSeaMoved;
             CancelInvoke();
 
             // Al cerrar el juego puede haberse destruido antes.
@@ -289,26 +272,13 @@ namespace Submarine.Player
             {
                 // De pie y quieto.
             }
-            else if (Water.IsInWater(Position))
+            else if (Water.IsInWater(transform.position))
             {
                 Swim();
             }
             else
             {
                 Walk();
-            }
-
-            // Lo que viaja por la red. Se decide con el dato: con el mar subido, un nadador puede estar en Unity a la altura de la cabina.
-            var position = Vessel.IsInCabin(Position) ? transform.position : WorldOrigin.ToFoso(transform.position);
-            networkTransform.transform.SetLocalPositionAndRotation(position, transform.rotation);
-        }
-
-        // También el de un muerto. La cabina no se mueve con el mar.
-        void OnSeaMoved(float rise)
-        {
-            if (!Vessel.IsInCabin(Position))
-            {
-                transform.position += Vector3.up * rise;
             }
         }
 
@@ -356,11 +326,11 @@ namespace Submarine.Player
             }
 
             // Se suma al nado en vez de sustituirlo, para poder salir de entre el casco y el portal.
-            isRepelled = Crew.Portals.TryRepel(Position + body.center, isRepelled, out var portalPush);
+            isRepelled = Crew.Portals.TryRepel(transform.position + body.center, isRepelled, out var portalPush);
 
             // Techo: solo asoma la cabeza. Quien viene de una caída baja hasta ahí.
             var step = knockStep + (swimVelocity + portalPush) * Time.deltaTime;
-            var toSurface = Water.FloatingFeet - Position.y;
+            var toSurface = Water.FloatingFeet - transform.position.y;
             if (step.y > toSurface)
             {
                 step.y = Mathf.Max(toSurface, -SwimSpeed * Time.deltaTime);
@@ -440,8 +410,7 @@ namespace Submarine.Player
         {
             var center = transform.position + body.center + step;
             var halfSize = new Vector3(body.radius, body.height / 2f, body.radius);
-            var ceiling = WorldOrigin.ToUnity(Vector3.up * (Water.FloatingFeet + body.center.y)).y;
-            var push = Crew.Vessel.PushOutOfHull(center, halfSize, ceiling);
+            var push = Crew.Vessel.PushOutOfHull(center, halfSize, Water.FloatingFeet + body.center.y);
             return Vector3.ClampMagnitude(push, MaxHullPush * Time.deltaTime);
         }
 
@@ -505,36 +474,27 @@ namespace Submarine.Player
 
         // Dibujo, desde Crew
 
-        /// <summary>Lleva a los de otros equipos a donde dice la red. El propietario ya está: se mueve él.</summary>
-        public void Place()
-        {
-            if (!IsOwner)
-            {
-                transform.SetPositionAndRotation(WorldOrigin.ToUnity(Position), networkTransform.transform.localRotation);
-            }
-        }
-
         /// <summary>Coloca la cabeza y el cuerpo donde se ven: a bordo, dentro del casco. Los ojos de quien usa el periscopio, en él.</summary>
         /// <param name="isViewer">Por sus ojos se mira en este equipo.</param>
         public void PlaceBody(Vessel vessel, bool isViewer, bool isVisible)
         {
             visuals.SetActive(isVisible);
 
-            var hasHarpoon = IsAlive && Water.IsInOpenWater(Position);
+            var hasHarpoon = IsAlive && Water.IsInOpenWater(transform.position);
             handHarpoon.SetActive(hasHarpoon);
             viewHarpoon.SetActive(hasHarpoon);
 
             // La copia de la cabina está fuera del agua: a bordo también se apaga.
-            glow.enabled = IsAlive && Water.IsInWater(Position);
+            glow.enabled = IsAlive && Water.IsInWater(transform.position);
 
             // Solo la de quien mira. En una base quemaría las paredes.
-            farGlow.enabled = glow.enabled && isViewer && !WorldInteriors.IsInside(Position);
+            farGlow.enabled = glow.enabled && isViewer && !WorldInteriors.IsInside(transform.position);
 
             if (isVisible)
             {
-                var isSeated = Vessel.IsInCabin(Position)
+                var isSeated = Vessel.IsInCabin(transform.position)
                     && vessel.FindSeat(OwnerClientId) is Seat place && place != vessel.PeriscopeSeat;
-                diverAnimation.Show(Position, transform.forward, isSeated);
+                diverAnimation.Show(transform.position, transform.forward, isSeated);
             }
             else
             {
@@ -549,7 +509,7 @@ namespace Submarine.Player
 
             var position = transform.position;
             var rotation = transform.rotation;
-            if (Vessel.IsInCabin(Position))
+            if (Vessel.IsInCabin(position))
             {
                 position = vessel.ToHull(position);
                 rotation = vessel.transform.rotation * rotation;
@@ -582,7 +542,7 @@ namespace Submarine.Player
 
         // Correcciones y traslados, en el anfitrión
 
-        /// <summary>Lleva al jugador a este punto del Foso: del muelle, del agua o de la copia de la cabina.</summary>
+        /// <summary>Lleva al jugador a este punto, del muelle, del agua o de la copia de la cabina.</summary>
         public void MoveTo(Vector3 position)
         {
             safePosition = lastValidPosition = position;
@@ -590,10 +550,10 @@ namespace Submarine.Player
             ReturnToRpc(position);
         }
 
-        /// <summary>Con un punto del Foso. En el anfitrión cuenta también el punto al que se le acaba de enviar.</summary>
+        /// <summary>En el anfitrión cuenta también el punto al que se le acaba de enviar.</summary>
         public bool IsNear(Vector3 point, float distance)
         {
-            return Vector3.Distance(Position, point) < distance
+            return Vector3.Distance(transform.position, point) < distance
                 || (IsServer && Vector3.Distance(lastValidPosition, point) < distance);
         }
 
@@ -610,7 +570,7 @@ namespace Submarine.Player
                 return;
             }
 
-            var position = Position;
+            var position = transform.position;
 
             // Se ha colado, o aún llega su posición anterior al traslado. Al que se cuela no se le deja sentado.
             if (Vessel.IsInCabin(position) != IsAboard)
@@ -657,7 +617,6 @@ namespace Submarine.Player
             Teleport(position, transform.rotation);
         }
 
-        /// <param name="position">En el Foso, o en la copia de la cabina.</param>
         void Teleport(Vector3 position, Quaternion rotation)
         {
             // Encendido, el CharacterController impediría el cambio de posición.
@@ -665,8 +624,7 @@ namespace Submarine.Player
             swimVelocity = Vector3.zero;
             knockLeft = 0f;
             isRepelled = false;
-            networkTransform.Teleport(position, rotation, networkTransform.transform.localScale);
-            transform.SetPositionAndRotation(WorldOrigin.ToUnity(position), rotation);
+            networkTransform.Teleport(position, rotation, transform.localScale);
         }
     }
 }

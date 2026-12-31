@@ -482,3 +482,99 @@ MonoBehaviour:
       groups:
       - models: 12000000i
         scales: {x: 1.6, y: 2}
+  - patchesPerNode: 55
+    hasShortcutSigns: 0
+    flat:
+      patchRadius: 7
+      groups:
+      - models: 07000000090000000a0000001c0000001e00000017000000i
+        scales: {x: 0.8, y: 1.6}
+      - models: 0d00000022000000i
+        scales: {x: 1, y: 2}
+    slope:
+      patchRadius: 13
+      groups:
+      - models: 11000000250000001000000024000000i
+        scales: {x: 2, y: 5}
+      - models: 1d0000001d0000001d0000000a0000001e000000i
+        scales: {x: 1.6, y: 3.2}
+    nearBreach:
+      patchRadius: 12
+      groups:
+      - models: 1f0000002100000023000000i
+        scales: {x: 1, y: 2}
+    nearBase:
+      patchRadius: 12
+      groups:
+      - models: 14000000200000002600000028000000i
+        scales: {x: 1, y: 2}
+    rare:
+      patchRadius: 0
+      groups:
+      - models: 18000000i
+        scales: {x: 0.8, y: 1.6}
+      - models: 27000000i
+        scales: {x: 1, y: 1.5}
+    pathLights:
+      patchRadius: 0
+      groups:
+      - models: 0a0000001e000000i
+        scales: {x: 2.8, y: 3.2}
+    toBreach:
+      patchRadius: 0
+      groups:
+      - models: 1f000000i
+        scales: {x: 1.6, y: 2}
+    toBase:
+      patchRadius: 0
+      groups:
+      - models: 12000000i
+        scales: {x: 1.6, y: 2}
+  - patchesPerNode: 55
+    hasShortcutSigns: 0
+    flat:
+      patchRadius: 7
+      groups:
+      - models: 07000000090000000a0000001c0000001e00000017000000i
+        scales: {x: 0.8, y: 1.6}
+      - models: 0d00000022000000i
+        scales: {x: 1, y: 2}
+    slope:
+      patchRadius: 13
+      groups:
+      - models: 11000000250000001000000024000000i
+        scales: {x: 2, y: 5}
+      - models: 1d0000001d0000001d0000000a0000001e000000i
+        scales: {x: 1.6, y: 3.2}
+    nearBreach:
+      patchRadius: 12
+      groups:
+      - models: 1f0000002100000023000000i
+        scales: {x: 1, y: 2}
+    nearBase:
+      patchRadius: 12
+      groups:
+      - models: 14000000200000002600000028000000i
+        scales: {x: 1, y: 2}
+    rare:
+      patchRadius: 0
+      groups:
+      - models: 18000000i
+        scales: {x: 0.8, y: 1.6}
+      - models: 27000000i
+        scales: {x: 1, y: 1.5}
+    pathLights:
+      patchRadius: 0
+      groups:
+      - models: 0a0000001e000000i
+        scales: {x: 2.8, y: 3.2}
+    toBreach:
+      patchRadius: 0
+      groups:
+      - models: 1f000000i
+        scales: {x: 1.6, y: 2}
+    toBase:
+      patchRadius: 0
+      groups:
+      - models: 12000000i
+        scales: {x: 1.6, y: 2}

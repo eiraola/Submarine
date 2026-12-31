@@ -31,6 +31,9 @@ namespace Submarine.Player
 
         public bool IsCarried => CarrierId != Seat.Nobody;
 
+        /// <summary>En el mar, en una base o en el muelle, sin nadie que lo lleve.</summary>
+        public bool IsOutside => !IsCarried && !Vessel.IsInCabin(Position);
+
         /// <summary>Ha llegado a bordo: ya no caduca.</summary>
         public bool IsRescued => double.IsPositiveInfinity(Deadline);
 

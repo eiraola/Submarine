@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Submarine.World
 {
     /// <summary>
-    /// Dónde crecen las algas y las conchas de un mapa: junto a cada lugar y sueltas por cada capa. Siempre los mismos puntos para la misma semilla.
+    /// Dónde crecen las algas y las conchas de una fosa: junto a cada lugar y sueltas. Siempre los mismos puntos para la misma semilla.
     /// Los reparte el anfitrión como botín: no cuentan en la comprobación del mapa.
     /// </summary>
     public sealed class ForagePlanner
@@ -24,67 +24,69 @@ namespace Submarine.World
         readonly WorldPlan plan;
         readonly WorldSettings settings;
         readonly WorldHeights heights;
+        readonly int layer;
         readonly Func<Vector3, bool> isFree;
         readonly WorldRandom random;
         readonly List<Vector3> taken = new List<Vector3>();
         readonly List<LootEntry> points = new List<LootEntry>();
 
-        ForagePlanner(WorldPlan plan, WorldSettings settings, WorldHeights heights, Func<Vector3, bool> isFree)
+        ForagePlanner(WorldPlan plan, WorldSettings settings, WorldHeights heights, int layer, Func<Vector3, bool> isFree)
         {
             this.plan = plan;
             this.settings = settings;
             this.heights = heights;
+            this.layer = layer;
             this.isFree = isFree;
-            random = new WorldRandom(WorldRandom.Hash(plan.NoiseSeed, Task));
+            random = new WorldRandom(WorldRandom.Hash(plan.NoiseSeed, Task, layer));
         }
 
-        /// <param name="loot">El botín del mapa: se deja sitio a su alrededor.</param>
+        /// <param name="layer">La fosa cargada: las demás no tienen colisión.</param>
+        /// <param name="loot">El botín del mapa: se deja sitio alrededor del de esa fosa.</param>
         /// <param name="isFree">Si no hay nada sólido en ese punto del suelo.</param>
         /// <returns>Uno por objeto, sin identificador.</returns>
-        public static List<LootEntry> Create(WorldPlan plan, WorldSettings settings, WorldHeights heights,
+        public static List<LootEntry> Create(WorldPlan plan, WorldSettings settings, WorldHeights heights, int layer,
             IReadOnlyList<LootEntry> loot, Func<Vector3, bool> isFree)
         {
-            var planner = new ForagePlanner(plan, settings, heights, isFree);
+            var planner = new ForagePlanner(plan, settings, heights, layer, isFree);
             foreach (var entry in loot)
             {
-                planner.taken.Add(entry.Position);
+                if (entry.Layer == layer)
+                {
+                    planner.taken.Add(entry.Position);
+                }
             }
 
-            for (var layer = 0; layer < plan.Layers.Length; layer++)
-            {
-                planner.FillLayer(layer);
-            }
-
+            planner.FillLayer();
             return planner.points;
         }
 
-        void FillLayer(int layer)
+        void FillLayer()
         {
             foreach (var place in plan.Layers[layer].Places)
             {
-                Fill(layer, settings.ForagePerPlace, () => PickNear(place));
+                Fill(settings.ForagePerPlace, () => PickNear(place));
             }
 
-            Fill(layer, settings.ForagePerLayer, PickAnywhere);
+            Fill(settings.ForagePerLayer, PickAnywhere);
         }
 
-        void Fill(int layer, int count, Func<Vector2> pick)
+        void Fill(int count, Func<Vector2> pick)
         {
             foreach (var item in Items)
             {
                 for (var i = 0; i < count; i++)
                 {
-                    TryAdd(layer, item, pick);
+                    TryAdd(item, pick);
                 }
             }
         }
 
-        void TryAdd(int layer, int item, Func<Vector2> pick)
+        void TryAdd(int item, Func<Vector2> pick)
         {
             for (var attempt = 0; attempt < MaxAttempts; attempt++)
             {
                 var spot = pick();
-                if (!IsAllowed(layer, spot))
+                if (!IsAllowed(spot))
                 {
                     continue;
                 }
@@ -94,7 +96,7 @@ namespace Submarine.World
                 if (IsApart(position) && isFree(ground))
                 {
                     taken.Add(position);
-                    points.Add(new LootEntry { Stack = new ItemStack(item, 1), Position = position });
+                    points.Add(new LootEntry { Stack = new ItemStack(item, 1), Position = position, Layer = (byte)layer });
                     return;
                 }
             }
@@ -116,7 +118,7 @@ namespace Submarine.World
             float PickSide() => (float)((random.Unit() * 2.0 - 1.0) * reach);
         }
 
-        bool IsAllowed(int layer, Vector2 spot)
+        bool IsAllowed(Vector2 spot)
         {
             foreach (var portal in plan.Layers[layer].Portals)
             {
@@ -126,9 +128,10 @@ namespace Submarine.World
                 }
             }
 
-            return IsOutside(plan.Breaches, spot) && IsOutside(plan.Layers[layer].Places, spot)
-                && IsFlat(layer, spot) && IsFlat(layer, spot + Vector2.right * FootRadius) && IsFlat(layer, spot + Vector2.left * FootRadius)
-                && IsFlat(layer, spot + Vector2.up * FootRadius) && IsFlat(layer, spot + Vector2.down * FootRadius);
+            return IsOutside(plan.Layers[layer].CeilingBreaches, spot) && IsOutside(plan.Layers[layer].FloorBreaches, spot)
+                && IsOutside(plan.Layers[layer].Places, spot)
+                && IsFlat(spot) && IsFlat(spot + Vector2.right * FootRadius) && IsFlat(spot + Vector2.left * FootRadius)
+                && IsFlat(spot + Vector2.up * FootRadius) && IsFlat(spot + Vector2.down * FootRadius);
         }
 
         // De lo construido. Una base puede ser hueca: dentro no se tocaría nada.
@@ -145,7 +148,7 @@ namespace Submarine.World
             return true;
         }
 
-        bool IsFlat(int layer, Vector2 spot) => heights.Slope(layer, spot.x, spot.y) < settings.ForageSlope;
+        bool IsFlat(Vector2 spot) => heights.Slope(layer, spot.x, spot.y) < settings.ForageSlope;
 
         bool IsApart(Vector3 position)
         {

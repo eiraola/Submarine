@@ -31,6 +31,9 @@ namespace Submarine.World.Tests
         // Por encima de todas las montañas.
         const float OverMountains = -50f;
 
+        // Metros sobre el suelo de un cañón, por encima de sus mesetas.
+        const float OverCanyon = 150f;
+
         readonly int seed;
 
         Scene scene;
@@ -40,6 +43,7 @@ namespace Submarine.World.Tests
         WorldTerrain terrain;
         Vector3 hullSize;
         int obstacles;
+        int shownLayer;
 
         public WorldTerrainTests(int seed)
         {
@@ -59,10 +63,21 @@ namespace Submarine.World.Tests
             Physics.SyncTransforms();
         }
 
+        void Show(int layer)
+        {
+            if (shownLayer != layer)
+            {
+                terrain.Load(layer);
+                shownLayer = layer;
+                Physics.SyncTransforms();
+            }
+        }
+
         // Avanza como Vessel. Si el casco va a solapar la roca sin que el primer barrido la vea, no puede perderse el golpe.
         [Test]
         public void TheHullNeverMissesAWall([Values(0f, 45f, 90f, 180f, 270f)] float heading, [Values(1f, -1f)] float sign)
         {
+            Show(0);
             const float start = 278f;
             const float step = 0.27f;
             const float margin = 0.05f;
@@ -114,6 +129,44 @@ namespace Submarine.World.Tests
             bool Overlaps(Vector3 center) => physics.OverlapBox(center, size / 2f, new Collider[1], rotation, obstacles) > 0;
         }
 
+        // Por los dos lados de cada brecha y con cualquier rumbo: donde aparece cabe el casco que se ve, y no vuelve a cruzar.
+        [Test]
+        public void TheHullFitsWhereItAppears([Values(0, 1, 2)] int upper, [Values] bool isDown,
+            [Values(0f, 30f, 60f, 90f, 120f, 150f)] float heading)
+        {
+            var from = isDown ? upper : upper + 1;
+            var to = isDown ? upper + 1 : upper;
+            Show(to);
+            var limits = settings.Layers[from];
+            var height = isDown ? limits.Floor - settings.CrossingDepth : limits.Top + settings.CrossingDepth;
+            foreach (var breach in plan.Layers[upper].FloorBreaches)
+            {
+                var hull = new Vector3(breach.X + 5f, height, breach.Z);
+                Assert.IsTrue(WorldMap.TryFindCrossing(plan, settings, from, hull, out var layer, out var exit));
+                Assert.AreEqual(to, layer);
+                Assert.AreEqual(new Vector2(breach.X, breach.Z), new Vector2(exit.x, exit.z));
+                Assert.AreEqual(0, physics.OverlapBox(exit, settings.PassageSize / 2f, new Collider[1], Quaternion.Euler(0f, heading, 0f), obstacles));
+                Assert.IsFalse(WorldMap.TryFindCrossing(plan, settings, layer, exit, out _, out _));
+            }
+        }
+
+        // Una depresión es casi tan honda como lo que hay que entrar en un pozo.
+        [Test]
+        public void OnlyTheShaftsLeadToTheOtherTrench()
+        {
+            var depth = settings.Layers[0].Floor - settings.CrossingDepth;
+            var breach = plan.Layers[0].FloorBreaches[0];
+            var hollow = plan.Hollows[0];
+            Assert.IsFalse(WorldMap.TryFindCrossing(plan, settings, 0, new Vector3(hollow.X, depth - 1f, hollow.Z), out _, out _));
+            Assert.IsFalse(WorldMap.TryFindCrossing(plan, settings, 0, new Vector3(breach.X, depth + 0.1f, breach.Z), out _, out _));
+
+            // Bajo una brecha del techo no hay otra en el suelo, y del fondo de la última no se pasa.
+            Assert.IsFalse(WorldMap.TryFindCrossing(plan, settings, 1, new Vector3(breach.X, settings.Layers[1].Floor - 50f, breach.Z), out _, out _));
+            var last = plan.Layers.Length - 1;
+            var arrival = plan.Layers[last].CeilingBreaches[0];
+            Assert.IsFalse(WorldMap.TryFindCrossing(plan, settings, last, new Vector3(arrival.X, settings.Layers[last].Floor - 50f, arrival.Z), out _, out _));
+        }
+
         [OneTimeTearDown]
         public void TearDown()
         {
@@ -126,13 +179,24 @@ namespace Submarine.World.Tests
         }
 
         // Ninguno llega a la otra cara de la roca.
-        [TestCase(OverMountains, -1f, 467f, TestName = "El suelo de la primera capa no tiene grietas")]
-        [TestCase(-600f, 1f, 85f, TestName = "El techo de la segunda capa no tiene grietas")]
-        public void OnlyTheBreachesAreOpen(float height, float direction, float length)
+        [TestCase(0, false, 450f)]
+        [TestCase(1, false, OverCanyon)]
+        [TestCase(2, false, OverCanyon)]
+        [TestCase(3, false, OverCanyon)]
+        [TestCase(1, true, 80f)]
+        [TestCase(2, true, 80f)]
+        [TestCase(3, true, 80f)]
+        public void OnlyTheBreachesAreOpen(int layer, bool isCeiling, float distance)
         {
+            Show(layer);
+            var limits = settings.Layers[layer];
+            var height = isCeiling ? limits.Top - distance : limits.Floor + distance;
+            var direction = isCeiling ? 1f : -1f;
+            var length = distance + (isCeiling ? 5f : 17f);
+            var breaches = isCeiling ? plan.Layers[layer].CeilingBreaches : plan.Layers[layer].FloorBreaches;
             foreach (var point in ListPoints())
             {
-                var toRim = DistanceToRim(point);
+                var toRim = DistanceToRim(point, breaches);
                 if (Mathf.Abs(toRim) > RimTolerance)
                 {
                     var hits = physics.Raycast(new Vector3(point.x, height, point.y), Vector3.up * direction, length, obstacles);
@@ -142,31 +206,33 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void TheHeightIsTheOneOfTheCollider([Values(0, 1)] int layer)
+        public void TheHeightIsTheOneOfTheCollider([Values(0, 1, 2, 3)] int layer)
         {
+            Show(layer);
             foreach (var point in ListPoints())
             {
-                if (layer == 0 && DistanceToRim(point) < RimTolerance)
+                if (DistanceToRim(point, plan.Layers[layer].FloorBreaches) < RimTolerance)
                 {
                     continue;
                 }
 
-                var start = new Vector3(point.x, layer == 0 ? OverMountains : -600f, point.y);
+                var start = new Vector3(point.x, layer == 0 ? OverMountains : settings.Layers[layer].Floor + OverCanyon, point.y);
                 Assert.IsTrue(physics.Raycast(start, Vector3.down, out var hit, 520f, obstacles), $"Grieta en {point}");
                 Assert.AreEqual(terrain.Heights.Height(layer, point.x, point.y), hit.point.y, Tolerance, $"En {point}");
             }
         }
 
         [Test]
-        public void TheBorderIsClosedFromTheBottomToTheSurface()
+        public void TheBorderIsClosedFromTheBottomToTheTop([Values(0, 1, 2, 3)] int layer)
         {
+            Show(layer);
             var sides = new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
             foreach (var side in sides)
             {
                 var along = Vector3.Cross(Vector3.up, side);
                 for (var offset = -Limit; offset <= Limit; offset += RayStep)
                 {
-                    for (var height = -705f; height < 5f; height += 2f * RayStep)
+                    for (var height = settings.Layers[layer].Floor - 5f; height < settings.Layers[layer].Top + 5f; height += 2f * RayStep)
                     {
                         // Desde muy cerca: así no se cruza el suelo que sube.
                         var start = side * 293.9f + along * offset + Vector3.up * height;
@@ -178,13 +244,15 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void TwoNodesHaveTheSameNormalsWhereTheyMeet()
+        public void TwoNodesHaveTheSameNormalsWhereTheyMeet([Values(0, 1, 2, 3)] int layer)
         {
+            Show(layer);
             var normals = new Dictionary<Vector3, Vector3>();
             var shared = 0;
             foreach (var part in terrain.GetComponentsInChildren<MeshFilter>())
             {
-                if (!part.name.StartsWith("Floor"))
+                // Los pozos no: su arista con el suelo es viva.
+                if (!part.name.StartsWith("Floor "))
                 {
                     continue;
                 }
@@ -201,14 +269,15 @@ namespace Submarine.World.Tests
                 }
             }
 
-            // En dos capas, cinco uniones de 301 puntos en cada dirección. En sus 25 cruces se juntan cuatro nodos: uno más.
-            Assert.AreEqual(2 * (2 * 5 * 301 + 25), shared);
+            // Cinco uniones de 301 puntos en cada dirección. En sus 25 cruces se juntan cuatro nodos: uno más.
+            Assert.AreEqual(2 * 5 * 301 + 25, shared);
         }
 
         // El de choque, por todos los tramos. El visible es más largo que los más estrechos.
         [Test]
-        public void TheHullFollowsEveryPathAndTurnsInIt([Values(0, 1)] int layer)
+        public void TheHullFollowsEveryPathAndTurnsInIt([Values(0, 1, 2, 3)] int layer)
         {
+            Show(layer);
             foreach (var path in plan.Layers[layer].Paths)
             {
                 var sinceTurn = TurnEvery;
@@ -237,8 +306,9 @@ namespace Submarine.World.Tests
 
         // Donde el camino tiene todo su ancho cabe el casco que se ve, con cualquier rumbo.
         [Test]
-        public void TheVisibleHullTurnsWhereThePathIsWide([Values(0, 1)] int layer)
+        public void TheVisibleHullTurnsWhereThePathIsWide([Values(0, 1, 2, 3)] int layer)
         {
+            Show(layer);
             var count = 0;
             foreach (var path in plan.Layers[layer].Paths)
             {
@@ -262,18 +332,30 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void TheHullCrossesTheBreaches([Values(0f, 45f, 90f)] float heading)
+        public void TheHullEntersTheWholeShaftOfTheBreaches([Values(0f, 45f, 90f)] float heading)
         {
-            foreach (var breach in plan.Breaches)
+            for (var layer = 0; layer < plan.Layers.Length; layer++)
             {
-                Assert.IsFalse(CastHull(new Vector3(breach.X, -480f, breach.Z), Vector3.down, heading, out _), "Al bajar");
-                Assert.IsFalse(CastHull(new Vector3(breach.X, -580f, breach.Z), Vector3.up, heading, out _), "Al subir");
+                Show(layer);
+                AssertShafts(plan.Layers[layer].FloorBreaches, settings.Layers[layer].Floor + 20f, Vector3.down);
+                AssertShafts(plan.Layers[layer].CeilingBreaches, settings.Layers[layer].Top - 20f, Vector3.up);
+            }
+
+            // Hasta la tapa del pozo, ni antes ni más allá.
+            void AssertShafts(List<WorldSite> breaches, float start, Vector3 direction)
+            {
+                foreach (var breach in breaches)
+                {
+                    Assert.IsTrue(CastHull(new Vector3(breach.X, start, breach.Z), direction, heading, out var hit), "Sin tapa");
+                    Assert.AreEqual(20f + settings.ShaftDepth - settings.PassageSize.y / 2f, hit.distance, 0.5f);
+                }
             }
         }
 
         [Test]
         public void TheHullStopsInTheHollows([Values(0f, 45f, 90f)] float heading)
         {
+            Show(0);
             foreach (var hollow in plan.Hollows)
             {
                 Assert.IsTrue(CastHull(new Vector3(hollow.X, -480f, hollow.Z), Vector3.down, heading, out var hit));
@@ -282,69 +364,22 @@ namespace Submarine.World.Tests
             }
         }
 
+        // Las piezas se reutilizan: no puede quedar nada de la otra fosa.
         [Test]
-        public void AHiddenLayerDoesNotCollide()
+        public void AfterChangingTrenchOnlyTheLoadedOneCollides()
         {
-            var start = new Vector3(plan.Hollows[0].X, -490f, plan.Hollows[0].Z);
-            terrain.SetLayerActive(0, false);
-            try
+            var hollow = new Vector3(plan.Hollows[0].X, 0f, plan.Hollows[0].Z);
+            foreach (var layer in new[] { 0, 1, 3, 0, 2, 1 })
             {
-                Assert.IsTrue(physics.Raycast(start - Vector3.up * 60f, Vector3.up, 100f, obstacles), "Sin techo");
-                Assert.IsFalse(physics.Raycast(start, Vector3.down, 25f, obstacles), "El suelo sigue");
+                Show(layer);
+                var limits = settings.Layers[layer];
+
+                // Desde arriba del todo se cruza todo su alto: solo está su suelo. Y sobre él, solo su techo.
+                Assert.IsTrue(physics.Raycast(hollow + Vector3.up * (limits.Top - 1f), Vector3.down, out var hit, 2100f, obstacles), "Sin suelo");
+                Assert.AreEqual(terrain.Heights.Height(layer, hollow.x, hollow.z), hit.point.y, Tolerance, $"Suelo de la {layer + 1}");
+                Assert.AreEqual(layer > 0, physics.Raycast(hit.point + Vector3.up, Vector3.up, out hit, 2100f, obstacles), $"Techo de la {layer + 1}");
+                Assert.IsTrue(layer == 0 || Mathf.Abs(hit.point.y - limits.Top) < Tolerance, $"Techo de la {layer + 1}");
             }
-            finally
-            {
-                terrain.SetLayerActive(0, true);
-            }
-
-            Assert.IsTrue(physics.Raycast(start, Vector3.down, 25f, obstacles), "El suelo no vuelve");
-        }
-
-        // Para soltar o colocar algo lejos de todos.
-        [Test]
-        public void ShowingAllTheLayersBringsBackTheirGround()
-        {
-            var starts = new Vector3[plan.Layers.Length];
-            for (var i = 0; i < starts.Length; i++)
-            {
-                var point = plan.Layers[i].Paths[0].Points[0];
-                starts[i] = new Vector3((float)point.X, (float)point.Height + 20f, (float)point.Z);
-                terrain.SetLayerActive(i, false);
-            }
-
-            terrain.ShowAllLayers();
-            foreach (var start in starts)
-            {
-                Assert.IsTrue(physics.Raycast(start, Vector3.down, 25f, obstacles), $"Sin suelo bajo {start}");
-            }
-        }
-
-        [Test]
-        public void ALayerIsHiddenLittleByLittle()
-        {
-            var root = terrain.GetLayerRoot(1);
-            terrain.SetLayerActive(1, false, 0.0);
-            Assert.IsFalse(terrain.IsLayerActive(1));
-            Assert.AreEqual(root.childCount, CountActive(root), "Sin presupuesto no toca nada");
-
-            terrain.SetLayerActive(1, false, 0.00001);
-            var left = CountActive(root);
-            Assert.That(left, Is.GreaterThan(0).And.LessThan(root.childCount), "Una parte");
-
-            // A medio apagar, lo que falta se enciende igual.
-            terrain.SetLayerActive(1, true);
-            Assert.AreEqual(root.childCount, CountActive(root));
-        }
-
-        static int CountActive(Transform root)
-        {
-            var count = 0;
-            foreach (Transform part in root)
-            {
-                count += part.gameObject.activeSelf ? 1 : 0;
-            }
-
-            return count;
         }
 
         // Todo el mapa, y las uniones entre nodos.
@@ -385,10 +420,10 @@ namespace Submarine.World.Tests
         }
 
         // Negativa dentro de una brecha.
-        float DistanceToRim(Vector2 point)
+        static float DistanceToRim(Vector2 point, List<WorldSite> breaches)
         {
             var nearest = float.PositiveInfinity;
-            foreach (var breach in plan.Breaches)
+            foreach (var breach in breaches)
             {
                 nearest = Mathf.Min(nearest, (float)(breach.DistanceTo(point.x, point.y) - breach.Width / 2.0));
             }

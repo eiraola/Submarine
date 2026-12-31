@@ -8,7 +8,6 @@ namespace Submarine.Piloting.Tests
     {
         const string SettingsPath = "Assets/_Game/Settings/RadarSettings.asset";
         const float Depth = 400f;
-        const float LayerLimit = 520f;
         const float FullPower = 1f;
         const float HalfPower = 0.5f;
 
@@ -186,18 +185,6 @@ namespace Submarine.Piloting.Tests
         public void RejectsADirectionThatIsNotFinite(float direction)
         {
             Assert.IsFalse(RadarRules.TryNormalizeDirection(direction, out _));
-        }
-
-        // Capas
-
-        [TestCase(519f, 512f, true)]
-        [TestCase(520f, 512f, false)]
-        [TestCase(519f, 520f, false)]
-        [TestCase(520f, 520f, true)]
-        public void OnlyRingsBelongToBothLayers(float vesselDepth, float contactDepth, bool expected)
-        {
-            Assert.AreEqual(expected, RadarRules.IsSameLayer(RadarShape.Dot, vesselDepth, contactDepth, LayerLimit));
-            Assert.IsTrue(RadarRules.IsSameLayer(RadarShape.Ring, vesselDepth, contactDepth, LayerLimit));
         }
 
         // Contactos

@@ -14,7 +14,7 @@ namespace Submarine.World.Tests
     {
         const string ScenePath = "Assets/_Game/Scenes/Surface.unity";
         const int InitialCogs = 15;
-        const int TankCount = 21;
+        const int TankCount = 23;
         const int TreasureCount = 3;
 
         WorldSettings settings;
@@ -31,7 +31,7 @@ namespace Submarine.World.Tests
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
-                var wreck = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Sea").transform.Find("Wreck").GetComponent<Place>();
+                var wreck = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Wreck").GetComponent<Place>();
                 Assert.AreEqual(InitialCogs, wreck.GetPoints(LootSettings.Cog).Count);
                 for (var seed = 1; seed <= 20; seed++)
                 {
@@ -39,7 +39,7 @@ namespace Submarine.World.Tests
                     var interiors = WorldInteriors.PutInPlace(Interior.CreateMaps(plan), ListPrefabs());
                     var loot = WorldMap.CreateLoot(plan, heights, ListPrefabs(), interiors, wreck);
                     var cogs = loot.FindAll(entry => entry.Stack.Item == LootSettings.Cog).Count;
-                    Assert.That(cogs, Is.InRange(119, 146), $"Ruedas de la semilla {seed}");
+                    Assert.That(cogs, Is.InRange(147, 176), $"Ruedas de la semilla {seed}");
                     var treasures = loot.FindAll(entry => entry.Stack.Item == LootSettings.Treasure).Count;
                     Assert.AreEqual(TreasureCount, treasures, $"Tesoros de la semilla {seed}");
                     Assert.AreEqual(TankCount, loot.Count - cogs - treasures, $"Bombonas de la semilla {seed}");
@@ -110,9 +110,9 @@ namespace Submarine.World.Tests
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
-                var sea = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Sea").transform;
-                var wreck = sea.Find("Wreck").GetComponent<Place>();
-                var raft = sea.Find("WreckFloat").GetComponent<MeshCollider>();
+                var roots = scene.GetRootGameObjects();
+                var wreck = System.Array.Find(roots, root => root.name == "Wreck").GetComponent<Place>();
+                var raft = System.Array.Find(roots, root => root.name == "WreckFloat").GetComponent<MeshCollider>();
                 Physics.SyncTransforms();
                 var onRaft = 0;
                 for (var item = 0; item < wreck.ItemCount; item++)
@@ -141,24 +141,35 @@ namespace Submarine.World.Tests
         public void TheRadarTargetsKeepTheirOrder()
         {
             var plan = WorldPlanner.Create(1, settings);
-            var targets = WorldMap.ListTargets(plan);
-            Assert.AreEqual(18, targets.Length);
-            for (var i = 0; i < targets.Length; i++)
+            var first = WorldMap.ListTargets(plan, 0);
+            var second = WorldMap.ListTargets(plan, 1);
+            var counts = new[] { 12, 11, 6, 4 };
+            for (var layer = 0; layer < counts.Length; layer++)
             {
-                Assert.AreEqual(i < plan.Breaches.Count ? RadarShape.Ring : RadarShape.Dot, targets[i].Shape);
+                // Las bocas: primero las del techo y después las del suelo.
+                var targets = WorldMap.ListTargets(plan, layer);
+                Assert.AreEqual(counts[layer], targets.Count);
+                var ceilingCount = plan.Layers[layer].CeilingBreaches.Count;
+                var breachCount = ceilingCount + plan.Layers[layer].FloorBreaches.Count;
+                for (var i = 0; i < targets.Count; i++)
+                {
+                    Assert.AreEqual(i < breachCount ? RadarShape.Ring : RadarShape.Dot, targets[i].Shape);
+                    if (i < breachCount)
+                    {
+                        Assert.AreEqual(i < ceilingCount ? settings.Layers[layer].Top : settings.Layers[layer].Floor, targets[i].Position.y);
+                    }
+                }
             }
 
-            Assert.AreEqual(settings.InitialWreck, targets[plan.Breaches.Count].Position);
+            Assert.AreEqual(settings.InitialWreck, first[plan.Layers[0].FloorBreaches.Count].Position);
 
-            // La chatarra, la última: pequeña y solo de la segunda capa.
-            var scrap = targets[targets.Length - 1];
-            Assert.AreEqual(RadarSize.Small, RadarRules.SizeOf(scrap.Width));
-            Assert.Less(scrap.Position.y, settings.Layers[1].Top);
+            // La chatarra, la última y pequeña.
+            Assert.AreEqual(RadarSize.Small, RadarRules.SizeOf(second[second.Count - 1].Width));
         }
 
-        // Cada lugar tiene todas sus variantes creadas, y apagar y encender su capa no puede sacar las que no tocan.
+        // Cada lugar tiene todas sus variantes creadas, y cambiar de fosa no puede sacar las que no tocan ni las de la otra.
         [Test]
-        public void OnlyTheChosenVariantOfEachPlaceShowsAfterItsLayerGoesOffAndOn()
+        public void OnlyTheChosenVariantsAndTheSurfaceOfTheLoadedTrenchShow()
         {
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
@@ -174,18 +185,35 @@ namespace Submarine.World.Tests
                     // Desde el segundo mapa, los interiores vacían el anterior con Destroy, que en el editor protesta.
                     LogAssert.ignoreFailingMessages = seed != 1;
                     map.Generate(seed);
-                    for (var layer = 0; layer < map.Plan.Layers.Length; layer++)
+                    var check = map.Check;
+                    foreach (var layer in new[] { 1, 0, 3, 2, 0 })
                     {
-                        map.Terrain.SetLayerActive(layer, false);
-                        map.Terrain.SetLayerActive(layer, true);
-                        var shown = map.Terrain.GetLayerRoot(layer).GetComponentsInChildren<Place>();
-                        Assert.AreEqual(map.Plan.Layers[layer].Places.Count, shown.Length, $"Semilla {seed}, capa {layer + 1}");
+                        map.Load(layer);
+                        var shown = map.GetComponentsInChildren<Place>();
+                        Assert.AreEqual(map.Plan.Layers[layer].Places.Count, shown.Length, $"Semilla {seed}, fosa {layer + 1}");
+                        Assert.AreEqual(check, map.Check);
+                        var beams = System.Array.FindAll(map.gameObject.scene.GetRootGameObjects(), root => root.transform.Find("BreachBeam1") != null);
+                        Assert.AreEqual(1, beams.Length);
+                        var lit = 0;
+                        foreach (Transform beam in beams[0].transform)
+                        {
+                            lit += beam.name.StartsWith("BreachBeam") && beam.gameObject.activeSelf ? 1 : 0;
+                        }
+
+                        Assert.AreEqual(map.Plan.Layers[layer].CeilingBreaches.Count + map.Plan.Layers[layer].FloorBreaches.Count, lit, $"Haces, fosa {layer + 1}");
+                        Assert.AreEqual(settings.GetSurface(layer), SeaLevel.Height);
+                        foreach (var name in new[] { "World", "Water", "Wreck", "WreckFloat", "Limits", "Ladder", "Factory", "Store", "Sign" })
+                        {
+                            var root = System.Array.Find(scene.GetRootGameObjects(), root => root.name == name);
+                            Assert.AreEqual(layer == 0, root.activeSelf, $"{name}, fosa {layer + 1}");
+                        }
                     }
                 }
             }
             finally
             {
                 LogAssert.ignoreFailingMessages = false;
+                SeaLevel.Height = 0f;
                 EditorSceneManager.ClosePreviewScene(scene);
             }
         }

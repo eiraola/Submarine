@@ -35,12 +35,13 @@ namespace Submarine.Piloting.Tests
             Assert.Less(Vector3.Distance(inCabin, vessel.ToCabin(vessel.ToHull(inCabin))), Tolerance);
         }
 
-        [TestCase(0f, false)]
-        [TestCase(-500f, false)]
-        [TestCase(998.7f, true)]
-        public void KnowsWhoIsInTheCabinByHeight(float height, bool expected)
+        [TestCase(0f, 0f, 0f, false)]
+        [TestCase(-300f, 90f, 300f, false, TestName = "En el borde del mapa")]
+        [TestCase(1500f, -300f, 0f, false, TestName = "En una base")]
+        public void NobodyInTheSeaIsInTheCabin(float x, float y, float z, bool expected)
         {
-            Assert.AreEqual(expected, Vessel.IsInCabin(new Vector3(0f, height, 0f)));
+            Assert.AreEqual(expected, Vessel.IsInCabin(new Vector3(x, y, z)));
+            Assert.IsTrue(Vessel.IsInCabin(Vessel.CabinOrigin));
         }
 
         // Avance y vertical en m/s, y la superficie, con su inclinación en grados: 0 es un suelo y 90, una pared a proa.

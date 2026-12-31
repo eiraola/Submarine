@@ -13,9 +13,12 @@ namespace Submarine.Loot
         public ItemStack Stack;
         public Vector3 Position;
 
+        /// <summary>La fosa en la que está, desde 0. Las partidas guardadas con todo el mapa a la vez no lo tienen: 0.</summary>
+        public byte Layer;
+
         public bool Equals(LootEntry other)
         {
-            return Id == other.Id && Stack.Equals(other.Stack) && Position == other.Position;
+            return Id == other.Id && Stack.Equals(other.Stack) && Position == other.Position && Layer == other.Layer;
         }
     }
 }

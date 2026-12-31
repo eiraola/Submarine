@@ -41,20 +41,17 @@ MonoBehaviour:
   dockAssistRange: 15
   dockAssistDepth: 2
   dockControlsLock: 1
-  secondLayerDepth: 520
-  layers:
-  - {x: 0, y: 500}
-  - {x: 680, y: 1680}
-  - {x: 1860, y: 3860}
-  - {x: 4040, y: 6040}
-  layerChangeRise: 90
   interactRange: 2
   latencyMargin: 0.5
   depthLevels:
   - maxDepth: 500
     price: 0
-  - maxDepth: 1000
+  - maxDepth: 1500
     price: 1000
+  - maxDepth: 3500
+    price: 2000
+  - maxDepth: 5500
+    price: 4000
   stationPrices: f4010000f4010000f4010000i
   periscopeRange: 2.5
   periscopeEye: {x: 0, y: 1.9, z: 2.9}

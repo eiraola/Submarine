@@ -102,7 +102,8 @@ namespace Submarine.Fauna
         /// <param name="radius">Metros. Hueco por el que pasa.</param>
         public Vector3 ClampToWater(Vector3 point, float radius)
         {
-            point.y = Mathf.Clamp(point.y, radius - layer.MaxDepth, -radius - species.MinDepthIn(layer));
+            point.y = Mathf.Clamp(point.y, SeaLevel.HeightAt(layer.MaxDepth) + radius,
+                SeaLevel.HeightAt(species.MinDepthIn(layer)) - radius);
             return point;
         }
 

@@ -32,9 +32,6 @@ namespace Submarine.Fauna
     [Serializable]
     public sealed class FaunaLayer
     {
-        [Tooltip("Un jugador pertenece a esta capa desde aquí hacia abajo.")]
-        [SerializeField, Min(0f)] float startDepth;
-
         [Header("Según lo lejos que se ve")]
         [Tooltip("Metros alrededor de cada jugador en los que se cuentan los peces. Más lejos de todos, desaparecen.")]
         [SerializeField, Min(0f)] float zoneRadius;
@@ -55,10 +52,9 @@ namespace Submarine.Fauna
         [Tooltip("De menor a mayor profundidad.")]
         [SerializeField] SharkTier[] sharkTiers;
 
-        public FaunaLayer(float startDepth, float zoneRadius, float minSpawnDistance, float maxSpawnDistance,
+        public FaunaLayer(float zoneRadius, float minSpawnDistance, float maxSpawnDistance,
             float minDepth, float maxDepth, Vector2[] shoalPoints, SharkTier[] sharkTiers)
         {
-            this.startDepth = startDepth;
             this.zoneRadius = zoneRadius;
             this.minSpawnDistance = minSpawnDistance;
             this.maxSpawnDistance = maxSpawnDistance;
@@ -68,7 +64,6 @@ namespace Submarine.Fauna
             this.sharkTiers = sharkTiers;
         }
 
-        public float StartDepth => startDepth;
         public float ZoneRadius => zoneRadius;
         public float MinSpawnDistance => minSpawnDistance;
         public float MaxSpawnDistance => maxSpawnDistance;

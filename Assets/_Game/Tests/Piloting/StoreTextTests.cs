@@ -30,8 +30,10 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual("Faltan 300", StoreText.Missing(300));
         }
 
-        [TestCase(Upgrade.Depth, 1, "Profundidad: 500 → 1000 m", "Necesaria para la segunda capa", "")]
-        [TestCase(Upgrade.Depth, 2, "Profundidad: 1000 m", "Nivel 2, el mayor disponible", "Máximo")]
+        [TestCase(Upgrade.Depth, 1, "Profundidad: 500 → 1500 m", "Necesaria para la segunda capa", "")]
+        [TestCase(Upgrade.Depth, 2, "Profundidad: 1500 → 3500 m", "Necesaria para la tercera capa", "")]
+        [TestCase(Upgrade.Depth, 3, "Profundidad: 3500 → 5500 m", "Necesaria para la cuarta capa", "")]
+        [TestCase(Upgrade.Depth, 4, "Profundidad: 5500 m", "Nivel 4, el mayor disponible", "Máximo")]
         [TestCase(Upgrade.Speed, 1, "Velocidad: 50 → 70 km/h", "Nivel 2, con toda la energía", "")]
         [TestCase(Upgrade.Speed, 2, "Velocidad: 70 km/h", "Nivel 2, el mayor disponible", "Máximo")]
         [TestCase(Upgrade.SuitStation, 0, "Estación de trajes", "Mejora el traje de cada uno", "Comprada")]

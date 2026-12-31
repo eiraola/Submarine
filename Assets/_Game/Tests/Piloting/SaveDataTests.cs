@@ -29,7 +29,7 @@ namespace Submarine.Piloting.Tests
             Invalid("nivel 0", data => data.SpeedLevel = 0),
             Invalid("nivel fuera de la tabla", data => data.SpeedLevel = 3),
             Invalid("profundidad negativa", data => data.DepthLevel = -1),
-            Invalid("profundidad fuera de la tabla", data => data.DepthLevel = 3),
+            Invalid("profundidad fuera de la tabla", data => data.DepthLevel = 5),
             Invalid("estación desconocida", data => data.Stations = 8),
             Invalid("traje fuera de la tabla", data => data.Players[0].Suit = data.Players[0].Suit.With(Upgrade.Fins, 6)),
             Invalid("sin lista de botín", data => data.Loot = null),

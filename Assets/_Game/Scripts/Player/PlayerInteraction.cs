@@ -380,7 +380,7 @@ namespace Submarine.Player
                 aimed = Interaction.EnterFromWater;
             }
 
-            if (IsBestAim(eyes, Passages.FindLadder(eyes), settings.PassageRange, ref bestAim))
+            if (Passages.HasLadder && IsBestAim(eyes, Passages.FindLadder(eyes), settings.PassageRange, ref bestAim))
             {
                 aimed = isInWater ? Interaction.ClimbLadder : Interaction.DescendLadder;
             }

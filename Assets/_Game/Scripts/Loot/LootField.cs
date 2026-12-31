@@ -7,7 +7,8 @@ using UnityEngine.Pool;
 namespace Submarine.Loot
 {
     /// <summary>
-    /// Los objetos del mundo. El anfitrión guarda la lista y cada equipo dibuja con sus propias vistas los que tiene cerca.
+    /// Los objetos del mundo. Por la red va la lista de los de la fosa cargada; el anfitrión guarda aparte los de las demás.
+    /// Cada equipo dibuja con sus propias vistas los que tiene cerca.
     /// </summary>
     // Después de Crew, que coloca la cámara.
     [DefaultExecutionOrder(10)]
@@ -36,6 +37,10 @@ namespace Submarine.Loot
 
         readonly Dictionary<ushort, LootView> views = new Dictionary<ushort, LootView>();
         readonly List<ushort> leftovers = new List<ushort>();
+
+        // Solo en el anfitrión: los de las fosas que no están cargadas.
+        readonly List<LootEntry> stored = new List<LootEntry>();
+        byte currentLayer;
 
         NetworkList<LootEntry> entries;
         ObjectPool<LootView>[] pools;
@@ -118,7 +123,7 @@ namespace Submarine.Loot
             {
                 if (!items[slot].IsEmpty)
                 {
-                    Add(items[slot], FindDropPoint(center, slot));
+                    Add(items[slot], FindDropPoint(center, slot), currentLayer);
                 }
             }
         }
@@ -133,23 +138,60 @@ namespace Submarine.Loot
         }
 
         /// <summary>Solo en el anfitrión. Cambia todo por esto, con identificadores nuevos.</summary>
-        public void Restore(IReadOnlyList<LootEntry> loot)
+        /// <param name="layer">La fosa cargada.</param>
+        public void Restore(IReadOnlyList<LootEntry> loot, int layer)
         {
+            currentLayer = (byte)layer;
             entries.Clear();
+            stored.Clear();
             foreach (var entry in loot)
             {
-                Add(entry.Stack, entry.Position);
+                Add(entry.Stack, entry.Position, entry.Layer);
             }
         }
 
-        /// <summary>Solo en el anfitrión. Repone los que ya no están en su punto. Lo demás no se toca.</summary>
+        /// <summary>Solo en el anfitrión. Guarda lo de la fosa cargada, tal como esté, y saca lo de esta.</summary>
+        public void ShowLayer(int layer)
+        {
+            foreach (var entry in entries)
+            {
+                stored.Add(entry);
+            }
+
+            entries.Clear();
+            currentLayer = (byte)layer;
+            foreach (var entry in stored)
+            {
+                if (entry.Layer == currentLayer)
+                {
+                    entries.Add(entry);
+                }
+            }
+
+            stored.RemoveAll(entry => entry.Layer == currentLayer);
+        }
+
+        /// <summary>Solo en el anfitrión. Lo de todas las fosas.</summary>
+        public List<LootEntry> ListAll()
+        {
+            var all = new List<LootEntry>(entries.Count + stored.Count);
+            foreach (var entry in entries)
+            {
+                all.Add(entry);
+            }
+
+            all.AddRange(stored);
+            return all;
+        }
+
+        /// <summary>Solo en el anfitrión. Repone los que ya no están en su punto, en la fosa cargada. Lo demás no se toca.</summary>
         public void Refill(IReadOnlyList<LootEntry> points)
         {
             foreach (var point in points)
             {
                 if (!Contains(point))
                 {
-                    Add(point.Stack, point.Position);
+                    Add(point.Stack, point.Position, currentLayer);
                 }
             }
         }
@@ -167,9 +209,17 @@ namespace Submarine.Loot
             return false;
         }
 
-        void Add(ItemStack stack, Vector3 position)
+        void Add(ItemStack stack, Vector3 position, byte layer)
         {
-            entries.Add(new LootEntry { Id = ++lastId, Stack = stack, Position = position });
+            var entry = new LootEntry { Id = ++lastId, Stack = stack, Position = position, Layer = layer };
+            if (layer == currentLayer)
+            {
+                entries.Add(entry);
+            }
+            else
+            {
+                stored.Add(entry);
+            }
         }
 
         int IndexOf(ushort id)

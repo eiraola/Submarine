@@ -217,13 +217,15 @@
     border-color: var(--color-text);
 }
 
+/* En la esquina de arriba del mapa, fuera del círculo: junto al cuadrado la pisaba el número de cualquier contacto cercano. */
 .radar-root .radar-beacon-text {
     position: absolute;
-    top: -52px;
-    left: -60px;
-    right: -60px;
+    top: -268px;
+    left: -276px;
+    width: 180px;
     font-size: var(--font-normal);
     -unity-font-style: bold;
+    -unity-text-align: middle-left;
 }
 
 /* Leyenda fija, en las esquinas de abajo. */

@@ -1,6 +1,7 @@
 using System.Reflection;
 using NUnit.Framework;
 using Submarine.Fauna;
+using Submarine.World;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEditor;
 using UnityEngine;
@@ -95,29 +96,36 @@ namespace Submarine.Piloting.Tests
         [TestCase(450f, 7)]
         [TestCase(492f, 7)]
         [TestCase(493f, 6)]
-        [TestCase(519.9f, 6)]
-        [TestCase(520f, 4)]
-        [TestCase(540f, 4)]
-        [TestCase(564f, 4)]
-        [TestCase(566f, 3)]
-        [TestCase(610f, 3)]
-        [TestCase(654f, 3)]
-        [TestCase(656f, 2)]
-        [TestCase(700f, 2)]
-        [TestCase(710f, 2)]
+        [TestCase(499.9f, 6)]
+        [TestCase(500f, 4)]
+        [TestCase(749f, 4)]
+        [TestCase(751f, 3)]
+        [TestCase(1000f, 3)]
+        [TestCase(1249f, 3)]
+        [TestCase(1251f, 2)]
+        [TestCase(1499f, 2)]
+        [TestCase(1500f, 2)]
+        [TestCase(3500f, 2)]
+        [TestCase(5500f, 2)]
         public void CountsShoalsByDepth(float depth, int shoals)
         {
-            Assert.AreEqual(shoals, FaunaRules.CountAt(Load().LayerAt(depth).ShoalPoints, depth));
+            Assert.AreEqual(shoals, FaunaRules.CountAt(LayerAt(depth).ShoalPoints, depth));
         }
 
         [Test]
-        public void SecondLayerStartsWhereTheVesselSays()
+        public void EachTrenchHasFishDownToItsFloor()
         {
-            var limit = AssetDatabase.LoadAssetAtPath<VesselSettings>("Assets/_Game/Settings/VesselSettings.asset").SecondLayerDepth;
-            var settings = Load();
-            Assert.AreEqual(limit, settings.LayerAt(limit).StartDepth);
-            Assert.AreEqual(0f, settings.LayerAt(limit - 0.1f).StartDepth);
+            var world = AssetDatabase.LoadAssetAtPath<WorldSettings>("Assets/_Game/Settings/WorldSettings.asset");
+            var layers = Load().Layers;
+            Assert.AreEqual(world.Layers.Count, layers.Count);
+            for (var i = 0; i < layers.Count; i++)
+            {
+                Assert.AreEqual(world.GetSurface(i) - world.Layers[i].Floor, layers[i].MaxDepth);
+            }
         }
+
+        // La de la fosa que tiene esa profundidad.
+        static FaunaLayer LayerAt(float depth) => Load().Layers[depth < 500f ? 0 : depth < 1500f ? 1 : depth < 3500f ? 2 : 3];
 
         // Formación
 
@@ -148,14 +156,16 @@ namespace Submarine.Piloting.Tests
         [TestCase(299f, 1, 90f)]
         [TestCase(300f, 1, 60f)]
         [TestCase(420f, 2, 45f)]
-        [TestCase(519.9f, 2, 45f)]
-        [TestCase(520f, 1, 60f)]
-        [TestCase(580f, 2, 45f)]
-        [TestCase(640f, 3, 30f)]
-        [TestCase(710f, 3, 30f)]
+        [TestCase(499.9f, 2, 45f)]
+        [TestCase(500f, 1, 60f)]
+        [TestCase(832f, 1, 60f)]
+        [TestCase(833f, 2, 45f)]
+        [TestCase(1167f, 3, 30f)]
+        [TestCase(1500f, 3, 30f)]
+        [TestCase(5500f, 3, 30f)]
         public void SharksComeByDepth(float depth, int max, float wait)
         {
-            var tier = FaunaRules.TierAt(Load().LayerAt(depth).SharkTiers, depth);
+            var tier = FaunaRules.TierAt(LayerAt(depth).SharkTiers, depth);
             Assert.AreEqual(max, tier.Max);
             Assert.AreEqual(wait, tier.Wait);
         }
@@ -296,7 +306,7 @@ namespace Submarine.Piloting.Tests
         {
             var settings = Load();
             var tuna = LoadTuna();
-            var layer = settings.LayerAt(200f);
+            var layer = settings.Layers[0];
             var paths = new FishPaths(0, 0);
             var anchor = new Vector3(0f, -200f, 0f);
             for (var i = 0; i < 200; i++)

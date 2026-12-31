@@ -10,8 +10,7 @@ using UnityEngine.Rendering;
 namespace Submarine.World
 {
     /// <summary>
-    /// Los objetos del terreno, con su malla y su colisión. Cada capa cuelga de una raíz que se puede apagar.
-    /// Con otro mapa se rellenan las mismas mallas.
+    /// Los objetos del terreno de la fosa cargada, con su malla y su colisión. Con otra fosa u otro mapa se rellenan las mismas mallas.
     /// </summary>
     public sealed class WorldTerrain : MonoBehaviour
     {
@@ -20,7 +19,7 @@ namespace Submarine.World
             | MeshColliderCookingOptions.EnableMeshCleaning | MeshColliderCookingOptions.WeldColocatedVertices
             | MeshColliderCookingOptions.UseFastMidphase;
 
-        static readonly ProfilerMarker GenerateMarker = new ProfilerMarker("World.Generate");
+        static readonly ProfilerMarker LoadMarker = new ProfilerMarker("World.Terrain");
         static readonly ProfilerMarker HeightsMarker = new ProfilerMarker("World.Heights");
         static readonly ProfilerMarker ShapesMarker = new ProfilerMarker("World.Shapes");
         static readonly ProfilerMarker UploadMarker = new ProfilerMarker("World.Upload");
@@ -37,9 +36,9 @@ namespace Submarine.World
         [SerializeField] Material material;
 
         readonly List<Part> parts = new List<Part>();
-        LayerParts[] layers;
+        WorldPlan plan;
 
-        /// <summary>Las del último mapa generado.</summary>
+        /// <summary>Las de todas las fosas del último mapa.</summary>
         public WorldHeights Heights { get; private set; }
 
         void OnDestroy()
@@ -50,17 +49,19 @@ namespace Submarine.World
             }
         }
 
-        /// <summary>Todo el terreno del mapa, de una vez: al volver, ya se ve y se puede chocar con él.</summary>
-        public void Generate(WorldPlan plan)
+        /// <summary>Las alturas de un mapa. El terreno sigue siendo el que era hasta <see cref="Load"/>.</summary>
+        public void Generate(WorldPlan newPlan)
         {
-            using var _ = GenerateMarker.Auto();
-            ShowAllLayers();
-            using (HeightsMarker.Auto())
-            {
-                Heights = new WorldHeights(plan, settings);
-            }
+            using var _ = HeightsMarker.Auto();
+            plan = newPlan;
+            Heights = new WorldHeights(plan, settings);
+        }
 
-            var sources = ListSources(new WorldMeshes(plan, settings, Heights));
+        /// <summary>El terreno de una fosa, de una vez: al volver, ya se ve y se puede chocar con él.</summary>
+        public void Load(int layer)
+        {
+            using var _ = LoadMarker.Auto();
+            var sources = ListSources(new WorldMeshes(plan, settings, Heights, layer), plan.Layers[layer]);
             var shapes = new TerrainShape[sources.Count];
             using (ShapesMarker.Auto())
             {
@@ -69,7 +70,7 @@ namespace Submarine.World
 
             using (UploadMarker.Auto())
             {
-                CreateParts(sources);
+                PrepareParts(sources);
                 for (var i = 0; i < shapes.Length; i++)
                 {
                     Fill(parts[i].Mesh, shapes[i]);
@@ -78,135 +79,89 @@ namespace Submarine.World
 
             using (BakeMarker.Auto())
             {
-                Bake();
+                Bake(sources.Count);
             }
 
-            // Hay que asignarla otra vez aunque sea la misma: si no, la colisión sigue siendo la del mapa anterior.
+            // Hay que asignarla otra vez aunque sea la misma: si no, la colisión sigue siendo la anterior.
             using (AssignMarker.Auto())
             {
-                foreach (var part in parts)
+                for (var i = 0; i < sources.Count; i++)
                 {
-                    part.Collider.sharedMesh = part.Mesh;
+                    parts[i].Collider.sharedMesh = parts[i].Mesh;
                 }
             }
         }
 
-        /// <summary>De la que cuelga todo lo que se apaga con una capa. Existe desde el primer mapa.</summary>
-        public Transform GetLayerRoot(int layer) => layers[layer].Root;
-
-        public bool IsLayerActive(int layer) => layers[layer].IsActive;
-
-        /// <summary>
-        /// Enciende o apaga el dibujo y la colisión de una capa. El techo y los bordes de las brechas no se apagan.
-        /// Con presupuesto hay que repetirlo cada fotograma hasta que termine; una vez terminado no cuesta nada.
-        /// </summary>
-        /// <param name="budget">Segundos que puede gastar ahora.</param>
-        public void SetLayerActive(int layer, bool isActive, double budget = double.PositiveInfinity)
-        {
-            var parts = layers[layer];
-            if (parts.IsActive != isActive)
-            {
-                parts.IsActive = isActive;
-                parts.DoneCount = 0;
-            }
-
-            var count = parts.Root.childCount;
-            var end = Time.realtimeSinceStartupAsDouble + budget;
-            while (parts.DoneCount < count && Time.realtimeSinceStartupAsDouble < end)
-            {
-                parts.Root.GetChild(parts.DoneCount++).gameObject.SetActive(isActive);
-            }
-        }
-
-        /// <summary>
-        /// Lo que se reutiliza de un mapa al siguiente cambia de capa: no puede quedarse apagado.
-        /// También antes de buscar sitio lejos de todos: una capa apagada no choca. Quien las apaga por distancia las vuelve a apagar luego.
-        /// </summary>
-        public void ShowAllLayers()
-        {
-            for (var i = 0; layers != null && i < layers.Length; i++)
-            {
-                SetLayerActive(i, true);
-            }
-        }
-
-        // Siempre las mismas y en el mismo orden, sea cual sea el mapa.
-        List<Source> ListSources(WorldMeshes meshes)
+        // Los nodos y los pozos, siempre en el mismo orden. Las paredes cambian con el alto de la fosa.
+        static List<Source> ListSources(WorldMeshes meshes, WorldLayerPlan layer)
         {
             var sources = new List<Source>();
             var nodes = meshes.NodesPerSide;
-            for (var layer = 0; layer < settings.Layers.Count; layer++)
-            {
-                for (var node = 0; node < nodes * nodes; node++)
-                {
-                    int index = layer, column = node % nodes, row = node / nodes;
-                    sources.Add(new Source($"Floor {column} {row}", layer, () => meshes.CreateFloor(index, column, row)));
-                }
-            }
-
             for (var node = 0; node < nodes * nodes; node++)
             {
                 int column = node % nodes, row = node / nodes;
-                sources.Add(new Source($"Ceiling {column} {row}", Source.AlwaysActive, () => meshes.CreateCeiling(column, row)));
+                sources.Add(new Source($"Floor {column} {row}", () => meshes.CreateFloor(column, row)));
+                if (meshes.HasCeiling)
+                {
+                    sources.Add(new Source($"Ceiling {column} {row}", () => meshes.CreateCeiling(column, row)));
+                }
             }
 
-            for (var i = 0; i < settings.BreachDiameters.Count; i++)
+            for (var i = 0; i < layer.FloorBreaches.Count; i++)
             {
-                var index = i;
-                sources.Add(new Source($"BreachRim {i}", Source.AlwaysActive, () => meshes.CreateRim(index)));
+                var breach = layer.FloorBreaches[i];
+                sources.Add(new Source($"FloorShaft {i}", () => meshes.CreateFloorShaft(breach)));
+            }
+
+            for (var i = 0; i < layer.CeilingBreaches.Count; i++)
+            {
+                var breach = layer.CeilingBreaches[i];
+                sources.Add(new Source($"CeilingShaft {i}", () => meshes.CreateCeilingShaft(breach)));
             }
 
             const int wallSides = 4;
-            for (var i = 0; i < wallSides * nodes * meshes.WallRows; i++)
+            var columns = meshes.WallColumns;
+            for (var i = 0; i < wallSides * columns * meshes.WallRows; i++)
             {
-                int side = i % wallSides, column = i / wallSides % nodes, row = i / wallSides / nodes;
-                sources.Add(new Source($"Wall {side} {column} {row}", FindLayer(meshes.WallRowHeight(row)),
-                    () => meshes.CreateWall(side, column, row)));
+                int side = i % wallSides, column = i / wallSides % columns, row = i / wallSides / columns;
+                sources.Add(new Source($"Wall {side} {column} {row}", () => meshes.CreateWall(side, column, row)));
             }
 
             return sources;
         }
 
-        int FindLayer(float height)
+        // Las que ya hay se reutilizan. Las que sobran quedan apagadas y vacías, para que no ocupen.
+        void PrepareParts(List<Source> sources)
         {
-            var layer = 0;
-            while (height < settings.Layers[layer].Floor)
+            while (parts.Count < sources.Count)
             {
-                layer++;
+                parts.Add(CreatePart());
             }
 
-            return layer;
-        }
-
-        void CreateParts(List<Source> sources)
-        {
-            if (parts.Count > 0)
+            for (var i = 0; i < parts.Count; i++)
             {
-                return;
-            }
-
-            layers = new LayerParts[settings.Layers.Count];
-            for (var i = 0; i < layers.Length; i++)
-            {
-                layers[i] = new LayerParts(new GameObject($"Layer {i + 1}").transform);
-                layers[i].Root.SetParent(transform, false);
-            }
-
-            foreach (var source in sources)
-            {
-                var root = source.Layer == Source.AlwaysActive ? transform : layers[source.Layer].Root;
-                parts.Add(CreatePart(source.Name, root));
+                var isUsed = i < sources.Count;
+                parts[i].Object.SetActive(isUsed);
+                if (isUsed)
+                {
+                    parts[i].Object.name = sources[i].Name;
+                }
+                else
+                {
+                    parts[i].Collider.sharedMesh = null;
+                    parts[i].Mesh.Clear();
+                }
             }
         }
 
-        Part CreatePart(string partName, Transform root)
+        Part CreatePart()
         {
-            var part = new GameObject(partName) { layer = LayerMask.NameToLayer(PhysicsLayer) };
-            part.transform.SetParent(root, false);
-            var mesh = new Mesh { name = partName };
+            var part = new GameObject { layer = LayerMask.NameToLayer(PhysicsLayer) };
+            part.transform.SetParent(transform, false);
+            var mesh = new Mesh { name = "Terrain" };
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
 
-            // Sin sombras: la primera capa dejaría a oscuras la segunda.
+            // Sin sombras: el techo dejaría la fosa a oscuras.
             var view = part.AddComponent<MeshRenderer>();
             view.sharedMaterial = material;
             view.shadowCastingMode = ShadowCastingMode.Off;
@@ -215,7 +170,7 @@ namespace Submarine.World
 
             var solid = part.AddComponent<MeshCollider>();
             solid.cookingOptions = Cooking;
-            return new Part(mesh, solid);
+            return new Part(part, mesh, solid);
         }
 
         static void Fill(Mesh mesh, TerrainShape shape)
@@ -227,17 +182,18 @@ namespace Submarine.World
             mesh.RecalculateBounds();
         }
 
-        // Prepara la colisión en varios hilos. MeshCollider la aprovecha si se cuece con las mismas opciones.
-        void Bake()
+        // Prepara la colisión. MeshCollider la aprovecha si se cuece con las mismas opciones. En un solo hilo: en varios, la primera
+        // recarga dejaba reservados unos 90 MB que ya no se devolvían.
+        void Bake(int count)
         {
-            using var meshes = new NativeArray<EntityId>(parts.Count, Allocator.TempJob);
+            using var meshes = new NativeArray<EntityId>(count, Allocator.TempJob);
             var ids = meshes;
-            for (var i = 0; i < parts.Count; i++)
+            for (var i = 0; i < count; i++)
             {
                 ids[i] = parts[i].Mesh.GetEntityId();
             }
 
-            new BakeJob { Meshes = meshes }.Schedule(parts.Count, 1).Complete();
+            new BakeJob { Meshes = meshes }.Run(count);
         }
 
         struct BakeJob : IJobParallelFor
@@ -247,27 +203,15 @@ namespace Submarine.World
             public void Execute(int index) => Physics.BakeMesh(Meshes[index], false, Cooking);
         }
 
-        sealed class LayerParts
-        {
-            public readonly Transform Root;
-            public bool IsActive = true;
-
-            /// <summary>Hijos que ya están como dice <see cref="IsActive"/>.</summary>
-            public int DoneCount;
-
-            public LayerParts(Transform root)
-            {
-                Root = root;
-            }
-        }
-
         readonly struct Part
         {
+            public readonly GameObject Object;
             public readonly Mesh Mesh;
             public readonly MeshCollider Collider;
 
-            public Part(Mesh mesh, MeshCollider collider)
+            public Part(GameObject partObject, Mesh mesh, MeshCollider collider)
             {
+                Object = partObject;
                 Mesh = mesh;
                 Collider = collider;
             }
@@ -275,16 +219,12 @@ namespace Submarine.World
 
         readonly struct Source
         {
-            public const int AlwaysActive = -1;
-
             public readonly string Name;
-            public readonly int Layer;
             public readonly Func<TerrainShape> Create;
 
-            public Source(string name, int layer, Func<TerrainShape> create)
+            public Source(string name, Func<TerrainShape> create)
             {
                 Name = name;
-                Layer = layer;
                 Create = create;
             }
         }

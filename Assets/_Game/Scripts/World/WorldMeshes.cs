@@ -41,7 +41,7 @@ namespace Submarine.World
     }
 
     /// <summary>
-    /// Formas del terreno, en metros del mapa. Todas las caras miran al agua, porque la física no ve las traseras.
+    /// Formas del terreno de una fosa, en metros del mapa. Todas las caras miran al agua, porque la física no ve las traseras.
     /// </summary>
     public sealed class WorldMeshes
     {
@@ -49,7 +49,9 @@ namespace Submarine.World
         public const int NodeSize = 100;
 
         const int NodeCells = NodeSize / WorldHeights.CellSize;
-        const int NodeRow = NodeCells + 1;
+
+        // El techo es liso: sin una brecha cerca, le basta una celda de 20 m. Tiene que dividir a NodeCells.
+        const int PlainStep = 10;
 
         // La corona que tapa el borde irregular del hueco de una brecha.
         internal const float RimWidth = 6f;
@@ -63,7 +65,7 @@ namespace Submarine.World
         const float HoleMargin = 0.5f;
 
         const int WallCells = 20;
-        const float WallAboveWater = 6f;
+        const float WallAboveTop = 6f;
         const float WallBelowFloor = 6f;
 
         // Dos ondulaciones de roca, y la parte de la primera.
@@ -71,74 +73,88 @@ namespace Submarine.World
         const float RockDetailWidth = 13f;
         const float RockShare = 0.55f;
 
-        readonly WorldPlan plan;
+        static readonly List<WorldSite> NoBreaches = new List<WorldSite>();
+
+        readonly List<WorldSite> floorBreaches, ceilingBreaches;
         readonly WorldSettings settings;
         readonly WorldHeights heights;
+        readonly int layer;
+        readonly int wallPiece;
         readonly WorldNoise rock, rockDetail;
 
-        public WorldMeshes(WorldPlan plan, WorldSettings settings, WorldHeights heights)
+        public WorldMeshes(WorldPlan plan, WorldSettings settings, WorldHeights heights, int layer)
         {
-            this.plan = plan;
+            floorBreaches = plan.Layers[layer].FloorBreaches;
+            ceilingBreaches = plan.Layers[layer].CeilingBreaches;
             this.settings = settings;
             this.heights = heights;
+            this.layer = layer;
             rock = new WorldNoise(WorldRandom.Hash(plan.NoiseSeed, -1, 1), RockWidth);
             rockDetail = new WorldNoise(WorldRandom.Hash(plan.NoiseSeed, -1, 2), RockDetailWidth);
-            WallRows = Mathf.RoundToInt((WallTop - WallBottom) / NodeSize);
+            wallPiece = settings.Layers[layer].WallPiece;
+            WallColumns = 2 * settings.HalfSize / wallPiece;
+            WallRows = Mathf.RoundToInt((WallTop - WallBottom) / wallPiece);
         }
 
         /// <summary>Nodos por lado del mapa.</summary>
         public int NodesPerSide => 2 * settings.HalfSize / NodeSize;
 
+        /// <summary>Piezas de la pared del borde a lo largo de cada lado.</summary>
+        public int WallColumns { get; }
+
         /// <summary>Tramos de la pared del borde, de abajo arriba.</summary>
         public int WallRows { get; }
 
-        /// <summary>Altura del centro de una fila de la pared.</summary>
-        public float WallRowHeight(int row) => Mathf.Lerp(WallBottom, WallTop, (row + 0.5f) / WallRows);
+        /// <summary>El agua de la primera capa no tiene techo.</summary>
+        public bool HasCeiling => layer > 0;
 
-        float WallBottom => settings.Layers[settings.Layers.Count - 1].Floor - WallBelowFloor;
-        float WallTop => WallAboveWater;
+        float WallBottom => settings.Layers[layer].Floor - WallBelowFloor;
+        float WallTop => settings.Layers[layer].Top + WallAboveTop;
 
         // Suelo y techo
 
-        public TerrainShape CreateFloor(int layer, int nodeColumn, int nodeRow)
+        public TerrainShape CreateFloor(int nodeColumn, int nodeRow)
         {
-            // Solo la primera capa tiene los pozos en el suelo.
-            var hasHoles = layer == 0;
-            return CreateGrid(nodeColumn, nodeRow, hasHoles, facesUp: true, (column, row, position) => new TerrainVertex
+            return CreateGrid(nodeColumn, nodeRow, 1, floorBreaches, facesUp: true, (column, row, position) => new TerrainVertex
             {
-                Position = new Vector3(position.x, heights.At(layer, column, row) - (hasHoles ? GetRimDip(position) : 0f),
-                    position.y),
-                Normal = GetFloorNormal(layer, column, row),
+                Position = new Vector3(position.x, heights.At(layer, column, row) - GetRimDip(position, floorBreaches), position.y),
+                Normal = GetFloorNormal(column, row),
                 Color = ToColor(heights.ClarityAt(layer, column, row))
             });
         }
 
-        /// <summary>El de la segunda capa, con los pozos de las brechas.</summary>
+        /// <summary>Con los pozos por los que se llega de la capa anterior.</summary>
         public TerrainShape CreateCeiling(int nodeColumn, int nodeRow)
         {
-            var height = settings.Layers[1].Top;
-            return CreateGrid(nodeColumn, nodeRow, hasHoles: true, facesUp: false, (column, row, position) => new TerrainVertex
+            var height = settings.Layers[layer].Top;
+            var isPlain = !IsNearBreach(nodeColumn, nodeRow, ceilingBreaches);
+            return CreateGrid(nodeColumn, nodeRow, isPlain ? PlainStep : 1, isPlain ? NoBreaches : ceilingBreaches, facesUp: false, (column, row, position) => new TerrainVertex
             {
-                Position = new Vector3(position.x, height + GetRimDip(position), position.y),
+                Position = new Vector3(position.x, height + GetRimDip(position, ceilingBreaches), position.y),
                 Normal = Vector3.down
             });
         }
 
         delegate TerrainVertex GridVertex(int column, int row, Vector2 position);
 
-        TerrainShape CreateGrid(int nodeColumn, int nodeRow, bool hasHoles, bool facesUp, GridVertex getVertex)
+        /// <param name="step">Celdas de WorldHeights por lado de cada una de la malla.</param>
+        /// <param name="holes">Las brechas que la agujerean.</param>
+        TerrainShape CreateGrid(int nodeColumn, int nodeRow, int step, List<WorldSite> holes, bool facesUp, GridVertex getVertex)
         {
-            var shape = new TerrainShape(NodeRow * NodeRow);
+            var cells = NodeCells / step;
+            var vertexRow = cells + 1;
+            var shape = new TerrainShape(vertexRow * vertexRow);
             var firstColumn = nodeColumn * NodeCells;
             var firstRow = nodeRow * NodeCells;
-            for (var row = 0; row < NodeRow; row++)
+            for (var row = 0; row < vertexRow; row++)
             {
-                for (var column = 0; column < NodeRow; column++)
+                for (var column = 0; column < vertexRow; column++)
                 {
-                    var position = GetGridPoint(firstColumn + column, firstRow + row);
-                    var corner = row * NodeRow + column;
-                    shape.Vertices[corner] = getVertex(firstColumn + column, firstRow + row, position);
-                    if (column == NodeCells || row == NodeCells || hasHoles && IsInBreach(position))
+                    int gridColumn = firstColumn + column * step, gridRow = firstRow + row * step;
+                    var position = GetGridPoint(gridColumn, gridRow);
+                    var corner = row * vertexRow + column;
+                    shape.Vertices[corner] = getVertex(gridColumn, gridRow, position);
+                    if (column == cells || row == cells || IsInBreach(position, holes))
                     {
                         continue;
                     }
@@ -146,12 +162,12 @@ namespace Submarine.World
                     // La misma diagonal que WorldHeights.
                     if (facesUp)
                     {
-                        shape.AddQuad(corner, corner + NodeRow, corner + NodeRow + 1, corner + 1);
+                        shape.AddQuad(corner, corner + vertexRow, corner + vertexRow + 1, corner + 1);
                     }
                     else
                     {
-                        shape.AddTriangle(corner, corner + NodeRow + 1, corner + NodeRow);
-                        shape.AddTriangle(corner, corner + 1, corner + NodeRow + 1);
+                        shape.AddTriangle(corner, corner + vertexRow + 1, corner + vertexRow);
+                        shape.AddTriangle(corner, corner + 1, corner + vertexRow + 1);
                     }
                 }
             }
@@ -165,7 +181,7 @@ namespace Submarine.World
         }
 
         // De la rejilla entera, no de la malla: dos nodos vecinos tienen la misma en su borde.
-        Vector3 GetFloorNormal(int layer, int column, int row)
+        Vector3 GetFloorNormal(int column, int row)
         {
             var last = heights.Side - 1;
             int west = Mathf.Max(column - 1, 0), east = Mathf.Min(column + 1, last);
@@ -175,10 +191,10 @@ namespace Submarine.World
             return new Vector3(-slopeX, WorldHeights.CellSize, -slopeZ).normalized;
         }
 
-        float GetRimDip(Vector2 point)
+        static float GetRimDip(Vector2 point, List<WorldSite> breaches)
         {
             var dip = 0f;
-            foreach (var breach in plan.Breaches)
+            foreach (var breach in breaches)
             {
                 var underRim = GetRadius(breach) + RimWidth - Vector2.Distance(point, GetCenter(breach));
                 dip = Mathf.Max(dip, RimDip * Mathf.Clamp01((underRim - RimDipStart) / (RimWidth - RimDipStart)));
@@ -187,9 +203,9 @@ namespace Submarine.World
             return dip;
         }
 
-        bool IsInBreach(Vector2 cellCorner)
+        static bool IsInBreach(Vector2 cellCorner, List<WorldSite> breaches)
         {
-            foreach (var breach in plan.Breaches)
+            foreach (var breach in breaches)
             {
                 var center = GetCenter(breach);
                 var nearest = Vector2.Max(cellCorner, Vector2.Min(center, cellCorner + Vector2.one * WorldHeights.CellSize));
@@ -202,32 +218,63 @@ namespace Submarine.World
             return false;
         }
 
+        // El nodo toca lo que cambia una brecha: el pozo o lo que se hunde bajo su corona.
+        bool IsNearBreach(int nodeColumn, int nodeRow, List<WorldSite> breaches)
+        {
+            var corner = GetGridPoint(nodeColumn * NodeCells, nodeRow * NodeCells);
+            foreach (var breach in breaches)
+            {
+                var center = GetCenter(breach);
+                var nearest = Vector2.Max(corner, Vector2.Min(center, corner + Vector2.one * NodeSize));
+                if (Vector2.Distance(nearest, center) < GetRadius(breach) + RimWidth)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         static Vector2 GetCenter(WorldSite site) => new Vector2(site.X, site.Z);
 
         static float GetRadius(WorldSite breach) => (float)breach.Width / 2f;
 
-        // Borde de la brecha
+        // Pozos de las brechas. En los perfiles, radio y altura; recorridos así, el agua queda siempre a la derecha.
 
-        /// <summary>El pozo entre dos capas, con su borde arriba y abajo.</summary>
-        public TerrainShape CreateRim(int index)
+        /// <summary>El que baja del suelo, con su borde y cerrado abajo.</summary>
+        public TerrainShape CreateFloorShaft(WorldSite breach)
         {
-            var breach = plan.Breaches[index];
-            var floor = settings.Layers[0].Floor;
-            var ceiling = settings.Layers[1].Top;
+            var floor = settings.Layers[layer].Floor;
             var radius = GetRadius(breach);
             var outside = radius + RimWidth;
-
-            // Radio y altura. Recorrido así, el agua queda siempre a la derecha.
-            var profile = new[]
+            return CreateShaft(breach, new[]
             {
                 new Vector2(outside, floor - RimSkirt),
                 new Vector2(outside, floor),
                 new Vector2(radius, floor),
+                new Vector2(radius, floor - settings.ShaftDepth),
+                new Vector2(0f, floor - settings.ShaftDepth)
+            });
+        }
+
+        /// <summary>El que sube del techo, con su borde y cerrado arriba.</summary>
+        public TerrainShape CreateCeilingShaft(WorldSite breach)
+        {
+            var ceiling = settings.Layers[layer].Top;
+            var radius = GetRadius(breach);
+            var outside = radius + RimWidth;
+            return CreateShaft(breach, new[]
+            {
+                new Vector2(0f, ceiling + settings.ShaftDepth),
+                new Vector2(radius, ceiling + settings.ShaftDepth),
                 new Vector2(radius, ceiling),
                 new Vector2(outside, ceiling),
                 new Vector2(outside, ceiling + RimSkirt)
-            };
+            });
+        }
 
+        static TerrainShape CreateShaft(WorldSite breach, Vector2[] profile)
+        {
             // Cada franja lleva sus propios vértices, para que las aristas se vean marcadas.
             var strips = profile.Length - 1;
             var shape = new TerrainShape(strips * RimSides * 2);
@@ -274,12 +321,12 @@ namespace Submarine.World
         // Pared del borde
 
         /// <param name="side">De 0 a 3, por orden: norte, este, sur y oeste.</param>
-        public TerrainShape CreateWall(int side, int nodeColumn, int row)
+        public TerrainShape CreateWall(int side, int wallColumn, int row)
         {
             var inward = new[] { Vector3.back, Vector3.left, Vector3.forward, Vector3.right }[side];
             var along = Vector3.Cross(inward, Vector3.up);
-            var cell = new Vector2((float)NodeSize / WallCells, (WallTop - WallBottom) / WallRows / WallCells);
-            var start = new Vector2(nodeColumn * NodeSize - settings.HalfSize, WallBottom + row * WallCells * cell.y);
+            var cell = new Vector2((float)wallPiece / WallCells, (WallTop - WallBottom) / WallRows / WallCells);
+            var start = new Vector2(wallColumn * wallPiece - settings.HalfSize, WallBottom + row * WallCells * cell.y);
             const int vertexRow = WallCells + 1;
             var shape = new TerrainShape(vertexRow * vertexRow);
             for (var z = 0; z < vertexRow; z++)

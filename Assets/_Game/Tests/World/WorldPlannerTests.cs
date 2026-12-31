@@ -13,7 +13,7 @@ namespace Submarine.World.Tests
     public sealed class WorldPlannerTests
     {
         const int MaxNormalAttempts = 10;
-        const int ContactCount = 18;
+        const int ContactCount = 33;
         const double Tolerance = 1e-6;
 
         // Tres puntos de la curva dan un radio algo distinto del exacto.
@@ -96,7 +96,7 @@ namespace Submarine.World.Tests
             }
 
             TestContext.WriteLine($"Intentos: {(double)attempts / seedCount:F2} de media, {maxAttempts} como mucho. "
-                + $"Separaciones bajadas: {reduced}. Redes sin atajo: {withoutShortcut} de {2 * seedCount}. Por mapa: {watch.Elapsed.TotalMilliseconds / seedCount:F1} ms.");
+                + $"Separaciones bajadas: {reduced}. Redes sin atajo: {withoutShortcut} de {settings.Layers.Count * seedCount}. Por mapa: {watch.Elapsed.TotalMilliseconds / seedCount:F1} ms.");
             Assert.LessOrEqual(slowSeeds, seedCount / 20, "Demasiadas semillas con más de 10 intentos");
         }
 
@@ -152,10 +152,10 @@ namespace Submarine.World.Tests
 
         static int CountReduced(WorldPlan plan)
         {
-            var count = Count(plan.Breaches) + Count(plan.Hollows);
+            var count = Count(plan.Hollows);
             foreach (var layer in plan.Layers)
             {
-                count += Count(layer.Places) + Count(layer.Portals);
+                count += Count(layer.FloorBreaches) + Count(layer.Places) + Count(layer.Portals);
             }
 
             return count;
@@ -173,16 +173,36 @@ namespace Submarine.World.Tests
                 }
             }
 
-            Check(plan.Breaches.Count == settings.BreachDiameters.Count, "faltan brechas");
+            CheckBreaches(plan, Check);
             Check(plan.Hollows.Count == settings.HollowCount, "faltan depresiones");
-            Check(plan.Contacts.Count == ContactCount, "el radar no tiene 18 contactos");
-            Check(plan.Contacts.FindAll(contact => contact.Shape == RadarShape.Ring).Count == plan.Breaches.Count,
-                "el radar no dibuja las brechas");
+            Check(plan.Contacts.Count == ContactCount, "el radar no tiene 33 contactos, los de las cuatro fosas");
             CheckPlacement(plan, settings, Check);
             foreach (var layer in plan.Layers)
             {
                 CheckNetwork(layer, plan, settings, Check);
                 CheckHeights(layer, settings, Check);
+            }
+        }
+
+        // Las del suelo de una fosa son las del techo de la siguiente, con su claro debajo y un aro en el radar de cada una.
+        static void CheckBreaches(WorldPlan plan, Action<bool, string> check)
+        {
+            var counts = new[] { 3, 2, 2, 0 };
+            check(plan.Layers.Length == counts.Length, "no hay cuatro fosas");
+            for (var i = 0; i < counts.Length; i++)
+            {
+                var layer = plan.Layers[i];
+                check(layer.FloorBreaches.Count == counts[i], "faltan o sobran brechas en el suelo");
+                check(layer.CeilingBreaches.Count == (i == 0 ? 0 : counts[i - 1]), "faltan o sobran brechas en el techo");
+                var rings = plan.Contacts.FindAll(contact => contact.Layer == i && contact.Shape == RadarShape.Ring);
+                check(rings.Count == layer.CeilingBreaches.Count + layer.FloorBreaches.Count, "el radar no dibuja todas las brechas");
+                for (var breach = 0; breach < layer.CeilingBreaches.Count; breach++)
+                {
+                    var above = plan.Layers[i - 1].FloorBreaches[breach];
+                    var below = layer.CeilingBreaches[breach];
+                    check(above.X == below.X && above.Z == below.Z && above.Width == below.Width, "una brecha no coincide en las dos fosas");
+                    check(layer.Flats[breach].DistanceTo(above.X, above.Z) == 0.0, "una brecha sin claro debajo");
+                }
             }
         }
 
@@ -192,15 +212,13 @@ namespace Submarine.World.Tests
             var initialFloat = new List<WorldSite> { new WorldSite(settings.FloatPosition.x, settings.FloatPosition.y) };
             var first = plan.Layers[0];
 
-            check(plan.Breaches[0].DistanceTo(0, 0) <= settings.FirstBreachReach, "la primera brecha está lejos del muelle");
-            CheckInside(plan.Breaches, settings.BorderMargin);
-            CheckApart(plan.Breaches, plan.Breaches, settings.BreachSeparation);
-            CheckApart(plan.Breaches, initialFloat, settings.EventSeparation);
-            CheckApart(plan.Breaches, dock, settings.DockSeparation);
+            check(first.FloorBreaches[0].DistanceTo(0, 0) <= settings.FirstBreachReach, "la primera brecha está lejos del muelle");
+            CheckApart(first.FloorBreaches, initialFloat, settings.EventSeparation);
+            CheckApart(first.FloorBreaches, dock, settings.DockSeparation);
             CheckApart(first.Places, initialFloat, settings.EventSeparation);
             CheckApart(first.Places, dock, settings.DockSeparation);
             CheckInside(plan.Hollows, settings.BorderMargin);
-            foreach (var others in new[] { plan.Hollows, plan.Breaches, first.Places, dock, initialFloat })
+            foreach (var others in new[] { plan.Hollows, first.FloorBreaches, first.Places, dock, initialFloat })
             {
                 CheckApart(plan.Hollows, others, settings.HollowSeparation);
             }
@@ -208,16 +226,22 @@ namespace Submarine.World.Tests
             CheckApart(first.Portals, initialFloat, settings.PortalToWreck);
             foreach (var layer in plan.Layers)
             {
+                CheckInside(layer.FloorBreaches, settings.BorderMargin);
+                CheckApart(layer.FloorBreaches, layer.FloorBreaches, settings.BreachSeparation);
+                CheckApart(layer.FloorBreaches, layer.CeilingBreaches, settings.BreachSeparation);
+
                 check(layer.Places.Count == layer.Settings.Places.Count, "faltan lugares");
                 CheckInside(layer.Places, settings.BorderMargin);
                 CheckApart(layer.Places, layer.Places, settings.EventSeparation);
-                CheckApart(layer.Places, plan.Breaches, settings.EventSeparation);
+                CheckApart(layer.Places, layer.CeilingBreaches, settings.EventSeparation);
+                CheckApart(layer.Places, layer.FloorBreaches, settings.EventSeparation);
 
                 check(layer.Portals.Count == layer.Settings.PortalCount, "faltan portales");
                 CheckInside(layer.Portals, settings.PortalBorderMargin);
                 CheckApart(layer.Portals, layer.Portals, settings.PortalSeparation);
                 CheckApart(layer.Portals, layer.Places, settings.PortalToSite);
-                CheckApart(layer.Portals, plan.Breaches, settings.PortalToSite);
+                CheckApart(layer.Portals, layer.CeilingBreaches, settings.PortalToSite);
+                CheckApart(layer.Portals, layer.FloorBreaches, settings.PortalToSite);
                 CheckApart(layer.Portals, dock, settings.PortalToDock);
                 var heights = layer.Settings.PortalHeights;
                 check(layer.Portals.TrueForAll(portal => portal.Height >= heights.x && portal.Height <= heights.y),
@@ -248,7 +272,7 @@ namespace Submarine.World.Tests
         static void CheckNetwork(WorldLayerPlan layer, WorldPlan plan, WorldSettings settings, Action<bool, string> check)
         {
             var isFirst = layer == plan.Layers[0];
-            var breaches = isFirst ? plan.Breaches : layer.Flats.GetRange(0, plan.Breaches.Count);
+            var breaches = layer.Flats.GetRange(0, layer.CeilingBreaches.Count + layer.FloorBreaches.Count);
             var reached = new List<WorldSite>();
             var network = new List<WorldPoint> { isFirst ? new WorldPoint(0, 0) : new WorldPoint(breaches[0].X, breaches[0].Z) };
             if (!isFirst)

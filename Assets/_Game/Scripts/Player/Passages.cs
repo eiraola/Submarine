@@ -81,6 +81,9 @@ namespace Submarine.Player
 
         public Vector3 FindDoorOutside(Vector3 eyes) => AtEyeHeight(doorOutside.position, doorOutside, eyes);
 
+        /// <summary>La del muelle, que solo está en la primera fosa.</summary>
+        public bool HasLadder => ladder.gameObject.activeInHierarchy;
+
         public Vector3 FindLadder(Vector3 eyes) => AtEyeHeight(ladder.position, ladder, eyes);
 
         static Vector3 AtEyeHeight(Vector3 center, Transform cube, Vector3 eyes) => AtEyeHeight(center, cube.lossyScale.y / 2f, eyes);
@@ -130,11 +133,11 @@ namespace Submarine.Player
                 return inside != null && IsAtBaseDoor(inside.InsideDoor, true, eyes, margin, out point) ? inside : null;
             }
 
-            // Están muy lejos unas de otras: solo puede haber una al alcance.
+            // Están muy lejos unas de otras: solo puede haber una al alcance. Las de otra fosa están apagadas, y pueden coincidir en el sitio.
             var interiors = Interiors.ByPlace;
             for (var i = 0; i < interiors.Count; i++)
             {
-                if (interiors[i] != null && IsAtBaseDoor(OutsideDoorOf(interiors[i]), false, eyes, margin, out point))
+                if (interiors[i] != null && interiors[i].OutsideDoor.gameObject.activeInHierarchy && IsAtBaseDoor(OutsideDoorOf(interiors[i]), false, eyes, margin, out point))
                 {
                     return interiors[i];
                 }
@@ -219,22 +222,18 @@ namespace Submarine.Player
             return cabinPoints[(int)(clientId % (ulong)cabinPoints.Length)];
         }
 
-        /// <summary>Donde se aparece en el muelle, en el Foso. Siempre hay uno, igual que en la cabina.</summary>
-        public Pose FindDockPoint(ulong clientId)
+        /// <summary>Donde se aparece en el muelle. Siempre hay uno, igual que en la cabina.</summary>
+        public Transform FindDockPoint(ulong clientId)
         {
             foreach (Transform point in dockSpawnPoints)
             {
-                var pose = PoseOf(point);
-                if (!crew.IsTaken(pose.position, PlayerClearance))
+                if (!crew.IsTaken(point.position, PlayerClearance))
                 {
-                    return pose;
+                    return point;
                 }
             }
 
-            return PoseOf(dockSpawnPoints.GetChild((int)(clientId % (ulong)dockSpawnPoints.childCount)));
-
-            // Se puede elegir desde lo hondo, con el mar aún movido.
-            static Pose PoseOf(Transform point) => new Pose(WorldOrigin.ToFoso(point.position), point.rotation);
+            return dockSpawnPoints.GetChild((int)(clientId % (ulong)dockSpawnPoints.childCount));
         }
 
         public bool TryFindDockSpot(out Vector3 spot)
@@ -322,7 +321,7 @@ namespace Submarine.Player
         public void EnterRpc(RpcParams rpcParams = default)
         {
             var avatar = crew.FindAvatar(rpcParams.Receive.SenderClientId);
-            if (avatar == null || !avatar.IsAlive || avatar.IsAboard)
+            if (avatar == null || !avatar.IsAlive || crew.Dive.IsCrossing || avatar.IsAboard)
             {
                 return;
             }
@@ -342,7 +341,7 @@ namespace Submarine.Player
         public void LeaveRpc(RpcParams rpcParams = default)
         {
             var avatar = crew.FindAvatar(rpcParams.Receive.SenderClientId);
-            if (avatar == null || !avatar.IsAlive || !avatar.IsAboard || vessel.FindSeat(avatar.OwnerClientId) != null
+            if (avatar == null || !avatar.IsAlive || crew.Dive.IsCrossing || !avatar.IsAboard || vessel.FindSeat(avatar.OwnerClientId) != null
                 || crew.Bodies.IsCarrying(avatar.OwnerClientId))
             {
                 return;
@@ -365,14 +364,14 @@ namespace Submarine.Player
         public void LadderRpc(RpcParams rpcParams = default)
         {
             var avatar = crew.FindAvatar(rpcParams.Receive.SenderClientId);
-            if (avatar == null || !avatar.IsAlive || avatar.IsAboard || avatar.IsArriving)
+            if (avatar == null || !avatar.IsAlive || crew.Dive.IsCrossing || avatar.IsAboard || avatar.IsArriving)
             {
                 return;
             }
 
             var feet = avatar.HostPosition;
             var eyes = EyesOf(feet);
-            if (IsWithinReach(eyes, FindLadder(eyes), vessel.Settings.LatencyMargin))
+            if (HasLadder && IsWithinReach(eyes, FindLadder(eyes), vessel.Settings.LatencyMargin))
             {
                 var end = Water.IsInWater(feet) ? ladderTop : ladderBottom;
                 avatar.MoveTo(FindSpotBeside(end.position, end.right, LadderOffsets, PlayerClearance));
@@ -384,7 +383,7 @@ namespace Submarine.Player
         public void BaseDoorRpc(bool isEntering, RpcParams rpcParams = default)
         {
             var avatar = crew.FindAvatar(rpcParams.Receive.SenderClientId);
-            if (avatar == null || !avatar.IsAlive || avatar.IsAboard || avatar.IsArriving || avatar.IsInBase == isEntering
+            if (avatar == null || !avatar.IsAlive || crew.Dive.IsCrossing || avatar.IsAboard || avatar.IsArriving || avatar.IsInBase == isEntering
                 || crew.Match.Info.Phase == MatchPhase.Ended)
             {
                 return;

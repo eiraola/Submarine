@@ -88,11 +88,22 @@ namespace Submarine.Fauna
             base.OnDestroy();
         }
 
-        public override void OnNetworkSpawn() => attackAction.performed += OnAttack;
+        public override void OnNetworkSpawn()
+        {
+            attackAction.performed += OnAttack;
+            Crew.Match.Map.Changed += Clear;
+        }
 
         public override void OnNetworkDespawn()
         {
             attackAction.performed -= OnAttack;
+            Crew.Match.Map.Changed -= Clear;
+            Clear();
+        }
+
+        // También al cambiar de fosa: los que iban por el agua se quedan en la anterior.
+        void Clear()
+        {
             shots.Clear();
             foreach (var flight in flights)
             {

@@ -1,3 +1,4 @@
+using System;
 using Submarine.Piloting;
 using Submarine.World;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.Rendering;
 namespace Submarine.Player
 {
     /// <summary>
-    /// Aspecto del agua en este equipo: niebla, fondo y luz, según la capa o la base en la que están los ojos.
+    /// Aspecto del agua en este equipo: niebla, fondo y luz, según la fosa cargada o la base en la que están los ojos.
     /// Cambia los ajustes de la escena activa, que es la del menú, y los deja como estaban al salir.
     /// </summary>
     public sealed class WaterView : MonoBehaviour
@@ -22,22 +23,8 @@ namespace Submarine.Player
         [SerializeField] float fogStartAboard = 12f;
         [SerializeField] float farClip = 200f;
 
-        [Header("Primera capa")]
-        [Tooltip("Metros a los que acaba la niebla. Si sube, tienen que subir las distancias de dibujo de peces, botín y vestido, y las de aparición de los peces.")]
-        [SerializeField, Min(1f)] float firstVisibility = 60f;
-        [SerializeField] Color firstColor = new Color(0.025f, 0.145f, 0.14f);
-        [SerializeField] Color firstAmbient = new Color(0.38f, 0.58f, 0.53f);
-
-        [Tooltip("Peso del posprocesado. En la segunda capa, entero.")]
-        [SerializeField, Range(0f, 1f)] float firstVolumeWeight = 0.7f;
-
-        [Header("Segunda capa")]
-        [SerializeField, Min(1f)] float secondVisibility = 40f;
-        [SerializeField] Color secondColor = new Color32(0x0A, 0x4A, 0x40, 0xFF);
-        [SerializeField] Color secondAmbient = new Color(0.38f, 0.58f, 0.42f);
-
-        [Tooltip("Metros antes y después del límite entre capas en los que se mezclan.")]
-        [SerializeField, Min(0.1f)] float layerBlend = 5f;
+        [Tooltip("De arriba abajo, una por fosa.")]
+        [SerializeField] TrenchWater[] trenches;
 
         [Header("Interiores")]
         [Tooltip("Las salas se encienden a 24 m: tiene que verse menos.")]
@@ -80,13 +67,13 @@ namespace Submarine.Player
 
         /// <summary>Con la cámara ya en su sitio.</summary>
         /// <param name="isAboard">Ve la cabina. Por el periscopio, como si nadara.</param>
-        public void Show(Camera camera, bool isAboard)
+        /// <param name="layer">La fosa cargada, desde 0.</param>
+        public void Show(Camera camera, bool isAboard, int layer)
         {
             viewer = camera;
             ShareHullBox(isAboard);
 
-            var eyes = WorldOrigin.ToFoso(viewer.transform.position);
-            var eyesDepth = Water.Height - eyes.y;
+            var eyesDepth = Water.Height - viewer.transform.position.y;
             SetUnder(isAboard ? vessel.Depth > 0f : eyesDepth > 0f);
             if (!isUnder)
             {
@@ -95,7 +82,7 @@ namespace Submarine.Player
             }
 
             // En cada fotograma: por la puerta de una base se cruza sin salir del agua.
-            var isInside = WorldInteriors.IsInside(eyes);
+            var isInside = WorldInteriors.IsInside(viewer.transform.position);
             sun.intensity = isInside ? 0f : sunIntensity * sunShare;
             if (isInside)
             {
@@ -103,11 +90,9 @@ namespace Submarine.Player
                 return;
             }
 
-            var share = SecondLayerShare(-eyes.y, vessel.Settings.SecondLayerDepth, layerBlend);
-            var ambient = Color.Lerp(firstAmbient, secondAmbient, share);
-            ShowWater(Color.Lerp(firstColor, secondColor, share), Mathf.Lerp(firstVisibility, secondVisibility, share),
-                isAboard ? fogStartAboard : 0f, ambient, Color.Lerp(ambient, abyssAmbient, 0.35f), abyssAmbient,
-                Mathf.Lerp(firstVolumeWeight, 1f, share));
+            var water = trenches[layer];
+            ShowWater(water.Color, water.Visibility, isAboard ? fogStartAboard : 0f, water.Ambient,
+                Color.Lerp(water.Ambient, abyssAmbient, 0.35f), abyssAmbient, water.VolumeWeight);
         }
 
         // A bordo, también las salas de popa, que salen de la caja de choque.
@@ -134,13 +119,6 @@ namespace Submarine.Player
             RenderSettings.ambientGroundColor = ground;
             deepVolume.weight = volumeWeight;
             viewer.backgroundColor = color;
-        }
-
-        /// <summary>De 0, en la primera capa, a 1, en la segunda. Profundidades en metros.</summary>
-        /// <param name="blend">Metros a cada lado del límite en los que se mezclan.</param>
-        public static float SecondLayerShare(float depth, float limit, float blend)
-        {
-            return Mathf.InverseLerp(limit - blend, limit + blend, depth);
         }
 
         void SetUnder(bool under)
@@ -231,5 +209,23 @@ namespace Submarine.Player
                 }
             }
         }
+    }
+
+    /// <summary>El agua de una fosa.</summary>
+    [Serializable]
+    public struct TrenchWater
+    {
+        [Tooltip("Metros a los que acaba la niebla. Si sube, tienen que subir las distancias de dibujo de peces, botín y vestido, y las de aparición de los peces.")]
+        [SerializeField, Min(1f)] float visibility;
+        [SerializeField] Color color;
+        [SerializeField] Color ambient;
+
+        [Tooltip("Peso del posprocesado.")]
+        [SerializeField, Range(0f, 1f)] float volumeWeight;
+
+        public float Visibility => visibility;
+        public Color Color => color;
+        public Color Ambient => ambient;
+        public float VolumeWeight => volumeWeight;
     }
 }

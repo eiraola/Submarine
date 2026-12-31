@@ -79,7 +79,7 @@ namespace Submarine.Player
             {
                 Refill();
             }
-            else if (Water.AreEyesUnder(avatar.HostPosition))
+            else if (Water.AreEyesUnder(avatar.HostPosition) && !avatar.Crew.Dive.IsCrossing)
             {
                 Breathe();
             }

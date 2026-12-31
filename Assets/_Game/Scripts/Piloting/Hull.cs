@@ -177,7 +177,7 @@ namespace Submarine.Piloting
         void OnHit(float speed)
         {
             var force = DamageRules.ForceOf(speed, settings);
-            if (life.Value <= 0f || force <= 0f)
+            if (life.Value <= 0f || force <= 0f || vessel.IsCrossing)
             {
                 return;
             }
@@ -295,6 +295,13 @@ namespace Submarine.Piloting
 
         void Press()
         {
+            // La cuenta se queda donde iba y sigue al salir.
+            if (vessel.IsCrossing)
+            {
+                nextPressureHit.Value = 0.0;
+                return;
+            }
+
             var excess = vessel.Depth - vessel.MaxDepth;
             var isHit = pressure.Step(excess, Time.fixedDeltaTime, settings);
             if (!DamageRules.IsPressed(excess, settings))
