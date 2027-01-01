@@ -139,6 +139,132 @@ MonoBehaviour:
     value: 0
     cogs: 0
     view: {fileID: 1023678060131017329, guid: 3e68b9da3d0d74d47adc2e0c1e32606b, type: 3}
+  - name: "V\xE1lvula"
+    weight: 1
+    stackSize: 10
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 100
+    cogs: 0
+    view: {fileID: 2582755897791917231, guid: ef76ded2a87c43645a61c490d4dbc879, type: 3}
+  - name: "Man\xF3metro"
+    weight: 1
+    stackSize: 10
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 100
+    cogs: 0
+    view: {fileID: 4999237160554318788, guid: cabcd3c8fac4a6c44ab050542f988426, type: 3}
+  - name: Sextante
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 300
+    cogs: 0
+    view: {fileID: 6615269580636261155, guid: ac0e7c1751661c846ae76c46be9f9726, type: 3}
+  - name: "Br\xFAjula de lat\xF3n"
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 300
+    cogs: 0
+    view: {fileID: 3482386156669883237, guid: 2a308d8cff632bd41865c40391479be9, type: 3}
+  - name: "C\xE1mara submarina"
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 300
+    cogs: 0
+    view: {fileID: 8855588971948620786, guid: f42fd5dd6d9cc244c8e86a6bfc9ea9c1, type: 3}
+  - name: Cofre
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 800
+    cogs: 0
+    view: {fileID: 5271092043818365761, guid: 49d6a652b74213c4ca9e4964991c261e, type: 3}
+  - name: Escafandra antigua
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 800
+    cogs: 0
+    view: {fileID: 5350734282605467882, guid: 60cb94ab4d1e472458dc1ee07c302b0f, type: 3}
+  - name: Caja negra
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 800
+    cogs: 0
+    view: {fileID: 3415848602702393722, guid: fb843410c8658c6469f5aa5b846454d5, type: 3}
+  - name: "N\xFAcleo de energ\xEDa"
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 2000
+    cogs: 0
+    view: {fileID: 325094654962993912, guid: 777c7fb81b287ea4680916d55b2cbd12, type: 3}
+  - name: Criatura luminosa
+    weight: 2
+    stackSize: 5
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 2000
+    cogs: 0
+    view: {fileID: 1494551672313622115, guid: 9a8652c4673be0640b7721ab2c92710c, type: 3}
+  - name: "\xCDdolo de piedra"
+    weight: 3
+    stackSize: 3
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 5000
+    cogs: 0
+    view: {fileID: 8098192135236772563, guid: 56d6f0fcc1019304d86c7c9ab719801e, type: 3}
+  - name: "M\xE1scara ritual"
+    weight: 3
+    stackSize: 3
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 5000
+    cogs: 0
+    view: {fileID: 177215980507473097, guid: 7ddbbd9745b938c479bb51b5d4d44cc1, type: 3}
+  - name: Tablilla grabada
+    weight: 3
+    stackSize: 3
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 5000
+    cogs: 0
+    view: {fileID: 5942748301513610560, guid: 2e2e1ce61876a044eb064e3e1c9ff2fe, type: 3}
+  - name: "Coraz\xF3n del foso"
+    weight: 3
+    stackSize: 1
+    oxygenShare: 0
+    effect: 0
+    effectTime: 0
+    value: 12000
+    cogs: 0
+    view: {fileID: 8794932742192648622, guid: f1376d54e6aa9b340beb7ec06354c392, type: 3}
   recipes:
   - ingredients:
     - Item: 5

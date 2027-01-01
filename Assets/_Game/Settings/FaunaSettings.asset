@@ -13,8 +13,11 @@ MonoBehaviour:
   m_Name: FaunaSettings
   m_EditorClassIdentifier: Submarine.Fauna::Submarine.Fauna.FaunaSettings
   spawnClearance: 3
-  shoalInterval: 1
-  maxShoals: 40
+  shoalsPerStep: 5
+  sharkRetryTime: 1
+  aheadSpeed: 2
+  aheadAngle: 40
+  maxShoals: 200
   maxSharks: 8
   hitMargin: 3
   fleeAnimationSpeed: 2.5
@@ -30,10 +33,10 @@ MonoBehaviour:
     minDepth: 10
     maxDepth: 500
     shoalPoints:
-    - {x: 10, y: 4}
-    - {x: 100, y: 10}
-    - {x: 300, y: 10}
-    - {x: 520, y: 6}
+    - {x: 10, y: 20}
+    - {x: 100, y: 50}
+    - {x: 300, y: 50}
+    - {x: 520, y: 30}
     sharkTiers:
     - fromDepth: 0
       max: 0
@@ -53,8 +56,8 @@ MonoBehaviour:
     minDepth: 500
     maxDepth: 1500
     shoalPoints:
-    - {x: 500, y: 4}
-    - {x: 1500, y: 2}
+    - {x: 500, y: 20}
+    - {x: 1500, y: 10}
     sharkTiers:
     - fromDepth: 500
       max: 1
@@ -71,7 +74,7 @@ MonoBehaviour:
     minDepth: 1500
     maxDepth: 3500
     shoalPoints:
-    - {x: 1500, y: 2}
+    - {x: 1500, y: 10}
     sharkTiers:
     - fromDepth: 1500
       max: 3
@@ -82,7 +85,7 @@ MonoBehaviour:
     minDepth: 3500
     maxDepth: 5500
     shoalPoints:
-    - {x: 3500, y: 2}
+    - {x: 3500, y: 10}
     sharkTiers:
     - fromDepth: 3500
       max: 3

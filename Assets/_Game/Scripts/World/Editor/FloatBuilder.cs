@@ -10,7 +10,7 @@ namespace Submarine.World.Editor
 {
     /// <summary>
     /// Crea el flotador del naufragio inicial, con su malla y su textura, y lo pone en la escena.
-    /// Es igual en todos los mapas. Bajo el barco y su botín queda llano.
+    /// Es igual en todos los mapas. Bajo los pecios que pueden salir y su botín queda llano.
     /// </summary>
     static class FloatBuilder
     {
@@ -51,7 +51,7 @@ namespace Submarine.World.Editor
         static readonly Color Belly = new Color(0.27f, 0.27f, 0.24f);
         static readonly Color Grime = new Color(0.13f, 0.15f, 0.12f);
 
-        // Barco, desde el centro del flotador.
+        // Lo que ocupan todos los pecios, desde el centro del flotador.
         static Rect ship;
         static readonly List<Vector2> Loot = new List<Vector2>();
 
@@ -93,19 +93,21 @@ namespace Submarine.World.Editor
         static void FindFlatParts(GameObject wreck, Vector3 center)
         {
             var bounds = new Bounds(wreck.transform.position, Vector3.zero);
-            foreach (var part in wreck.GetComponentsInChildren<MeshRenderer>())
+            foreach (var part in wreck.GetComponentsInChildren<MeshRenderer>(true))
             {
                 bounds.Encapsulate(part.bounds);
             }
 
             ship = new Rect(bounds.min.x - center.x, bounds.min.z - center.z, bounds.size.x, bounds.size.z);
             Loot.Clear();
-            var place = wreck.GetComponentInChildren<Place>();
-            for (var item = 0; item < place.ItemCount; item++)
+            foreach (var place in wreck.GetComponentsInChildren<Place>(true))
             {
-                foreach (var point in place.GetPoints(item))
+                for (var item = 0; item < place.ItemCount; item++)
                 {
-                    Loot.Add(new Vector2(point.position.x - center.x, point.position.z - center.z));
+                    foreach (var point in place.GetPoints(item))
+                    {
+                        Loot.Add(new Vector2(point.position.x - center.x, point.position.z - center.z));
+                    }
                 }
             }
         }

@@ -98,7 +98,21 @@ namespace Submarine.UI
                 + AppendCount(list, dropped.CountOf(10), "cebo de 3 min", "cebos de 3 min")
                 + AppendCount(list, dropped.CountOf(11), "plato de resistencia", "platos de resistencia")
                 + AppendCount(list, dropped.CountOf(12), "plato de nado de 30 s", "platos de nado de 30 s")
-                + AppendCount(list, dropped.CountOf(13), "plato de nado de 90 s", "platos de nado de 90 s");
+                + AppendCount(list, dropped.CountOf(13), "plato de nado de 90 s", "platos de nado de 90 s")
+                + AppendCount(list, dropped.CountOf(14), "válvula", "válvulas")
+                + AppendCount(list, dropped.CountOf(15), "manómetro", "manómetros")
+                + AppendCount(list, dropped.CountOf(16), "sextante", "sextantes")
+                + AppendCount(list, dropped.CountOf(17), "brújula de latón", "brújulas de latón")
+                + AppendCount(list, dropped.CountOf(18), "cámara submarina", "cámaras submarinas")
+                + AppendCount(list, dropped.CountOf(19), "cofre", "cofres")
+                + AppendCount(list, dropped.CountOf(20), "escafandra antigua", "escafandras antiguas")
+                + AppendCount(list, dropped.CountOf(21), "caja negra", "cajas negras")
+                + AppendCount(list, dropped.CountOf(22), "núcleo de energía", "núcleos de energía")
+                + AppendCount(list, dropped.CountOf(23), "criatura luminosa", "criaturas luminosas")
+                + AppendCount(list, dropped.CountOf(24), "ídolo de piedra", "ídolos de piedra")
+                + AppendCount(list, dropped.CountOf(25), "máscara ritual", "máscaras rituales")
+                + AppendCount(list, dropped.CountOf(26), "tablilla grabada", "tablillas grabadas")
+                + AppendCount(list, dropped.CountOf(27), "corazón del foso", "corazones del foso");
             return $"{(total == 1 ? "Se te ha caído" : "Se te han caído")}: {list}";
         }
 

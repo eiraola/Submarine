@@ -147,8 +147,9 @@ namespace Submarine.Piloting.Editor
             new Piece("Timon_Rueda", 0f, 0.68f, 4.35f, 180f),
 
             // El radar, en la pared de estribor. El marco de su pantalla cuelga de RadarScreen, en la escena.
+            // La consola se hunde para no tapar los mandos de ese marco.
             new Piece("Taburete_Plegable", 0.8f, 0f, 2.15f, 90f, solid: true),
-            new Piece("Consola_Sonar", 1.97f, 0f, 2.15f, 270f, solid: true),
+            new Piece("Consola_Sonar", 1.97f, -0.17f, 2.15f, 270f, solid: true),
             new Piece("Palancas_Suelo", -1.05f, 0f, 3.75f, 180f),
             new Piece("Mesa_Cartas", -1.97f, 0f, 1.9f, 90f, solid: true),
             new Piece("Mapa_Carta", -2.22f, 1.65f, 1.9f, 90f),
@@ -166,7 +167,6 @@ namespace Submarine.Piloting.Editor
             // Carga y esclusa.
             new Piece("Escalera_Esclusa", 1.6f, 0f, -4f, 270f),
             new Piece("Tapa_Esclusa", 1.98f, 0.68f, -4f, 270f, pitch: -102f),
-            new Piece("Baul_Verde", 1.6f, 0f, -5.7f, 270f, solid: true, scale: 1.7f),
             new Piece("Traje_Colgado_Ocre", -2f, 0.35f, -3.4f, 90f),
             new Piece("Traje_Colgado_Gris", -2f, 0.35f, -4.1f, 90f),
             new Piece("Estante_Cascos", -2.18f, 2.15f, -3.75f, 90f),
@@ -184,22 +184,22 @@ namespace Submarine.Piloting.Editor
             new Piece("Lampara_Jaula", 0f, 3.62f, -2.6f, 0f),
             new Piece("Lampara_Jaula", 0f, 3.62f, -5.6f, 0f),
 
-            // Enfermería.
-            new Piece("Escritorio", 1.72f, 0f, -9.68f, 270f, solid: true),
-            new Piece("Libro_Abierto", 1.6f, 0.78f, -9.75f, 270f),
-            new Piece("Microscopio_Laton", 1.75f, 0.78f, -9.2f, 270f),
-            new Piece("Mesa_Laboratorio", -1.75f, 0f, -8.6f, 90f, solid: true),
-            new Piece("Microscopio", -1.75f, 0.72f, -8.2f, 90f),
-            new Piece("Matraz", -1.65f, 0.72f, -8.55f, 90f),
-            new Piece("Tubos_Ensayo", -1.8f, 0.72f, -8.85f, 90f),
-            new Piece("Probeta", -1.65f, 0.72f, -9.1f, 90f),
+            // Enfermería. Entre el escritorio y el mamparo de proa va la camilla: la pone SubmarineEquipmentBuilder.
+            new Piece("Escritorio", 1.87f, 0f, -9.98f, 270f, solid: true),
+            new Piece("Libro_Abierto", 1.75f, 0.78f, -10.05f, 270f),
+            new Piece("Microscopio_Laton", 1.9f, 0.78f, -9.5f, 270f),
+            new Piece("Mesa_Laboratorio", -1.75f, 0f, -8.78f, 90f, solid: true),
+            new Piece("Microscopio", -1.75f, 0.72f, -8.38f, 90f),
+            new Piece("Matraz", -1.65f, 0.72f, -8.73f, 90f),
+            new Piece("Tubos_Ensayo", -1.8f, 0.72f, -9.03f, 90f),
+            new Piece("Probeta", -1.65f, 0.72f, -9.28f, 90f),
             new Piece("Tanque_Muestras", -1.28f, 0f, -10.2f, 90f, solid: true),
             new Piece("Medusa", -1.28f, 1.55f, -10.2f, 90f),
-            new Piece("Tanque_Muestras_Pequeno", 1.6f, 0f, -7.6f, 270f, solid: true),
-            new Piece("Especimen_Abisal", 1.6f, 0.95f, -7.6f, 270f),
-            new Piece("Notas_Pared", -2.36f, 1.6f, -8.3f, 90f),
+            new Piece("Tanque_Muestras_Pequeno", -1.5f, 0f, -7.6f, 90f, solid: true),
+            new Piece("Especimen_Abisal", -1.5f, 0.95f, -7.6f, 90f),
+            new Piece("Notas_Pared", -2.36f, 1.6f, -8.5f, 90f),
             new Piece("Mapa_Mundi", 2.22f, 1.65f, -9.9f, 270f),
-            new Piece("Frasco_Especimen_Colgante", -1.6f, 2.9f, -8f, 90f),
+            new Piece("Frasco_Especimen_Colgante", -1.6f, 2.9f, -8.8f, 90f),
             new Piece("Lampara_Jaula", 0f, 3.62f, -9.2f, 0f),
 
             // Cocina.

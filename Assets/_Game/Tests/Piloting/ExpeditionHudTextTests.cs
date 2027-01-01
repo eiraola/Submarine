@@ -174,6 +174,10 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual("Se te han caído: 1 plato de resistencia, 2 platos de nado de 30 s, 1 plato de nado de 90 s",
                 ExpeditionHudText.CargoDropped(Dropped((11, 1), (12, 2), (13, 1))));
             Assert.AreEqual("Se te han caído: 1 tesoro, 3 ruedas", ExpeditionHudText.CargoDropped(Dropped((0, 3), (4, 1))));
+            for (var i = 14; i < settings.Items.Count; i++)
+            {
+                Assert.AreEqual($"Se te ha caído: 1 {settings.Items[i].Name.ToLowerInvariant()}", ExpeditionHudText.CargoDropped(Dropped((i, 1))));
+            }
         }
 
         [Test]

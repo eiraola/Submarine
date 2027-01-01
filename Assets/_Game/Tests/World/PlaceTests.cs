@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Submarine.World.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -17,12 +18,10 @@ namespace Submarine.World.Tests
         const float BodyRadius = 0.5f;
         const float BodyHeight = 1.8f;
 
-        [TestCase("Places/WreckSmall")]
-        [TestCase("Places/WreckMedium")]
-        [TestCase("Scrap")]
-        public void TheLootHasFreePointsToSpare(string prefabName)
+        [Test]
+        public void TheScrapHasFreePointsToSpare()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<Place>($"Assets/_Game/Prefabs/{prefabName}.prefab");
+            var prefab = AssetDatabase.LoadAssetAtPath<Place>("Assets/_Game/Prefabs/Scrap.prefab");
             var types = FindTypes(prefab);
             Assert.IsNotEmpty(types, "Ningún lugar del mapa lo usa");
 
@@ -38,6 +37,70 @@ namespace Submarine.World.Tests
                     {
                         AssertPoints(place.GetPoints(item), type, item, scene.GetPhysicsScene());
                     }
+                }
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        // Los mismos puntos valen para el naufragio inicial, que los usa todos, y para los demás, que eligen.
+        [Test]
+        public void TheLootOfAWreckCanBeReachedSwimming([NUnit.Framework.Range(0, 4)] int variant)
+        {
+            // Lo que mide el nadador, hasta dónde se mueve en la rejilla y a cuánto coge.
+            const float radius = 0.3f;
+            const float reach = 20f;
+            const float top = 12f;
+            const float maxAway = 0.4f;
+            const float maxAbove = 0.9f;
+            const float eyeHeight = 1.6f;
+            var prefab = LoadSettings().InitialWreckPrefabs[variant];
+            var counts = new[] { 15, 3, 1, 1 };
+            Assert.AreEqual(counts.Length, prefab.ItemCount);
+            foreach (var type in FindTypes(prefab))
+            {
+                for (var item = 0; item < counts.Length; item++)
+                {
+                    Assert.GreaterOrEqual(prefab.GetPoints(item).Count, type.Loot[item].y > 0 ? type.Loot[item].y + 1 : 0, type.Name);
+                }
+            }
+
+            var scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var place = Object.Instantiate(prefab);
+                SceneManager.MoveGameObjectToScene(place.gameObject, scene);
+                var ground = new GameObject("Ground").AddComponent<BoxCollider>();
+                SceneManager.MoveGameObjectToScene(ground.gameObject, scene);
+                ground.size = new Vector3(100f, 1f, 100f);
+                ground.center = Vector3.down * 0.5f;
+                Physics.SyncTransforms();
+                var physics = scene.GetPhysicsScene();
+                var feet = new List<Vector3>(new SwimArea(physics, reach, top, radius, BodyHeight).Feet);
+                for (var item = 0; item < counts.Length; item++)
+                {
+                    Assert.AreEqual(counts[item], place.GetPoints(item).Count, $"Objeto {item}");
+                    foreach (var point in place.GetPoints(item))
+                    {
+                        var support = point.position + Vector3.down * Place.GetLootHeight(item);
+                        Assert.IsTrue(physics.Raycast(support + Vector3.up * 0.1f, Vector3.down, 0.2f, Physics.AllLayers,
+                            QueryTriggerInteraction.Ignore), $"{point.name} sin apoyo");
+                        Assert.IsTrue(feet.Exists(from => new Vector2(from.x - support.x, from.z - support.z).magnitude < maxAway
+                            && Mathf.Abs(from.y - support.y) < maxAbove
+                            && !physics.Raycast(from + Vector3.up * eyeHeight, point.position - from - Vector3.up * eyeHeight,
+                                Vector3.Distance(point.position, from + Vector3.up * eyeHeight), Physics.AllLayers, QueryTriggerInteraction.Ignore)),
+                            $"{point.name}: no se llega a nado");
+                    }
+                }
+
+                // Las dos primeras ruedas, a la vista en el suelo de alrededor.
+                for (var i = 0; i < 2; i++)
+                {
+                    var above = place.GetPoints(0)[i].position + Vector3.up * top;
+                    Assert.IsTrue(physics.Raycast(above, Vector3.down, out var hit, 2f * top, Physics.AllLayers, QueryTriggerInteraction.Ignore));
+                    Assert.IsTrue(hit.collider == ground || hit.collider.name == "_Arena", $"Rueda {i + 1} sobre {hit.collider.name}");
                 }
             }
             finally
@@ -135,12 +198,20 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void EveryPlaceOfTheMapHasItsPrefab()
+        public void EveryPlaceOfTheMapHasItsPrefabs()
         {
-            foreach (var layer in LoadSettings().Layers)
+            var settings = LoadSettings();
+            Assert.AreEqual(5, settings.InitialWreckPrefabs.Count);
+            foreach (var layer in settings.Layers)
             {
                 foreach (var place in layer.Places)
                 {
+                    if (place.Name.StartsWith("Naufragio"))
+                    {
+                        CollectionAssert.AreEqual(settings.InitialWreckPrefabs, place.Prefabs, place.Name);
+                        continue;
+                    }
+
                     Assert.AreEqual(place.HasInterior ? 2 : 1, place.Prefabs.Count, place.Name);
                     foreach (var prefab in place.Prefabs)
                     {
@@ -175,7 +246,7 @@ namespace Submarine.World.Tests
             {
                 foreach (var place in layer.Places)
                 {
-                    if (place.Prefabs[0] == prefab)
+                    if (new List<Place>(place.Prefabs).Contains(prefab))
                     {
                         types.Add(place);
                     }

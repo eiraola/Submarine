@@ -17,6 +17,9 @@ namespace Submarine.Fauna
             public ulong Player;
             public Vector3 Center;
 
+            // Del submarino, si va a bordo. Los atunes aparecen hacia donde avanza.
+            public Vector3 Velocity;
+
             // De la especie que se está contando.
             public int Count;
         }
@@ -33,7 +36,6 @@ namespace Submarine.Fauna
         readonly SharkWaits waits = new SharkWaits();
 
         FaunaLayer layer;
-        double nextShoalTime;
 
         public FaunaPopulation(FaunaSettings settings, FishBehavior tuna, FishBehavior shark, FishPaths paths, Crew crew)
         {
@@ -66,7 +68,8 @@ namespace Submarine.Fauna
                 living.Add(center);
                 if (avatar.IsAboard || Water.IsInWater(feet))
                 {
-                    zones.Add(new Zone { Player = avatar.OwnerClientId, Center = center });
+                    var velocity = avatar.IsAboard ? crew.Vessel.HostVelocity : Vector3.zero;
+                    zones.Add(new Zone { Player = avatar.OwnerClientId, Center = center, Velocity = velocity });
                 }
             }
         }
@@ -85,11 +88,11 @@ namespace Submarine.Fauna
             return !FishPaths.IsSeen(living, position, 0f, layer);
         }
 
-        /// <summary>Un grupo como mucho en cada intervalo, si falta alguno y hay sitio.</summary>
+        /// <summary>Un grupo, si falta alguno y hay sitio. Cada llamada cuenta los añadidos antes.</summary>
         public bool TryPlaceShoal(NetworkList<FishEntry> entries, double now, out Vector3 point)
         {
             point = default;
-            if (now < nextShoalTime || CountAll(entries, FaunaField.Tuna) >= settings.MaxShoals)
+            if (CountAll(entries, FaunaField.Tuna) >= settings.MaxShoals)
             {
                 return false;
             }
@@ -102,8 +105,7 @@ namespace Submarine.Fauna
                     continue;
                 }
 
-                nextShoalTime = now + settings.ShoalInterval;
-                if (paths.TryFindSpawn(zone.Center, living, layer, tuna, settings, out point))
+                if (paths.TryFindSpawn(zone.Center, living, layer, tuna, settings, out point, zone.Velocity))
                 {
                     return true;
                 }
@@ -135,7 +137,7 @@ namespace Submarine.Fauna
 
             if (!paths.TryFindSpawn(place.Center, living, layer, shark, settings, out point))
             {
-                waits.Delay(place.Player, now + settings.ShoalInterval);
+                waits.Delay(place.Player, now + settings.SharkRetryTime);
                 return false;
             }
 

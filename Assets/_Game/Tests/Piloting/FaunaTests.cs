@@ -83,30 +83,30 @@ namespace Submarine.Piloting.Tests
 
         // Curvas
 
-        [TestCase(0f, 4)]
-        [TestCase(10f, 4)]
-        [TestCase(17f, 4)]
-        [TestCase(18f, 5)]
-        [TestCase(50f, 7)]
-        [TestCase(100f, 10)]
-        [TestCase(250f, 10)]
-        [TestCase(300f, 10)]
-        [TestCase(327f, 10)]
-        [TestCase(328f, 9)]
-        [TestCase(450f, 7)]
-        [TestCase(492f, 7)]
-        [TestCase(493f, 6)]
-        [TestCase(499.9f, 6)]
-        [TestCase(500f, 4)]
-        [TestCase(749f, 4)]
-        [TestCase(751f, 3)]
-        [TestCase(1000f, 3)]
-        [TestCase(1249f, 3)]
-        [TestCase(1251f, 2)]
-        [TestCase(1499f, 2)]
-        [TestCase(1500f, 2)]
-        [TestCase(3500f, 2)]
-        [TestCase(5500f, 2)]
+        [TestCase(0f, 20)]
+        [TestCase(10f, 20)]
+        [TestCase(17f, 22)]
+        [TestCase(18f, 23)]
+        [TestCase(50f, 33)]
+        [TestCase(100f, 50)]
+        [TestCase(250f, 50)]
+        [TestCase(300f, 50)]
+        [TestCase(327f, 48)]
+        [TestCase(328f, 47)]
+        [TestCase(450f, 36)]
+        [TestCase(492f, 33)]
+        [TestCase(493f, 32)]
+        [TestCase(499.9f, 32)]
+        [TestCase(500f, 20)]
+        [TestCase(749f, 18)]
+        [TestCase(751f, 17)]
+        [TestCase(1000f, 15)]
+        [TestCase(1249f, 13)]
+        [TestCase(1251f, 12)]
+        [TestCase(1499f, 10)]
+        [TestCase(1500f, 10)]
+        [TestCase(3500f, 10)]
+        [TestCase(5500f, 10)]
         public void CountsShoalsByDepth(float depth, int shoals)
         {
             Assert.AreEqual(shoals, FaunaRules.CountAt(LayerAt(depth).ShoalPoints, depth));
@@ -316,6 +316,44 @@ namespace Submarine.Piloting.Tests
                 Assert.GreaterOrEqual(distance - tuna.Radius, layer.MinSpawnDistance - 0.001f);
                 Assert.LessOrEqual(distance, layer.MaxSpawnDistance + 0.001f);
             }
+        }
+
+        [Test]
+        public void ShoalsAppearInAConeAheadOfAMovingVessel()
+        {
+            var settings = Load();
+            foreach (var velocity in new[] { Vector3.forward * 10f, new Vector3(-7f, 0f, 7f), Vector3.down * 3f })
+            {
+                var widest = 0f;
+                for (var x = 0f; x <= 1f; x += 0.25f)
+                {
+                    for (var y = 0f; y <= 1f; y += 0.25f)
+                    {
+                        var direction = FaunaRules.SpawnDirection(-velocity, velocity, settings.AheadSpeed, settings.AheadAngle, new Vector2(x, y));
+                        Assert.AreEqual(1f, direction.magnitude, 0.001f);
+                        widest = Mathf.Max(widest, Vector3.Angle(velocity, direction));
+                    }
+                }
+
+                Assert.AreEqual(40f, widest, 0.1f);
+            }
+        }
+
+        [TestCase(0f)]
+        [TestCase(2f)]
+        public void ShoalsAppearAnywhereAroundAStillVessel(float speed)
+        {
+            var direction = FaunaRules.SpawnDirection(Vector3.back, Vector3.forward * speed, Load().AheadSpeed, 40f, Vector2.zero);
+            AssertNear(Vector3.back, direction);
+        }
+
+        // Bajando junto al fondo de la capa, todo el cono queda fuera del agua.
+        [Test]
+        public void ShoalsStillAppearWhenTheConeHasNoRoom()
+        {
+            var layer = Load().Layers[0];
+            var anchor = Vector3.up * (SeaLevel.HeightAt(layer.MaxDepth) + 5f);
+            Assert.IsTrue(new FishPaths(0, 0).TryFindSpawn(anchor, new[] { anchor }, layer, LoadTuna(), Load(), out _, Vector3.down * 10f));
         }
 
         // Rumbos

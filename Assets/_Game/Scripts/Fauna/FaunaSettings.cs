@@ -11,11 +11,20 @@ namespace Submarine.Fauna
         [Tooltip("Metros libres alrededor del sitio, como mínimo.")]
         [SerializeField, Min(0f)] float spawnClearance = 3f;
 
-        [Tooltip("Segundos entre dos grupos, y para volver a intentarlo si no hay sitio.")]
-        [SerializeField, Min(0f)] float shoalInterval = 1f;
+        [Tooltip("Grupos de atunes que salen, como mucho, en cada repaso (dos por segundo).")]
+        [SerializeField, Min(1)] int shoalsPerStep = 5;
+
+        [Tooltip("Segundos para volver a buscar sitio a un tiburón si no lo había.")]
+        [SerializeField, Min(0f)] float sharkRetryTime = 1f;
+
+        [Tooltip("m/s. Con el submarino más rápido, los grupos de quien va a bordo aparecen por delante.")]
+        [SerializeField, Min(0f)] float aheadSpeed = 2f;
+
+        [Tooltip("Grados a cada lado de la velocidad en los que aparecen entonces.")]
+        [SerializeField, Range(1f, 180f)] float aheadAngle = 40f;
 
         [Tooltip("Tope de grupos en total.")]
-        [SerializeField, Min(0)] int maxShoals = 40;
+        [SerializeField, Min(0)] int maxShoals = 200;
 
         [Tooltip("Tope de tiburones en total.")]
         [SerializeField, Min(0)] int maxSharks = 8;
@@ -48,23 +57,26 @@ namespace Submarine.Fauna
         {
             new FaunaLayer(109f, 94f, 105f, 10f, 500f, new[]
             {
-                new Vector2(10f, 4f), new Vector2(100f, 10f), new Vector2(300f, 10f), new Vector2(520f, 6f)
+                new Vector2(10f, 20f), new Vector2(100f, 50f), new Vector2(300f, 50f), new Vector2(520f, 30f)
             }, new[]
             {
                 new SharkTier(0f, 0, 0f), new SharkTier(100f, 1, 90f), new SharkTier(300f, 1, 60f), new SharkTier(420f, 2, 45f)
             }),
-            new FaunaLayer(65f, 55f, 62f, 500f, 1500f, new[] { new Vector2(500f, 4f), new Vector2(1500f, 2f) }, new[]
+            new FaunaLayer(65f, 55f, 62f, 500f, 1500f, new[] { new Vector2(500f, 20f), new Vector2(1500f, 10f) }, new[]
             {
                 new SharkTier(500f, 1, 60f), new SharkTier(833f, 2, 45f), new SharkTier(1167f, 3, 30f)
             }),
-            new FaunaLayer(65f, 55f, 62f, 1500f, 3500f, new[] { new Vector2(1500f, 2f) }, new[] { new SharkTier(1500f, 3, 30f) }),
-            new FaunaLayer(65f, 55f, 62f, 3500f, 5500f, new[] { new Vector2(3500f, 2f) }, new[] { new SharkTier(3500f, 3, 30f) })
+            new FaunaLayer(65f, 55f, 62f, 1500f, 3500f, new[] { new Vector2(1500f, 10f) }, new[] { new SharkTier(1500f, 3, 30f) }),
+            new FaunaLayer(65f, 55f, 62f, 3500f, 5500f, new[] { new Vector2(3500f, 10f) }, new[] { new SharkTier(3500f, 3, 30f) })
         };
 
         public float FleeAnimationSpeed => fleeAnimationSpeed;
         public float WarningAnimationSpeed => warningAnimationSpeed;
         public float SpawnClearance => spawnClearance;
-        public float ShoalInterval => shoalInterval;
+        public int ShoalsPerStep => shoalsPerStep;
+        public float SharkRetryTime => sharkRetryTime;
+        public float AheadSpeed => aheadSpeed;
+        public float AheadAngle => aheadAngle;
         public int MaxShoals => maxShoals;
         public int MaxSharks => maxSharks;
         public float HitMargin => hitMargin;

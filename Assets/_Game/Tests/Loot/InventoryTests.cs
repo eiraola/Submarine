@@ -47,6 +47,17 @@ namespace Submarine.Loot.Tests
         }
 
         [Test]
+        public void EveryItemHasAViewAndFitsInAnEmptyInventory()
+        {
+            Assert.AreEqual(28, settings.Items.Count);
+            for (var i = 0; i < settings.Items.Count; i++)
+            {
+                Assert.IsNotNull(settings.Items[i].View, settings.Items[i].Name);
+                Assert.AreEqual(1, Filled((i, 1)).CountOf(i), settings.Items[i].Name);
+            }
+        }
+
+        [Test]
         public void DefaultIsEmpty()
         {
             var inventory = default(Inventory);

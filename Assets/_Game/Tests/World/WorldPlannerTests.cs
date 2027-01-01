@@ -71,6 +71,37 @@ namespace Submarine.World.Tests
             Assert.AreEqual(2, large.Count, "Siempre sale la misma base grande");
         }
 
+        // El inicial, los medianos y los pequeños comparten los cinco modelos.
+        [Test]
+        public void TheWrecksShareTheirModelsWithoutRepeatingInARow()
+        {
+            var initial = new HashSet<Place>();
+            var others = new HashSet<Place>();
+            for (var seed = 1; seed <= 50; seed++)
+            {
+                var plan = WorldPlanner.Create(seed, settings);
+                var last = settings.InitialWreckPrefabs[plan.InitialWreckVariant];
+                initial.Add(last);
+                foreach (var layer in plan.Layers)
+                {
+                    for (var i = 0; i < layer.Places.Count; i++)
+                    {
+                        if (!layer.Settings.Places[i].Name.StartsWith("Naufragio"))
+                        {
+                            continue;
+                        }
+
+                        Assert.AreNotSame(last, layer.PrefabOf(i), $"Semilla {seed}");
+                        last = layer.PrefabOf(i);
+                        others.Add(last);
+                    }
+                }
+            }
+
+            Assert.AreEqual(5, initial.Count, "Iniciales");
+            Assert.AreEqual(5, others.Count, "Los demás");
+        }
+
         // Mil tardan más de un minuto: se piden a mano al cambiar un número del mapa.
         [TestCase(200)]
         [TestCase(1000, Explicit = true)]

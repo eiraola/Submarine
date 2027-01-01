@@ -128,6 +128,33 @@ namespace Submarine.Piloting.Tests
             Assert.AreEqual(state, brain.Entry.State);
         }
 
+        // El casco a 150 m por detrás y el nadador a 200 por delante.
+        [Test]
+        public void TunaPatrolsAroundTheHullWhenItIsNearerThanTheSwimmer()
+        {
+            var start = Hull + Vector3.forward * 150f;
+            world.Swimmers.Add(new Swimmer(1, start + Vector3.forward * 200f));
+            var brain = Create(Load("Tuna"), start);
+            brain.Decide();
+            Assert.AreEqual("Pasear", brain.Branch.Name);
+            Assert.Less(brain.Entry.To.z, start.z);
+        }
+
+        [Test]
+        public void PatrolPointsAreKeptOffTheHull()
+        {
+            world.HullRotation = Quaternion.Euler(0f, 70f, 0f);
+            foreach (var offset in new[] { Vector3.zero, new Vector3(1f, 0f, 0f), new Vector3(0f, -10f, 3f), new Vector3(20f, 5f, -8f) })
+            {
+                var point = world.KeepOffHull(Hull + offset, 25f);
+                Assert.AreEqual(25f, Vector3.Distance(point, world.ClosestHullPoint(point)), 0.001f, offset.ToString());
+            }
+
+            var far = Hull + Vector3.up * 40f;
+            AssertNear(far, world.KeepOffHull(far, 25f));
+            AssertNear(Hull, world.KeepOffHull(Hull, 0f));
+        }
+
         [Test]
         public void HullGoesBeforeTheSwimmer()
         {

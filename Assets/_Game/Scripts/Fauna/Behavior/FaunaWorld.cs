@@ -60,6 +60,26 @@ namespace Submarine.Fauna
             return Hull + HullRotation * hull.ClosestPoint(Quaternion.Inverse(HullRotation) * (point - Hull));
         }
 
+        /// <summary>El mismo punto o, si queda a menos de esos metros del casco, sacado hasta ellos.</summary>
+        public Vector3 KeepOffHull(Vector3 point, float meters)
+        {
+            var outward = point - ClosestHullPoint(point);
+            if (meters <= 0f || outward.magnitude >= meters)
+            {
+                return point;
+            }
+
+            // Dentro del casco no hay un lado: sale alejándose de su centro.
+            if (outward == Vector3.zero)
+            {
+                var fromCenter = point == Hull ? Vector3.up : (point - Hull).normalized;
+                point = Hull + fromCenter * HullSize.magnitude;
+            }
+
+            var closest = ClosestHullPoint(point);
+            return closest + (point - closest).normalized * meters;
+        }
+
         /// <summary>El casco toca a un pez, del morro a la cola.</summary>
         /// <param name="facing">De longitud 1.</param>
         /// <param name="nose">Metros del centro al morro, y a la cola.</param>

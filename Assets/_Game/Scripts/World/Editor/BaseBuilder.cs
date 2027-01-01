@@ -46,13 +46,33 @@ namespace Submarine.World.Editor
 
             void Create(string prefabName, string placeName, params BaseKit[] kits)
             {
+                var types = PlaceBuilder.FindTypes(settings, placeName);
                 for (var i = 0; i < kits.Length; i++)
                 {
                     var kit = kits[i];
                     var name = prefabName + (char)('A' + i);
-                    PlaceBuilder.Create(name, placeName, settings, root => Build(parts, kit, name, root), i);
+                    var prefab = PlaceBuilder.Save(name, (place, _) =>
+                    {
+                        Build(parts, kit, name, place.transform);
+                        SetDoor(place, types[0].FindPropertyRelative("loot").arraySize);
+                    });
+                    foreach (var type in types)
+                    {
+                        var prefabs = type.FindPropertyRelative("prefabs");
+                        prefabs.arraySize = kits.Length;
+                        prefabs.GetArrayElementAtIndex(i).objectReferenceValue = prefab;
+                    }
                 }
             }
+        }
+
+        // Con interior, el botín está dentro.
+        static void SetDoor(Place place, int itemCount)
+        {
+            var serialized = new SerializedObject(place);
+            serialized.FindProperty("door").objectReferenceValue = place.transform.Find(PlaceBuilder.DoorName);
+            serialized.FindProperty("loot").arraySize = itemCount;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void Build(PlaceBuilder.Parts parts, BaseKit kit, string name, Transform root)

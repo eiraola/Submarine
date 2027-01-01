@@ -3,6 +3,7 @@
     "rootNamespace": "Submarine.World.Editor",
     "references": [
         "Submarine.World",
+        "Submarine.Loot",
         "Unity.Netcode.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

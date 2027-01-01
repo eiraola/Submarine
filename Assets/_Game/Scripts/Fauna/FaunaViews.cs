@@ -23,7 +23,8 @@ namespace Submarine.Fauna
         [SerializeField] AudioSource hitSound;
 
         readonly Dictionary<ushort, FishGroup> groups = new Dictionary<ushort, FishGroup>();
-        readonly List<ushort> leftovers = new List<ushort>();
+        // Conjunto: con cientos de filas, quitar de una lista sería cuadrático.
+        readonly HashSet<ushort> leftovers = new HashSet<ushort>();
 
         // Uno por especie.
         ObjectPool<FishView>[] pools;
@@ -64,7 +65,12 @@ namespace Submarine.Fauna
         {
             using var sample = Marker.Auto();
             leftovers.Clear();
-            leftovers.AddRange(groups.Keys);
+            // Uno a uno: UnionWith reservaría memoria.
+            foreach (var id in groups.Keys)
+            {
+                leftovers.Add(id);
+            }
+
             for (var i = 0; i < field.Count; i++)
             {
                 var entry = field[i];

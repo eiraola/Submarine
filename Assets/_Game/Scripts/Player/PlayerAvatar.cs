@@ -60,6 +60,10 @@ namespace Submarine.Player
 
         [Tooltip("El arpón que se le ve en el agua: el de la mano, para los demás, y el de delante de la cámara, para él.")]
         [SerializeField] GameObject handHarpoon, viewHarpoon;
+
+        [Tooltip("El arpón cargado en el de delante de la cámara. Falta hasta que se puede volver a disparar.")]
+        [SerializeField] GameObject viewLoadedHarpoon;
+
         [SerializeField] DiverAnimation diverAnimation;
         [SerializeField] TextMesh nameText;
         [SerializeField] TextMesh nameShadow;
@@ -483,6 +487,7 @@ namespace Submarine.Player
             var hasHarpoon = IsAlive && Water.IsInOpenWater(transform.position);
             handHarpoon.SetActive(hasHarpoon);
             viewHarpoon.SetActive(hasHarpoon);
+            viewLoadedHarpoon.SetActive(suit.HarpoonCharge >= 1f);
 
             // La copia de la cabina está fuera del agua: a bordo también se apaga.
             glow.enabled = IsAlive && Water.IsInWater(transform.position);

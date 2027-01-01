@@ -199,12 +199,12 @@ namespace Submarine.Fauna
                 }
             }
 
-            if (population.TryPlaceShoal(entries, now, out var point))
+            for (var i = 0; i < settings.ShoalsPerStep && population.TryPlaceShoal(entries, now, out var spot); i++)
             {
-                Add(Tuna, point);
+                Add(Tuna, spot);
             }
 
-            if (population.TryPlaceShark(entries, now, out point))
+            if (population.TryPlaceShark(entries, now, out var point))
             {
                 Add(Shark, point);
             }

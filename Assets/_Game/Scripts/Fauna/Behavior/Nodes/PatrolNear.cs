@@ -20,6 +20,12 @@ namespace Submarine.Fauna
         [Tooltip("Segundos. Pasados, elige otro aunque no haya llegado.")]
         [SerializeField, Min(1f)] float legTime = 10f;
 
+        [Tooltip("El submarino cuenta como un nadador más: pasea alrededor de lo que tenga más cerca.")]
+        [SerializeField] bool hullCompetes;
+
+        [Tooltip("Metros al casco, como mínimo, del punto que elige. 0, sin mínimo.")]
+        [SerializeField, Min(0f)] float hullClearance;
+
         public override void Begin(FishContext fish) => Turn(fish);
 
         public override FishStatus Tick(FishContext fish)
@@ -34,7 +40,14 @@ namespace Submarine.Fauna
 
         void Turn(FishContext fish)
         {
-            var point = fish.World.FindNearestPrey(fish.Position) + Random.insideUnitSphere * distance;
+            var world = fish.World;
+            var center = world.FindNearestPrey(fish.Position);
+            if (hullCompetes && (world.Hull - fish.Position).sqrMagnitude < (center - fish.Position).sqrMagnitude)
+            {
+                center = world.Hull;
+            }
+
+            var point = world.KeepOffHull(center + Random.insideUnitSphere * distance, hullClearance);
             var way = point - fish.Position;
             fish.Swim(state, way, Mathf.Min(way.magnitude, speed * legTime), speed);
         }

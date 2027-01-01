@@ -17,7 +17,7 @@ namespace Submarine.Player
         [SerializeField] WorldMap map;
         [SerializeField] DiverSettings settings;
 
-        [Tooltip("Hasta ocho, desactivados en la escena, tantos como da el mapa. La escala es el diámetro de la esfera, en metros.")]
+        [Tooltip("Hasta ocho, desactivados en la escena, tantos como da el mapa. La escala es el diámetro de la esfera, en metros. Sus hijos son los modelos, uno por fosa.")]
         [SerializeField] Transform[] sites;
 
         [Tooltip("Metros. Con un objeto suelto más cerca del centro, ese sitio no se usa.")]
@@ -61,8 +61,19 @@ namespace Submarine.Player
                 foreach (var portal in map.Plan.Layers[layer].Portals)
                 {
                     layers[site] = layer;
-                    sites[site++].position = new Vector3(portal.X, (float)portal.Height, portal.Z);
+                    Place(sites[site++], portal, layer);
                 }
+            }
+        }
+
+        // Con el modelo de su fosa y de cara al centro del mapa: el frente de los modelos es -Z.
+        static void Place(Transform site, WorldSite portal, int layer)
+        {
+            var outwards = Mathf.Atan2(portal.X, portal.Z) * Mathf.Rad2Deg;
+            site.SetPositionAndRotation(new Vector3(portal.X, (float)portal.Height, portal.Z), Quaternion.Euler(0f, outwards, 0f));
+            for (var i = 0; i < site.childCount; i++)
+            {
+                site.GetChild(i).gameObject.SetActive(i == layer);
             }
         }
 

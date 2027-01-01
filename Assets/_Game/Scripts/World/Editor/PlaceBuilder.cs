@@ -10,130 +10,21 @@ using Object = UnityEngine.Object;
 
 namespace Submarine.World.Editor
 {
-    /// <summary>
-    /// Crea los prefabs de los naufragios y los apunta en WorldSettings. Las bases las crea <see cref="BaseBuilder"/>.
-    /// Los naufragios son copias del barco de la escena, que se abre sin guardarla.
-    /// </summary>
+    /// <summary>Lo común a los prefabs de lugares: cómo se guardan y se apuntan en WorldSettings, y sus piezas sencillas. Las bases las crea <see cref="BaseBuilder"/> y los naufragios, <see cref="WreckBuilder"/>.</summary>
     static class PlaceBuilder
     {
         const string PrefabFolder = "Assets/_Game/Prefabs/Places";
         const string MaterialFolder = "Assets/_Game/Materials/";
         internal const string HullPath = PrefabFolder + "/ModuleHull.asset";
         const string SettingsPath = "Assets/_Game/Settings/WorldSettings.asset";
-        const string ScenePath = "Assets/_Game/Scenes/Surface.unity";
         const string SolidLayer = "World";
         const string BarrierLayer = "FishBarrier";
         internal const string DoorName = "Entry";
-
-        // Puntos de más, para que la semilla tenga entre qué elegir, y lo que se apartan del centro y de los sólidos.
-        const float SpareShare = 1.4f;
-        const float MaxLootDistance = 22f;
-        const float LootMargin = 1.5f;
-        const int LootCandidates = 160;
-
-        [MenuItem("Submarine/Escenario/Crear naufragios")]
-        static void Run()
-        {
-            var parts = new Parts();
-            var settings = LoadSettings();
-            var source = EditorSceneManager.OpenPreviewScene(ScenePath);
-            try
-            {
-                var ship = Array.Find(source.GetRootGameObjects(), item => item.name == "Wreck").transform;
-                Create("WreckMedium", "Naufragio mediano", settings,
-                    root => CopyShip(ship, root, float.NegativeInfinity, new Vector3(0f, -1.7f, 0f), new Vector3(9f, 0f, 4f)));
-                Create("WreckSmall", "Naufragio pequeño", settings, root => BuildHalfShip(parts, ship, root));
-            }
-            finally
-            {
-                EditorSceneManager.ClosePreviewScene(source);
-            }
-
-            settings.ApplyModifiedPropertiesWithoutUndo();
-            AssetDatabase.SaveAssets();
-        }
 
         internal static SerializedObject LoadSettings()
         {
             return new SerializedObject(AssetDatabase.LoadAssetAtPath<WorldSettings>(SettingsPath));
         }
-
-        // Naufragios
-
-        // Solo la proa, partida por la mitad: por la rotura asoman las cuadernas, y al lado hay trozos sueltos.
-        static void BuildHalfShip(Parts parts, Transform ship, Transform root)
-        {
-            var hull = CopyShip(ship, root, 0f, new Vector3(0f, -1.1f, 0f), new Vector3(-10f, 0f, 5f));
-            var material = hull.GetComponentInChildren<MeshRenderer>().sharedMaterial;
-            const float cut = -7.5f;
-            const float ribSpacing = 1.7f;
-            var ribHeights = new[] { 6.4f, 5f, 3.2f };
-            for (var i = 0; i < ribHeights.Length; i++)
-            {
-                var x = cut - ribSpacing * (i + 1);
-                parts.AddBox(hull, "Rib", material, new Vector3(x, ribHeights[i] / 2f, 3.75f), new Vector3(0.35f, ribHeights[i], 0.4f));
-                parts.AddBox(hull, "Rib", material, new Vector3(x, ribHeights[i] * 0.35f, -3.75f),
-                    new Vector3(0.35f, ribHeights[i] * 0.7f, 0.4f));
-                parts.AddBox(hull, "Rib", material, new Vector3(x, 0.25f, 0f), new Vector3(0.35f, 0.5f, 8f));
-            }
-
-            // Una viga larga que las une, y otra atravesada en la entrada.
-            parts.AddBox(hull, "Beam", material, new Vector3(cut - 2f, 4.4f, 3.75f), new Vector3(4.6f, 0.3f, 0.3f));
-            parts.AddBox(hull, "Beam", material, new Vector3(cut + 0.4f, 3.2f, 0.3f), new Vector3(0.35f, 0.35f, 8.4f))
-                .localRotation = Quaternion.Euler(24f, 0f, 0f);
-            AddPlate(new Vector3(-15f, 0.2f, 3.5f), new Vector3(3.2f, 0.4f, 2.4f), new Vector3(6f, 35f, 9f));
-            AddPlate(new Vector3(-9.5f, 0.5f, -5.6f), new Vector3(2.6f, 0.4f, 3f), new Vector3(38f, -20f, 12f));
-            AddPlate(new Vector3(-14.5f, 0.1f, -1.5f), new Vector3(1.6f, 0.4f, 2.6f), new Vector3(-8f, 70f, 5f));
-
-            void AddPlate(Vector3 position, Vector3 size, Vector3 tilt)
-            {
-                parts.AddBox(root, "Plate", material, position, size).localRotation = Quaternion.Euler(tilt);
-            }
-        }
-
-        /// <param name="cut">Solo se copia lo que queda a la derecha, y se centra.</param>
-        static Transform CopyShip(Transform ship, Transform root, float cut, Vector3 position, Vector3 tilt)
-        {
-            var hull = AddGroup(root, "Ship", position, 0f);
-            hull.localRotation = Quaternion.Euler(tilt);
-
-            // La mitad de lo que ocupa cortado: del corte a la proa hay 15 m.
-            var shift = float.IsNegativeInfinity(cut) ? 0f : -7.5f;
-            foreach (Transform part in ship)
-            {
-                if (part.name.StartsWith("Beacon") || part.name == "LootPoints")
-                {
-                    continue;
-                }
-
-                // Son cajas sin girar: se recortan por su ancho. El de la zona de peces está en su colisión.
-                var barrier = part.name == BarrierLayer ? part.GetComponent<BoxCollider>() : null;
-                var width = barrier == null ? part.localScale.x : barrier.size.x;
-                var right = part.localPosition.x + width / 2f;
-                var left = Mathf.Max(part.localPosition.x - width / 2f, cut);
-                if (right <= left)
-                {
-                    continue;
-                }
-
-                var copy = Object.Instantiate(part.gameObject);
-                copy.name = part.name;
-                copy.transform.SetParent(hull, false);
-                copy.transform.localPosition = new Vector3((left + right) / 2f + shift, part.localPosition.y, part.localPosition.z);
-                if (barrier == null)
-                {
-                    copy.transform.localScale = new Vector3(right - left, part.localScale.y, part.localScale.z);
-                }
-                else
-                {
-                    copy.GetComponent<BoxCollider>().size = new Vector3(right - left, barrier.size.y, barrier.size.z);
-                }
-            }
-
-            return hull;
-        }
-
-        // Común
 
         internal static Transform AddGroup(Transform parent, string name, Vector3 position, float heading)
         {
@@ -152,34 +43,16 @@ namespace Submarine.World.Editor
             volume.size = size;
         }
 
-        /// <summary>Construye el lugar en una escena aparte, le busca puntos de botín y lo guarda.</summary>
-        /// <param name="variant">Su puesto en la lista de prefabs del tipo.</param>
-        internal static void Create(string prefabName, string placeName, SerializedObject settings, Action<Transform> build, int variant = 0)
+        /// <summary>Construye el lugar en una escena aparte y lo guarda.</summary>
+        internal static Place Save(string prefabName, Action<Place, PhysicsScene> build)
         {
-            var types = FindTypes(settings, placeName);
             var scene = EditorSceneManager.NewPreviewScene();
             try
             {
-                var root = new GameObject(prefabName, typeof(Place));
-                SceneManager.MoveGameObjectToScene(root, scene);
-                build(root.transform);
-                Physics.SyncTransforms();
-                if (types[0].FindPropertyRelative("interior.cubesPerFloor").intValue > 0)
-                {
-                    SetDoor(root.GetComponent<Place>(), types[0].FindPropertyRelative("loot").arraySize);
-                }
-                else
-                {
-                    AddLootPoints(root.GetComponent<Place>(), types[0], scene.GetPhysicsScene());
-                }
-
-                var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/{prefabName}.prefab").GetComponent<Place>();
-                foreach (var type in types)
-                {
-                    var prefabs = type.FindPropertyRelative("prefabs");
-                    prefabs.arraySize = Mathf.Max(prefabs.arraySize, variant + 1);
-                    prefabs.GetArrayElementAtIndex(variant).objectReferenceValue = prefab;
-                }
+                var place = new GameObject(prefabName).AddComponent<Place>();
+                SceneManager.MoveGameObjectToScene(place.gameObject, scene);
+                build(place, scene.GetPhysicsScene());
+                return PrefabUtility.SaveAsPrefabAsset(place.gameObject, $"{PrefabFolder}/{prefabName}.prefab").GetComponent<Place>();
             }
             finally
             {
@@ -187,17 +60,8 @@ namespace Submarine.World.Editor
             }
         }
 
-        // Con interior, el botín está dentro.
-        static void SetDoor(Place place, int itemCount)
-        {
-            var serialized = new SerializedObject(place);
-            serialized.FindProperty("door").objectReferenceValue = place.transform.Find(DoorName);
-            serialized.FindProperty("loot").arraySize = itemCount;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
         // El mismo tipo de lugar puede salir en las dos capas.
-        static List<SerializedProperty> FindTypes(SerializedObject settings, string placeName)
+        internal static List<SerializedProperty> FindTypes(SerializedObject settings, string placeName)
         {
             var types = new List<SerializedProperty>();
             var layers = settings.FindProperty("layers");
@@ -217,50 +81,7 @@ namespace Submarine.World.Editor
             return types;
         }
 
-        // En el suelo y repartidos por todo el lugar, con los sólidos a más de un nadador.
-        static void AddLootPoints(Place place, SerializedProperty type, PhysicsScene physics)
-        {
-            var reach = Mathf.Min(MaxLootDistance, type.FindPropertyRelative("flatRadius").floatValue - LootMargin,
-                type.FindPropertyRelative("width").floatValue / 2f + 6f);
-            var free = new List<Vector3>();
-            const float goldenAngle = 137.508f;
-            for (var i = 0; i < LootCandidates; i++)
-            {
-                var distance = reach * Mathf.Sqrt((i + 0.5f) / LootCandidates);
-                var point = Quaternion.Euler(0f, i * goldenAngle, 0f) * Vector3.forward * distance;
-                if (physics.OverlapCapsule(point, point + Vector3.up * 1.6f, 0.7f, new Collider[1], Physics.AllLayers,
-                    QueryTriggerInteraction.Ignore) == 0)
-                {
-                    free.Add(point);
-                }
-            }
-
-            var amounts = type.FindPropertyRelative("loot");
-            var serialized = new SerializedObject(place);
-            var groups = serialized.FindProperty("loot");
-            groups.arraySize = amounts.arraySize;
-            var root = AddGroup(place.transform, "LootPoints", Vector3.zero, 0f);
-
-            // Primero las bombonas: son menos y así también quedan repartidas.
-            for (var item = amounts.arraySize - 1; item >= 0; item--)
-            {
-                var max = amounts.GetArrayElementAtIndex(item).vector2IntValue.y;
-                var count = max == 0 ? 0 : Mathf.Max(Mathf.CeilToInt(max * SpareShare), max + 2);
-                var points = groups.GetArrayElementAtIndex(item).FindPropertyRelative("points");
-                points.arraySize = count;
-                for (var i = 0; i < count; i++)
-                {
-                    var index = (int)((i + 0.5f) * free.Count / count);
-                    var point = AddGroup(root, $"Item{item} Point{i + 1}", free[index] + Vector3.up * Place.GetLootHeight(item), 0f);
-                    points.GetArrayElementAtIndex(i).objectReferenceValue = point;
-                    free.RemoveAt(index);
-                }
-            }
-
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        /// <summary>Mallas y materiales sencillos de los naufragios, los interiores y las luces de las bases, y cómo se añade una pieza.</summary>
+        /// <summary>Mallas y materiales sencillos de los interiores y las luces de las bases, y cómo se añade una pieza.</summary>
         internal sealed class Parts
         {
             public readonly Mesh Hull8 = CreateHull();
@@ -281,14 +102,6 @@ namespace Submarine.World.Editor
                 var solid = part.gameObject.AddComponent<MeshCollider>();
                 solid.convex = true;
                 solid.sharedMesh = Hull8;
-            }
-
-            public Transform AddBox(Transform parent, string name, Material material, Vector3 position, Vector3 size)
-            {
-                var part = AddDecoration(parent, name, Cube, material, position, size);
-                part.gameObject.layer = LayerMask.NameToLayer(SolidLayer);
-                part.gameObject.AddComponent<BoxCollider>();
-                return part;
             }
 
             /// <summary>Sin colisión.</summary>

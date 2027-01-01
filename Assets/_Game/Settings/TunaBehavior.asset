@@ -27,6 +27,7 @@ MonoBehaviour:
   branches:
   - name: Apartarse del casco
     isInterruptible: 1
+    isUrgent: 0
     conditions:
     - rid: 9150040681805774944
     actions:
@@ -40,30 +41,29 @@ MonoBehaviour:
     - rid: 9150040681805775102
   - name: Huir
     isInterruptible: 1
+    isUrgent: 0
     conditions:
     - rid: 9150040681805774941
     actions:
     - rid: 9150040681805774942
   - name: Pasear
     isInterruptible: 1
+    isUrgent: 0
     conditions: []
     actions:
-    - rid: 9150040681805774943
+    - rid: 767768115106807900
   references:
     version: 2
     RefIds:
-    - rid: 9150040681805775101
-      type: {class: Startled, ns: Submarine.Fauna, asm: Submarine.Fauna}
-      data: 
-    - rid: 9150040681805775102
-      type: {class: SwimAway, ns: Submarine.Fauna, asm: Submarine.Fauna}
+    - rid: 767768115106807900
+      type: {class: PatrolNear, ns: Submarine.Fauna, asm: Submarine.Fauna}
       data:
-        state: 1
-        speed: 8
-        minTime: 3
-        calmDistance: 12
-        legDistance: 12
-        stopDistance: 0
+        state: 0
+        speed: 1.5
+        distance: 45
+        legTime: 10
+        hullCompetes: 1
+        hullClearance: 25
     - rid: 9150040681805774941
       type: {class: SwimmerNear, ns: Submarine.Fauna, asm: Submarine.Fauna}
       data:
@@ -89,11 +89,15 @@ MonoBehaviour:
         minTime: 3
         calmDistance: 20
         legDistance: 12
-    - rid: 9150040681805774943
-      type: {class: Roam, ns: Submarine.Fauna, asm: Submarine.Fauna}
+    - rid: 9150040681805775101
+      type: {class: Startled, ns: Submarine.Fauna, asm: Submarine.Fauna}
+      data: 
+    - rid: 9150040681805775102
+      type: {class: SwimAway, ns: Submarine.Fauna, asm: Submarine.Fauna}
       data:
-        state: 0
-        speed: 1.5
-        legDistance: {x: 6, y: 12}
-        maxTurn: 40
-        maxSlope: 10
+        state: 1
+        speed: 8
+        minTime: 3
+        calmDistance: 12
+        legDistance: 12
+        stopDistance: 0

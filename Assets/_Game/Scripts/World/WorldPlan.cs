@@ -29,6 +29,9 @@ namespace Submarine.World
         public int NoiseSeed { get; }
         public WorldLayerPlan[] Layers { get; }
 
+        /// <summary>Cuál de sus prefabs le toca al naufragio inicial.</summary>
+        public int InitialWreckVariant { get; internal set; }
+
         /// <summary>Solo en la primera capa.</summary>
         public List<WorldSite> Hollows { get; } = new List<WorldSite>();
 

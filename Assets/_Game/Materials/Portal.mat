@@ -33,6 +33,6 @@ Material:
     - _SpinSpeed: 0.08
     - _Twist: 7
     m_Colors:
-    - _Color: {r: 0.7, g: 0.2, b: 1.6, a: 1}
+    - _Color: {r: 0.05, g: 0.4, b: 0.5, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

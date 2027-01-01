@@ -154,6 +154,7 @@ namespace Submarine.Piloting.Tests
                     Assert.AreEqual(Radius * 2f, site.lossyScale.x, 0.001f, site.name);
                     Assert.AreEqual("Portal", LayerMask.LayerToName(site.gameObject.layer), site.name);
                     Assert.IsFalse(site.gameObject.activeSelf, $"{site.name}: se vería antes del reparto");
+                    Assert.AreEqual(4, site.childCount, $"{site.name}: un modelo por fosa");
                 }
             }
             finally

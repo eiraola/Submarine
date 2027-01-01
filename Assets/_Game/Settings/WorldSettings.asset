@@ -27,11 +27,19 @@ MonoBehaviour:
   floatGroundTop: -290
   initialWreck: {x: 0, y: -246.5, z: 115}
   initialWreckWidth: 30
+  initialWreckPrefabs:
+  - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+  - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+  - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+  - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+  - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
   firstBreachReach: 150
   breachSeparation: 160
   breachRing: 15
   breachClearing: 30
   shaftDepth: 70
+  crossingDepth: 10
+  crossingExit: 12
   hollowCount: 3
   hollowDiameters: {x: 30, y: 50}
   hollowSeparation: 90
@@ -134,7 +142,11 @@ MonoBehaviour:
         branchChance: 75
     - name: Naufragio mediano
       prefabs:
-      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+      - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+      - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+      - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+      - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
       width: 30
       flatRadius: 30
       builtRadius: 17
@@ -154,7 +166,11 @@ MonoBehaviour:
         branchChance: 0
     - name: "Naufragio peque\xF1o"
       prefabs:
-      - {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+      - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+      - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+      - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+      - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
       width: 15
       flatRadius: 30
       builtRadius: 18
@@ -174,7 +190,11 @@ MonoBehaviour:
         branchChance: 0
     - name: "Naufragio peque\xF1o"
       prefabs:
-      - {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+      - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+      - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+      - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+      - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
       width: 15
       flatRadius: 30
       builtRadius: 18
@@ -282,7 +302,11 @@ MonoBehaviour:
         branchChance: 75
     - name: Naufragio mediano
       prefabs:
-      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+      - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+      - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+      - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+      - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
       width: 30
       flatRadius: 30
       builtRadius: 17
@@ -302,7 +326,11 @@ MonoBehaviour:
         branchChance: 0
     - name: "Naufragio peque\xF1o"
       prefabs:
-      - {fileID: 7386850079461355498, guid: c1c50d571ff34214382a443cb16e37b2, type: 3}
+      - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+      - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+      - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+      - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+      - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
       width: 15
       flatRadius: 30
       builtRadius: 18
@@ -365,7 +393,11 @@ MonoBehaviour:
     places:
     - name: Naufragio mediano
       prefabs:
-      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+      - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+      - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+      - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+      - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
       width: 30
       flatRadius: 30
       builtRadius: 17
@@ -408,7 +440,7 @@ MonoBehaviour:
   - top: 1000
     floor: -1000
     wallPiece: 200
-    breachDiameters: []
+    breachDiameters: 
     isCanyon: 1
     plateauLevel: 0.35
     broadNoise:
@@ -428,7 +460,11 @@ MonoBehaviour:
     places:
     - name: Naufragio mediano
       prefabs:
-      - {fileID: 2878451647078541674, guid: c726f312b68e47143bb4910edbb84747, type: 3}
+      - {fileID: 6663970191262367642, guid: 2283bd852e417ac49a4ea8239bcb665f, type: 3}
+      - {fileID: 8149175745352478189, guid: 51857a3f406db4a47a2cbc79382d6673, type: 3}
+      - {fileID: 3716520818117032289, guid: e56cba17cb4e5bd4b8d316ec9d209a94, type: 3}
+      - {fileID: 6630263664129564204, guid: 7bf87cb8513267f4596acf32b1f73727, type: 3}
+      - {fileID: 5995862835185589107, guid: 9ddfef44b556d7742bf60a11e0a67444, type: 3}
       width: 30
       flatRadius: 30
       builtRadius: 17

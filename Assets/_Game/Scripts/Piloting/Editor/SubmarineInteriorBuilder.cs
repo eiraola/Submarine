@@ -114,7 +114,7 @@ namespace Submarine.Piloting.Editor
 
             foreach (var (room, byMaterial) in parts)
             {
-                AddRoom(room.ToString(), byMaterial, root);
+                AddCombined(MeshFolder, room.ToString(), byMaterial, root);
             }
         }
 
@@ -130,7 +130,11 @@ namespace Submarine.Piloting.Editor
             }
         }
 
-        static void AddRoom(string name, Dictionary<Material, List<CombineInstance>> byMaterial, Transform root)
+        /// <summary>Un hijo con todas las piezas en una malla, guardada en la carpeta con su mismo nombre.</summary>
+        /// <param name="existing">El de otra vez, si se aprovecha.</param>
+        internal static GameObject AddCombined(
+            string folder, string name, Dictionary<Material, List<CombineInstance>> byMaterial, Transform root,
+            Transform existing = null)
         {
             var submeshes = new List<CombineInstance>();
             foreach (var instances in byMaterial.Values)
@@ -140,7 +144,7 @@ namespace Submarine.Piloting.Editor
                 submeshes.Add(new CombineInstance { mesh = part });
             }
 
-            var mesh = LoadMesh(name);
+            var mesh = LoadMesh(folder, name);
             mesh.CombineMeshes(submeshes.ToArray(), mergeSubMeshes: false, useMatrices: false);
 
             // Solo se dibuja: sin copia en la memoria del procesador.
@@ -153,22 +157,24 @@ namespace Submarine.Piloting.Editor
                 Object.DestroyImmediate(submesh.mesh);
             }
 
-            var room = CreateChild(name, root).gameObject;
-            room.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var view = room.AddComponent<MeshRenderer>();
+            var room = (existing != null ? existing : CreateChild(name, root)).gameObject;
+            var filter = room.TryGetComponent<MeshFilter>(out var oldFilter) ? oldFilter : room.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            var view = room.TryGetComponent<MeshRenderer>(out var oldView) ? oldView : room.AddComponent<MeshRenderer>();
             view.sharedMaterials = new List<Material>(byMaterial.Keys).ToArray();
             view.renderingLayerMask = AboardLights;
             view.lightProbeUsage = LightProbeUsage.Off;
+            return room;
         }
 
         // Rellena la malla que ya exista, para conservar su GUID.
-        static Mesh LoadMesh(string name)
+        static Mesh LoadMesh(string folder, string name)
         {
-            var path = $"{MeshFolder}/{name}.asset";
+            var path = $"{folder}/{name}.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (mesh == null)
             {
-                Directory.CreateDirectory(MeshFolder);
+                Directory.CreateDirectory(folder);
                 mesh = new Mesh();
                 AssetDatabase.CreateAsset(mesh, path);
             }
@@ -200,7 +206,7 @@ namespace Submarine.Piloting.Editor
         }
 
         /// <param name="center">Con la altura desde el suelo.</param>
-        static GameObject AddBox(string name, Transform parent, Vector3 center, Vector3 size, float yaw = 0f)
+        internal static GameObject AddBox(string name, Transform parent, Vector3 center, Vector3 size, float yaw = 0f)
         {
             var solid = CreateChild(name, parent);
             solid.SetLocalPositionAndRotation(center + Vector3.up * FloorY, Quaternion.Euler(0f, yaw, 0f));
@@ -208,7 +214,7 @@ namespace Submarine.Piloting.Editor
             return solid.gameObject;
         }
 
-        static Transform CreateChild(string name, Transform parent)
+        internal static Transform CreateChild(string name, Transform parent)
         {
             var child = new GameObject(name).transform;
             child.SetParent(parent, false);

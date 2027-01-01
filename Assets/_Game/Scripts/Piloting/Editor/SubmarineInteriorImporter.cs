@@ -15,14 +15,14 @@ namespace Submarine.Piloting.Editor
         public const string DomeGlassPath = "Assets/_Game/Materials/SubmarineDomeGlass.mat";
 
         const string ModelFolder = "Assets/_Game/Models/SubmarineInterior/FBX";
-        const string TextureFolder = "Assets/_Game/Models/SubmarineInterior/Texturas";
+        const string Textures = "Assets/_Game/Models/SubmarineInterior/Texturas/T_Submarino";
 
         // Nombres dentro de los FBX.
         const string OpaqueName = "M_Submarino";
         const string GlassName = "M_Submarino_Vidrio";
 
         const float Emission = 1.5f;
-        const float GlassAlpha = 0.32f;
+        internal const float GlassAlpha = 0.32f;
 
         // Con la del paquete, el piloto lo vería todo tras un velo.
         const float DomeAlpha = 0.1f;
@@ -30,22 +30,23 @@ namespace Submarine.Piloting.Editor
         [MenuItem("Submarine/Submarino/Importar piezas del interior")]
         static void Run()
         {
-            var opaque = CreateMaterial(OpaquePath, 0.25f);
-            var glass = CreateGlass(GlassPath, GlassAlpha);
-            var dome = CreateGlass(DomeGlassPath, DomeAlpha);
+            var opaque = CreateMaterial(OpaquePath, Textures, 0.25f);
+            var glass = CreateGlass(GlassPath, Textures, GlassAlpha);
+            var dome = CreateGlass(DomeGlassPath, Textures, DomeAlpha);
 
             // Los de la lámpara, en cada cara, taparían la vista del piloto.
             dome.SetFloat("_SpecularHighlights", 0f);
             dome.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             foreach (var path in Directory.GetFiles(ModelFolder, "*.fbx"))
             {
-                Import(path, opaque, glass);
+                Import(path, (OpaqueName, opaque), (GlassName, glass));
             }
 
             AssetDatabase.SaveAssets();
         }
 
-        static void Import(string path, Material opaque, Material glass)
+        /// <param name="materials">El nombre de cada uno dentro del FBX y el del proyecto.</param>
+        internal static void Import(string path, params (string Name, Material Material)[] materials)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
             importer.bakeAxisConversion = true;
@@ -59,14 +60,17 @@ namespace Submarine.Piloting.Editor
             importer.isReadable = true;
 
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
-            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), OpaqueName), opaque);
-            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), GlassName), glass);
+            foreach (var (name, material) in materials)
+            {
+                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), name), material);
+            }
+
             importer.SaveAndReimport();
         }
 
-        static Material CreateGlass(string path, float alpha)
+        internal static Material CreateGlass(string path, string textures, float alpha)
         {
-            var material = CreateMaterial(path, 0.8f);
+            var material = CreateMaterial(path, textures, 0.8f);
             material.SetColor("_BaseColor", new Color(1f, 1f, 1f, alpha));
             material.SetFloat("_Surface", 1f);
             material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
@@ -78,7 +82,8 @@ namespace Submarine.Piloting.Editor
             return material;
         }
 
-        static Material CreateMaterial(string path, float smoothness)
+        /// <param name="textures">Ruta y principio del nombre de sus texturas.</param>
+        internal static Material CreateMaterial(string path, string textures, float smoothness)
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
@@ -87,8 +92,8 @@ namespace Submarine.Piloting.Editor
                 AssetDatabase.CreateAsset(material, path);
             }
 
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture>(TextureFolder + "/T_Submarino_BaseColor.png"));
-            material.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture>(TextureFolder + "/T_Submarino_Emission.png"));
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture>(textures + "_BaseColor.png"));
+            material.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture>(textures + "_Emission.png"));
             material.SetColor("_EmissionColor", Color.white * Emission);
             material.SetFloat("_Smoothness", smoothness);
             material.SetFloat("_Metallic", 0f);

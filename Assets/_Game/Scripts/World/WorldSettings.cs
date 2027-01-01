@@ -57,6 +57,9 @@ namespace Submarine.World
         [SerializeField] Vector3 initialWreck = new Vector3(0f, -246.5f, 115f);
         [SerializeField, Min(0f)] float initialWreckWidth = 30f;
 
+        [Tooltip("La semilla elige cuál sale. En la escena están todos, en este orden.")]
+        [SerializeField] Place[] initialWreckPrefabs;
+
         [Header("Brechas")]
         [Tooltip("Lo más lejos que queda la primera de la primera capa de la vertical del muelle.")]
         [SerializeField, Min(0)] int firstBreachReach = 150;
@@ -186,6 +189,7 @@ namespace Submarine.World
         public float FloatGroundTop => floatGroundTop;
         public Vector3 InitialWreck => initialWreck;
         public float InitialWreckWidth => initialWreckWidth;
+        public IReadOnlyList<Place> InitialWreckPrefabs => initialWreckPrefabs;
         public int FirstBreachReach => firstBreachReach;
         public int BreachSeparation => breachSeparation;
         public float BreachRing => breachRing;

@@ -157,8 +157,9 @@ namespace Submarine.Fauna
 
         /// <summary>Un sitio libre en la capa del jugador, a la distancia pedida de él y lejos de todos los vivos.</summary>
         /// <param name="anchor">El jugador, o el submarino si va a bordo.</param>
+        /// <param name="velocity">Del submarino, en m/s: si avanza, el sitio queda por delante. Cero, en cualquier dirección.</param>
         public bool TryFindSpawn(Vector3 anchor, IReadOnlyList<Vector3> living, FaunaLayer layer, FishBehavior species,
-            FaunaSettings settings, out Vector3 point)
+            FaunaSettings settings, out Vector3 point, Vector3 velocity = default)
         {
             var radius = Mathf.Max(species.Radius, settings.SpawnClearance);
 
@@ -166,7 +167,12 @@ namespace Submarine.Fauna
             var minDistance = layer.MinSpawnDistance + species.Radius;
             for (var attempt = 0; attempt < SpawnAttempts; attempt++)
             {
-                point = anchor + Random.onUnitSphere * Random.Range(minDistance, layer.MaxSpawnDistance);
+                // La mitad de los intentos, por delante y el resto, en cualquier dirección: con roca, fondo o el límite de la capa
+                // en el rumbo, el cono no da sitio y el submarino se quedaría sin peces.
+                var ahead = attempt < SpawnAttempts / 2 ? velocity : Vector3.zero;
+                var direction = FaunaRules.SpawnDirection(Random.onUnitSphere, ahead, settings.AheadSpeed, settings.AheadAngle,
+                    new Vector2(Random.value, Random.value));
+                point = anchor + direction * Random.Range(minDistance, layer.MaxSpawnDistance);
 
                 // La línea sale del jugador porque la física no ve las caras traseras. Descarta el otro lado de la roca y fuera del mapa.
                 var depth = SeaLevel.DepthOf(point);

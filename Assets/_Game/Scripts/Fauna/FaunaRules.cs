@@ -80,6 +80,27 @@ namespace Submarine.Fauna
             return Vector3.Distance(from + way * along, otherFrom + otherWay * otherAlong);
         }
 
+        /// <summary>Por dónde aparece un grupo: si el submarino avanza, en un cono alrededor de su velocidad.</summary>
+        /// <param name="anyDirection">La que sale con él quieto.</param>
+        /// <param name="velocity">Del submarino, en m/s.</param>
+        /// <param name="minSpeed">m/s. Hasta ahí cuenta como quieto.</param>
+        /// <param name="angle">Grados a cada lado de la velocidad.</param>
+        /// <param name="roll">Dos números al azar, de 0 a 1.</param>
+        /// <returns>De longitud 1.</returns>
+        public static Vector3 SpawnDirection(Vector3 anyDirection, Vector3 velocity, float minSpeed, float angle, Vector2 roll)
+        {
+            if (velocity.magnitude <= minSpeed)
+            {
+                return anyDirection;
+            }
+
+            // El coseno al azar, y no el ángulo: así no se amontonan en el eje.
+            var along = Mathf.Lerp(1f, Mathf.Cos(angle * Mathf.Deg2Rad), roll.x);
+            var aside = Mathf.Sqrt(1f - along * along);
+            var turn = roll.y * 2f * Mathf.PI;
+            return Quaternion.LookRotation(velocity) * new Vector3(Mathf.Cos(turn) * aside, Mathf.Sin(turn) * aside, along);
+        }
+
         /// <summary>Grupos de atunes a esta profundidad. Las mitades, hacia arriba.</summary>
         /// <param name="points">X: profundidad, de menor a mayor. Y: grupos.</param>
         public static int CountAt(IReadOnlyList<Vector2> points, float depth)

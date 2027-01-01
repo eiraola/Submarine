@@ -31,19 +31,20 @@ namespace Submarine.World.Tests
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
-                var wreck = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "Wreck").GetComponent<Place>();
-                Assert.AreEqual(InitialCogs, wreck.GetPoints(LootSettings.Cog).Count);
+                var wrecks = FindInitialWrecks(scene.GetRootGameObjects());
                 for (var seed = 1; seed <= 20; seed++)
                 {
                     var (plan, heights) = TestMaps.Get(seed);
-                    var interiors = WorldInteriors.PutInPlace(Interior.CreateMaps(plan), ListPrefabs());
-                    var loot = WorldMap.CreateLoot(plan, heights, ListPrefabs(), interiors, wreck);
+                    var wreck = wrecks[plan.InitialWreckVariant];
+                    Assert.AreEqual(InitialCogs, wreck.GetPoints(LootSettings.Cog).Count);
+                    var interiors = WorldInteriors.PutInPlace(Interior.CreateMaps(plan), ListPrefabs(plan));
+                    var loot = WorldMap.CreateLoot(plan, heights, ListPrefabs(plan), interiors, wreck);
                     var cogs = loot.FindAll(entry => entry.Stack.Item == LootSettings.Cog).Count;
                     Assert.That(cogs, Is.InRange(147, 176), $"Ruedas de la semilla {seed}");
                     var treasures = loot.FindAll(entry => entry.Stack.Item == LootSettings.Treasure).Count;
                     Assert.AreEqual(TreasureCount, treasures, $"Tesoros de la semilla {seed}");
                     Assert.AreEqual(TankCount, loot.Count - cogs - treasures, $"Bombonas de la semilla {seed}");
-                    CollectionAssert.AreEqual(loot, WorldMap.CreateLoot(plan, heights, ListPrefabs(), interiors, wreck));
+                    CollectionAssert.AreEqual(loot, WorldMap.CreateLoot(plan, heights, ListPrefabs(plan), interiors, wreck));
                 }
             }
             finally
@@ -61,25 +62,27 @@ namespace Submarine.World.Tests
             try
             {
                 var types = settings.Layers[0].Places;
-                var places = new List<Place>();
-                foreach (var type in types)
-                {
-                    places.Add((Place)PrefabUtility.InstantiatePrefab(type.Prefabs[0], scene));
-                }
+                var created = new Dictionary<Place, Place>();
 
                 var highest = float.MinValue;
                 for (var seed = 1; seed <= 50; seed++)
                 {
                     var (plan, heights) = TestMaps.Get(seed);
-                    for (var i = 0; i < places.Count; i++)
+                    for (var i = 0; i < types.Count; i++)
                     {
                         var site = plan.Layers[0].Places[i];
-                        places[i].MoveTo(site);
+                        var prefab = plan.Layers[0].PrefabOf(i);
+                        if (!created.TryGetValue(prefab, out var place))
+                        {
+                            created.Add(prefab, place = (Place)PrefabUtility.InstantiatePrefab(prefab, scene));
+                        }
+
+                        place.MoveTo(site);
                         AssertIsOnTheGround(site.X, site.Z, "centro");
                         highest = types[i].HasPath ? highest : Mathf.Max(highest, (float)site.Height);
-                        for (var item = 0; item < places[i].ItemCount; item++)
+                        for (var item = 0; item < place.ItemCount; item++)
                         {
-                            foreach (var point in places[i].GetPoints(item))
+                            foreach (var point in place.GetPoints(item))
                             {
                                 AssertIsOnTheGround(point.position.x, point.position.z, point.name);
                             }
@@ -103,31 +106,50 @@ namespace Submarine.World.Tests
         }
 
         [Test]
-        public void TheInitialWreckAndItsLootRestOnTheFloat()
+        public void TheInitialWreckAndItsLootRestOnTheFloat([NUnit.Framework.Range(0, 4)] int variant)
         {
             const float lift = 0.2f;
             const float maxHeight = 0.6f;
+            const float margin = 0.01f;
             var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
             try
             {
                 var roots = scene.GetRootGameObjects();
-                var wreck = System.Array.Find(roots, root => root.name == "Wreck").GetComponent<Place>();
+                var wrecks = FindInitialWrecks(roots);
+                for (var i = 0; i < wrecks.Length; i++)
+                {
+                    Assert.AreSame(settings.InitialWreckPrefabs[i], PrefabUtility.GetCorrespondingObjectFromSource(wrecks[i]), "Otro orden");
+                    Assert.IsNotNull(wrecks[i].transform.Find("BeaconLight"), "Sin baliza");
+                    wrecks[i].gameObject.SetActive(i == variant);
+                }
+
+                var wreck = wrecks[variant];
                 var raft = System.Array.Find(roots, root => root.name == "WreckFloat").GetComponent<MeshCollider>();
                 Physics.SyncTransforms();
-                var onRaft = 0;
+                var physics = scene.GetPhysicsScene();
                 for (var item = 0; item < wreck.ItemCount; item++)
                 {
                     foreach (var point in wreck.GetPoints(item))
                     {
-                        // Unos, dentro del barco. Los demás, en la cubierta del flotador.
+                        // Unos, dentro del barco o encima. Los demás, en su arena o en la cubierta del flotador.
                         var ray = new Ray(point.position + Vector3.up * lift, Vector3.down);
-                        Assert.IsTrue(scene.GetPhysicsScene().Raycast(ray.origin, ray.direction, out var hit, lift + maxHeight), $"{point.name} en el aire");
+                        Assert.IsTrue(physics.Raycast(ray.origin, ray.direction, out var hit, lift + maxHeight, Physics.AllLayers,
+                            QueryTriggerInteraction.Ignore), $"{point.name} en el aire");
                         Assert.GreaterOrEqual(hit.distance, lift, $"{point.name} enterrado");
-                        onRaft += hit.collider == raft ? 1 : 0;
                     }
                 }
 
-                Assert.Greater(onRaft, 0, "Nada en la cubierta");
+                // Llana bajo todo el montículo de arena, que es lo más ancho.
+                var sand = wreck.transform.Find("_Arena").GetComponent<MeshRenderer>().bounds;
+                for (var x = sand.min.x; x <= sand.max.x; x++)
+                {
+                    for (var z = sand.min.z; z <= sand.max.z; z++)
+                    {
+                        Assert.IsTrue(raft.Raycast(new Ray(new Vector3(x, wreck.transform.position.y + 1f, z), Vector3.down), out var deck, 2f));
+                        Assert.AreEqual(wreck.transform.position.y, deck.point.y, margin, $"Cubierta en {x}, {z}");
+                    }
+                }
+
                 Assert.Greater(raft.bounds.min.y, settings.FloatGroundTop + settings.Unevenness.Height, "Toca la montaña");
             }
             finally
@@ -186,6 +208,12 @@ namespace Submarine.World.Tests
                     LogAssert.ignoreFailingMessages = seed != 1;
                     map.Generate(seed);
                     var check = map.Check;
+                    var wrecks = FindInitialWrecks(scene.GetRootGameObjects());
+                    for (var i = 0; i < wrecks.Length; i++)
+                    {
+                        Assert.AreEqual(i == map.Plan.InitialWreckVariant, wrecks[i].gameObject.activeSelf, $"Semilla {seed}, naufragio inicial {i + 1}");
+                    }
+
                     foreach (var layer in new[] { 1, 0, 3, 2, 0 })
                     {
                         map.Load(layer);
@@ -218,14 +246,19 @@ namespace Submarine.World.Tests
             }
         }
 
-        List<Place> ListPrefabs()
+        static Place[] FindInitialWrecks(GameObject[] roots)
+        {
+            return System.Array.Find(roots, root => root.name == "Wreck").GetComponentsInChildren<Place>(true);
+        }
+
+        static List<Place> ListPrefabs(WorldPlan plan)
         {
             var places = new List<Place>();
-            foreach (var layer in settings.Layers)
+            foreach (var layer in plan.Layers)
             {
-                foreach (var type in layer.Places)
+                for (var i = 0; i < layer.Places.Count; i++)
                 {
-                    places.Add(type.Prefabs[0]);
+                    places.Add(layer.PrefabOf(i));
                 }
             }
 

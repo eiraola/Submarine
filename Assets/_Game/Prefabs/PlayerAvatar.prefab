@@ -807,6 +807,7 @@ MonoBehaviour:
   hand: {fileID: 8519993852450001833}
   handHarpoon: {fileID: 7672626797152468952}
   viewHarpoon: {fileID: 7630825080551010149}
+  viewLoadedHarpoon: {fileID: 2348399965011056252}
   diverAnimation: {fileID: 636713756650112605}
   nameText: {fileID: 899114429741191746}
   nameShadow: {fileID: 5408018646829347973}
@@ -1091,7 +1092,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.26
+      value: 0.2
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalPosition.y
@@ -1099,23 +1100,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.6
+      value: 0.32
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.9996193
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0.008723546
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: -0.026175955
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0.00022843409
       objectReference: {fileID: 0}
     - target: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -1142,6 +1143,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
+--- !u!1 &2348399965011056252 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5084855190017801814, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}
+  m_PrefabInstance: {fileID: 7351626705226295338}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &7456484160035514161 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 107234681031200539, guid: 6f7a77cca7885ea418496b383740e3f6, type: 3}

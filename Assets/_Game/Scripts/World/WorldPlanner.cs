@@ -60,19 +60,26 @@ namespace Submarine.World
             return true;
         }
 
-        // El primero de cada tipo, al azar. Los demás del mapa, el siguiente de la lista: dos seguidos nunca son iguales.
+        // El primero de cada lista de prefabs, al azar. Los demás del mapa, el siguiente de la lista: dos seguidos nunca son iguales.
+        // Los naufragios medianos, los pequeños y el inicial comparten la suya, que empieza en el inicial.
         void ChooseVariants()
         {
+            var initial = settings.InitialWreckPrefabs;
+            plan.InitialWreckVariant = (int)RandomFor(Task.Variants, 1).Next(initial.Count);
+            var last = new Dictionary<Place, int> { { initial[0], plan.InitialWreckVariant } };
+
+            // Un sorteo por tipo, lo use o no: así los de las bases no dependen de qué otros lugares comparten lista.
             var random = RandomFor(Task.Variants, 0);
-            var last = new Dictionary<string, int>();
+            var types = new HashSet<string>();
             foreach (var layer in plan.Layers)
             {
                 for (var i = 0; i < layer.Places.Count; i++)
                 {
                     var type = layer.Settings.Places[i];
                     var count = type.Prefabs.Count;
-                    var variant = last.TryGetValue(type.Name, out var previous) ? (previous + 1) % count : (int)random.Next(count);
-                    last[type.Name] = variant;
+                    var drawn = types.Add(type.Name) ? (int)random.Next(count) : 0;
+                    var variant = last.TryGetValue(type.Prefabs[0], out var previous) ? (previous + 1) % count : drawn;
+                    last[type.Prefabs[0]] = variant;
                     layer.Places[i].Variant = variant;
                 }
             }

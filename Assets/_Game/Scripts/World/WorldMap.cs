@@ -33,8 +33,8 @@ namespace Submarine.World
         [SerializeField] WorldInteriors interiors;
         [SerializeField] Radar radar;
 
-        [Tooltip("El de la escena: está en el mismo sitio en todos los mapas, con todo su botín.")]
-        [SerializeField] Place initialWreck;
+        [Tooltip("Los de la escena, en el orden de WorldSettings: en el mismo sitio en todos los mapas, con todo su botín. Solo se ve el que toca.")]
+        [SerializeField] Place[] initialWrecks;
 
         [Tooltip("El haz de cada brecha. Tantos como la fosa con más brechas, sumadas las del suelo y las del techo. El mapa los coloca, con su centro a esta altura sobre el suelo o bajo el techo.")]
         [SerializeField] Transform[] breachBeams;
@@ -245,7 +245,7 @@ namespace Submarine.World
 
         /// <summary>Solo en el anfitrión. Todo el botín del mapa, el de todas las fosas, sin identificadores.</summary>
         public List<LootEntry> CreateLoot() =>
-            CreateLoot(Plan, terrain.Heights, places, interiors.ByPlace, initialWreck);
+            CreateLoot(Plan, terrain.Heights, places, interiors.ByPlace, initialWrecks[Plan.InitialWreckVariant]);
 
         /// <param name="places">Los de cada capa, en el orden de su tabla.</param>
         /// <param name="interiors">Uno por lugar. Null donde no hay.</param>
@@ -360,6 +360,11 @@ namespace Submarine.World
 
         void MovePlaces()
         {
+            for (var i = 0; i < initialWrecks.Length; i++)
+            {
+                initialWrecks[i].gameObject.SetActive(i == Plan.InitialWreckVariant);
+            }
+
             var index = 0;
             for (var layer = 0; layer < Plan.Layers.Length; layer++)
             {
@@ -409,7 +414,7 @@ namespace Submarine.World
         public static int ComputeCheck(WorldPlan plan, WorldHeights heights, Dressing dressing,
             IReadOnlyList<InteriorMap> interiors)
         {
-            var check = WorldRandom.Hash(heights.Check, dressing.Check);
+            var check = WorldRandom.Hash(heights.Check, dressing.Check, plan.InitialWreckVariant);
             var index = 0;
             foreach (var layer in plan.Layers)
             {
